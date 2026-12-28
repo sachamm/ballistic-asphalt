@@ -282,7 +282,7 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
     armor: { front: 10, rear: 10, left: 5, leftBack: 5, right: 5, rightBack: 5, top: 2, topBack: 2, underbody: 2, underbodyBack: 2 }
   });
   assert.equal(reefer.valid, true, reefer.errors.join("; "));
-  assert.equal(reefer.spaces, 41);
+  assert.equal(reefer.spaces, 42);
   assert.equal(reefer.maxLoad, 10710);
 
   // Grenade launcher unloaded + explicit rounds + extraMag with explicit rounds

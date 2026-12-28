@@ -217,7 +217,7 @@ export const HEAVY_TRAILERS = [
       "modelYear": "2034",
       "brochureCopy": "The valley grocer wants his produce at daybreak. The clinic up the pass takes its delivery at noon. Put the first order on the truck and seal the second inside a Crossroads Frost-25. At the first dock the doors of your twenty-five-foot reefer stay shut.\n\nOut on the grade, one gunner can train the aft roof turret on the switchback below. Save the autocannon for a clear shot, or lay heavy smoke once your last escort is ahead. Pair the Frost with a heavy-hitch truck and check the plant rating with both orders on board.",
       "highlights": [
-        "Deluxe leaves 34 freight spaces and 2,163 lb. In the current Compendium builder, keep freight within 32 spaces and 2,163 lb to satisfy both limits.",
+        "Deluxe leaves 35 freight spaces and 2,163 lb. In the current Compendium builder, keep freight within 32 spaces and 2,163 lb to satisfy both limits.",
         "Eight solid tires, 156 points of fireproof plastic armor and an improved extinguisher",
         "One gunner controls a ten-round autocannon in the three-space aft turret and a ten-shot rear heavy smokescreen",
         "Heavy hitch or better. Allow 8,547 lb of towing capacity with the gunner aboard and 10,710 lb at full Deluxe load."

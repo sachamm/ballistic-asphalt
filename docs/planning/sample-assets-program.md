@@ -230,11 +230,11 @@ refrigeration conversion also differs between editions.
 | Frost-25 | Deluxe 1985 brochure | General engine |
 | --- | ---: | ---: |
 | Price | $28,950 | $28,630 |
-| Total spaces | 41 | 39 |
+| Total spaces | 42 | 39 |
 | Maximum loaded weight | 10,710 lb | 11,900 lb |
 
-The Deluxe runtime currently accepts 35 freight spaces. Keep to the brochure's
-34 even when the builder accepts the extra space.
+Deluxe rounds the refrigeration loss down to four of the original 46 spaces.
+The installed equipment and gunner use seven, leaving 35 for freight.
 For a build playable under both sets of limits, use at most 39 total spaces
 and keep the loaded trailer at or below 10,710 lb.
 

@@ -6,6 +6,7 @@ import {DELUXE_LIGHT_VEHICLES} from "../module/data/samples/deluxe/vehicles-ligh
 import {buildBrochureJournalData, buildVehicleActorData} from "../module/services/sample-library.mjs";
 import {verifyDeluxeVehicle} from "./support/deluxe-1985-verifier.mjs";
 import {coupledTrailerActor} from "../module/services/trailers.mjs";
+import {CLASSIC_RULESET, DELUXE_RULESET} from "../module/rules/ruleset.mjs";
 import {designFor} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, command, scene} from "./support/gameplay-fixture.mjs";
 
@@ -13,8 +14,8 @@ const catalog = new Map([...DELUXE_LIGHT_VEHICLES, ...DELUXE_HEAVY_VEHICLES].map
 
 const publications = new Set(["publication-compendium-2e-1990", "publication-truck-stop-1983"]);
 
-function setup() {
-  resetGameplay();
+function setup(ruleset = CLASSIC_RULESET) {
+  resetGameplay({ruleset});
   const get = game.settings.get;
   game.settings.get = (scope, key) => key.startsWith("publication-") ? publications.has(key) : get(scope, key);
   canvas.scene = scene;
@@ -98,26 +99,29 @@ test("car trailer pairings and all twelve tractor combinations couple with posit
   }
 });
 
-test("Frost-25 fits 32 freight spaces at the Deluxe weight limit in the Compendium builder", async () => {
+test("Frost-25 fits 35 Deluxe or 32 Compendium freight spaces at the Deluxe weight limit", async () => {
   const key = "v-trl-reefer-d30";
   const stats = verifyDeluxeVehicle(catalog.get(key));
-  assert.equal(stats.spaces - stats.usedSpaces, 34);
+  assert.equal(stats.spaces - stats.usedSpaces, 35);
   const freight = stats.maxLoad - stats.weight;
   assert.equal(freight, 2163);
   const brochure = buildBrochureJournalData(catalog.get(key), { stats });
-  assert.match(brochure.pages[0].text.content, /34 freight spaces.*Compendium builder.*32 spaces and 2,163 lb/);
-  for (const spaces of [32, 33, 34]) {
-    setup();
-    const trailer = await build(key);
-    await trailer.createEmbeddedDocuments("Item", [{
-      type: "component", name: "Refrigerated cargo",
-      system: { location: "cargo", weight: freight, spaces, quantity: 1 }
-    }]);
-    const loaded = designFor(trailer);
-    assert.equal(loaded.weight, 10710);
-    assert.equal(loaded.spaces, 39);
-    assert.equal(loaded.maxLoad, 11900);
-    assert.equal(loaded.valid, spaces === 32);
-    if (spaces > 32) assert(loaded.errors.includes("Interior space exceeded."));
+  assert.match(brochure.pages[0].text.content, /35 freight spaces.*Compendium builder.*32 spaces and 2,163 lb/);
+  for (const [ruleset, capacity, maxLoad] of [[CLASSIC_RULESET, 39, 11900], [DELUXE_RULESET, 42, 10710]]) {
+    const limit = capacity - 7;
+    for (const spaces of [limit, limit + 1]) {
+      setup(ruleset);
+      const trailer = await build(key);
+      await trailer.createEmbeddedDocuments("Item", [{
+        type: "component", name: "Refrigerated cargo",
+        system: { location: "cargo", weight: freight, spaces, quantity: 1 }
+      }]);
+      const loaded = designFor(trailer);
+      assert.equal(loaded.weight, 10710);
+      assert.equal(loaded.spaces, capacity);
+      assert.equal(loaded.maxLoad, maxLoad);
+      assert.equal(loaded.valid, spaces === limit);
+      if (spaces > limit) assert(loaded.errors.includes("Interior space exceeded."));
+    }
   }
 });
