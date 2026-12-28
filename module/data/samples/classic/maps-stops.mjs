@@ -63,7 +63,7 @@ function battery(id, turns, origin, target, distance) {
     "GM script macro for an active encounter. Select either participating vehicle as the command Actor. Ignore its name in the report. The target is always the pavement, even with a car over it. Wait for the report before advancing.",
     `await game.ballisticAsphalt.requestAction('fireArtillery', canvas.tokens.controlled[0].actor.uuid, {batteryId: '${id}', targetKey: '${id}-cross', targetSpeed: 0, spotted: true, rangeMiles: ${distance} * 15 / 5280, modifier: 6});`,
     "These trials use Classic p. 27 with Truck Stop section 10. Start at 13 and apply +4 for ground and +1 each for stationary gun and mark. Ignore range modifiers. The first shot needs 7 on 2d6 under clear conditions. The service tracks the ten-turn reload and +1 for each prior consecutive spotted shot at the same mark. It rolls damage without applying it.",
-    "The GM places the impact, using Classic pp. 34–35 scatter on a miss (25 pixels per quarter inch). On a hit the pavement takes the 8d6 direct damage. Resolve the reported 3d6 burst within 300 pixels of the actual impact, including cover and armor facings. Apply damage alongside other phase-end hits before scoring.",
+    "If the gun does not fire, skip the blast and its scenario effect. The GM places the impact, using Classic pp. 34–35 scatter on a miss (25 pixels per quarter inch). The 8d6 direct hit is against pavement, even under a car. Resolve the 3d6 burst within 300 pixels of the actual impact under Classic p. 28. Vehicles, tires and walls take no damage from this burst. Resolve eligible damage with other phase-end hits before scoring.",
     "The GM records scores and places counters at contact. Cut native Walls at breaches, remove them around destroyed pads or collapsed buildings and mark changes over the static art. The gun pad has 50 DP. Power symbols, painted bays, tire marks and shadows have no terrain effects."
   ];
 }
@@ -81,6 +81,7 @@ export const STOPS = [
       brief: "Emberline, 2034. Enable Truck Stop (1983). Start two identical armed cars with matched crews eastbound at 30 mph in the white brackets. Both may fire immediately. Use counter centers and pixel coordinates from the upper left.",
       objectives: [
         "The GM stamps each car on its first eastbound crossing of x 2500 inside any yellow scanner line. The three spans are y 640–960, 1340–1660 and 2040–2360, inclusive. The outer scanners start live. The middle scanner opens on turn 7, phase 5. Retry an early or missed scan by crossing again.",
+        "Scenario rule. The blast interrupts inspection telemetry. After movement on turn 7, phase 5, check each car center against the actual impact. Within 300 pixels inclusive, even behind cover, the scanner rejects that car from this phase through the end of turn 8. Keep any earlier stamp. Check this before awarding a new stamp.",
         "With a stamp, cross the double white finish eastbound at x 4650, y 1200–1800 inclusive. First across wins after phase damage. Crossings in the same phase tie.",
         retire + " For a tied finish, both retired or time up after turn 20, a stamp beats none. Then compare remaining front armor, then draw."
       ],
@@ -102,6 +103,7 @@ export const STOPS = [
       objectives: [
         "At turn end score a socket if your car center is in its white ring and the other center is outside that ring. Include the rim. Each radius is 170 pixels. From the upper left the outer sockets at (950, 2100) and (2650, 2100) pay one point each. The middle at (1800, 2100) pays two.",
         "You must score a different socket before scoring the same one again. Leaving it empty or sharing it does not reset this restriction. Both cars may score in the same turn.",
+        "Scenario rule. The blast interrupts shore power. On each firing turn a car whose center is within 300 pixels of the actual impact, rim included, cannot score that turn, even behind cover. It still contests its socket. Keep its points and last scored socket.",
         retire + " If both retire in the same phase, end play immediately without further scoring and use the comparison below. Otherwise score together and finish when either reaches six or turn 18 ends. Compare points, then the number of distinct sockets each crew scored, then draw."
       ],
       tacticalNotes: [

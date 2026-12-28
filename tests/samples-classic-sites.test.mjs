@@ -222,13 +222,21 @@ test("Emberline admits each scanner after opening and a return to the finish lan
     const finish = !side ? 43 : near ? 46 : 49;
     const {path} = drive(map, spawn, repeat(Math.ceil(finish / 3), 30), bends);
     assert(Math.abs(crossing(path, "x", 25) - (15 + side * 7)) <= 1.6);
-    if (!side) assert(path[21].x < 25 && path[22].x >= 25);
+    // At T7 P5 a direct hit interrupts the middle approach but leaves both detours open.
+    assert.equal(Math.hypot(path[21].x - 25, path[21].y - 15) <= 3, side === 0);
+    if (!side) {
+      assert(path[21].x < 25 && path[22].x >= 25);
+      // Throttle back until the lockout expires, then take the middle scanner by turn 10.
+      const delayed = drive(map, spawn, [30, ...repeat(7, 20), ...repeat(9, 30)], []);
+      assert(delayed.ends[7].x < 25 && delayed.ends[9].x >= 25);
+      assert(delayed.ends[16].x >= 46.5);
+    }
     assert.equal(path.findIndex(p => p.x >= 46.5), finish);
     assert(Math.abs(crossing(path, "x", 46.5) - 15) <= 3);
   }
 });
 
-test("Rimehook reaches six points through either flank and allows a safe outer opening", () => {
+test("Rimehook can score six without interference and avoid the first blast via either flank", () => {
   const map = maps["cm-stop-rimehook"];
   const sockets = [9.5, 18, 26.5];
   const socket = p => sockets.find(x => Math.hypot(p.x - x, p.y - 21) <= 1.7);
@@ -245,6 +253,7 @@ test("Rimehook reaches six points through either flank and allows a safe outer o
       scores.push([turn + 1, points]);
     }
     assert.deepEqual(scores, [[6, 2], [8, 3], [12, 5], [15, 6]]);
+    assert(Math.hypot(ends[5].x - 18, ends[5].y - 21) <= 3);
     const outer = [0, 45, 30, ...repeat(6), -30, -45].map(a => a * side);
     const alternate = drive(map, spawn, repeat(7, 30), outer);
     assert(Math.hypot(alternate.ends[5].x - 18, alternate.ends[5].y - 21) > 3.7);
