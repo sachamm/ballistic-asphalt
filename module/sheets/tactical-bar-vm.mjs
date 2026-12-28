@@ -3,7 +3,7 @@
 // contextual Action Tray, docked panel/drawer slot, and space-recovery controls
 // (UI/UX Workbench Spec v10.1 §§2.1-2.5, 3.1-3.4, 4.2, 7.2; #888).
 import {computeTacticalBarLayout,computeRow1Folding,computeRow2Folding,computeExpandedDockPanel,resolveSpaceRecoveryControls} from "./tactical-bar-layout.mjs";
-import {COMMAND_GATE_TIMEOUT_MS,ENCOUNTER_GATE_KEY,MAP_CHANGED_REVALIDATING_NOTICE,MODE_PRIORITY_ORDER,PHASE5_DISCARD_WARNING,REMOTE_GUIDANCE_CONTROL_REFUSAL,REMOTE_OPERATOR_PHYSICAL_REFUSAL,commandGateKey,isPhaseEndBlockingAction,phaseEndRecoveryControls,projectOccupantsAndOperator,remoteReceiverControlRefusal,resolveTacticalMode,serializeCollisionOverridePayload} from "./tactical-bar-state.mjs";
+import {ACTIVE_GATE_STATUSES,COMMAND_GATE_TIMEOUT_MS,ENCOUNTER_GATE_KEY,MAP_CHANGED_REVALIDATING_NOTICE,MODE_PRIORITY_ORDER,PHASE5_DISCARD_WARNING,REMOTE_GUIDANCE_CONTROL_REFUSAL,REMOTE_OPERATOR_PHYSICAL_REFUSAL,commandGateKey,isPhaseEndBlockingAction,phaseEndRecoveryControls,projectOccupantsAndOperator,remoteReceiverControlRefusal,resolveTacticalMode,serializeCollisionOverridePayload} from "./tactical-bar-state.mjs";
 import {actionFeedbackText,actionStatusLabel} from "./action-feedback.mjs";
 import {CONTROLLED_SKID_COSTS,HIDDEN_MOVER_NOTICE,brakeLadderFor,encounterActionDescriptors,movementWarnings,projectParticipantMovement,projectPhaseObligations} from "./view-models/encounter-actions.mjs";
 import {refitStock} from "../rules/armor-type-change.mjs";
@@ -468,7 +468,11 @@ function buildGmQueueSection({state=null,user={isGM:false},participants=[],phase
   const nextBlock=active&&isGM?nextPhaseBlocker({user,state,participants}):null;
   const endBlock=active&&isGM?endEncounterBlocker({user,state}):null;
   const pendingSweeps=isGM?(Array.isArray(gmQueue.pendingSweeps)?gmQueue.pendingSweeps:(state?.pendingSweeps??[])).map((s,i)=>({id:String(s.id??s.sweepId??`sweep-${i+1}`),count:Number(s.count??1),label:`Waiting for casualty choice (${Number(s.count??1)} standing next to each other)`})):[];
-  const pendingHits=isGM?(Array.isArray(gmQueue.pendingHits)?gmQueue.pendingHits:(state?.pending??[])).map((h,i)=>({key:i||!state?.pending?.length?"":pendingHitKey(state),label:String(h.label??h.summary??`Queued hit ${i+1}`)})):[];
+  const queue=state?.pending??[];
+  const pendingHits=isGM?(Array.isArray(gmQueue.pendingHits)?gmQueue.pendingHits:queue).map(h=>{
+    const index=queue.indexOf(h);
+    return {key:index===0?pendingHitKey(state):"",label:String(h.label??h.summary??(index<0?"Queued hit":`Queued hit ${index+1}`))};
+  }):[];
   const reconcileNotes=isGM?(Array.isArray(gmQueue.reconcileNotes)?gmQueue.reconcileNotes:(state?.reconcile??[])).map((r,i)=>({id:String(r.id??`reconcile-${i+1}`),label:String(r.summary??r.label??"Unreconciled action / hit")})):[];
   const activeLegacyConflicts=isGM?normalizeTextList(gmQueue.activeLegacyConflicts):[];
   const canAdvance=Boolean(isGM&&active&&!nextBlock&&!isPhaseEndBlockingAction(phaseDebrisStatusValue,"next")&&!recovery.showConfirmPhaseEnd&&!recovery.showDiscardAndRerun);
@@ -682,7 +686,7 @@ export function buildTacticalBarContext(input={}) {
       onFoot,
       collision:buildCollisionSection({collision,pendingPush,pointPicker,viewerIsGM:isGM}),
       gmQueue:gmQueueContext,
-      forced:{active:Boolean(forcedState?.active),kind:String(forcedState?.kind??"forced"),label:String(forcedState?.label??"Forced maneuver"),summary:String(forcedState?.summary??"Resolve forced state before ordinary movement or fire.")}
+      forced:{canCommit:![...ACTIVE_GATE_STATUSES,"unconfirmed","outcome-unknown"].includes(gateEntry?.status),active:Boolean(forcedState?.active),kind:String(forcedState?.kind??"forced"),label:String(forcedState?.label??"Forced maneuver"),summary:String(forcedState?.summary??"Resolve forced state before ordinary movement or fire.")}
     },
     showHiddenNotice:hiddenBlocking,hiddenNotice
   };
