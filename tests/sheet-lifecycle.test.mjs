@@ -1609,3 +1609,13 @@ test("the vehicle ground-square control sends the selected speed reference only 
   }finally{game.user=prior;}
   assert.deepEqual(sent,[["attack",true,"Scene.s.Token.car"],["attack",undefined,"Scene.s.Token.car"]]);
 });
+
+test("the vehicle sheet's Tactical Bar button calls the system's own opener",()=>{
+  const had=Object.hasOwn(game,"ballisticAsphalt"),previous=game.ballisticAsphalt;let opened=0;
+  try{
+    game.ballisticAsphalt={openTacticalBar:()=>{opened++;}};
+    BallisticActorSheet.DEFAULT_OPTIONS.actions.openTacticalBar.call(new BallisticActorSheet());
+    assert.equal(opened,1);
+    assert.match(readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8"),/game\.ballisticAsphalt=\{[^\n]*openTacticalBar:\(\)=>tacticalBar\.showBar\(\)/);
+  }finally{if(had)game.ballisticAsphalt=previous;else delete game.ballisticAsphalt;}
+});
