@@ -158,7 +158,7 @@ export function buildInactiveLauncherContext({state=null,user={isGM:false},scene
     .map(a=>({
       id:`paid-armor:${a.uuid||a.name}`,kind:"paid-armor",
       text:`${a.name||a.uuid} has paid but uninstalled armor stock that must be installed or cleared before starting.`,
-      remedy:"Install pending paid armor or clear the pending paid armor record first."
+      remedy:"Install it, or clear the paid armor record, under Campaign service on the vehicle's sheet.",vehicleUuid:a.uuid
     }));
   const paidArmorIssues=launcher.paidArmorIssues?normalizeTextList(launcher.paidArmorIssues):autoPaidArmor;
   const legacyConflicts=normalizeTextList(launcher.legacyConflicts);

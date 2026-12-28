@@ -14,7 +14,7 @@ import {
 } from "./tactical-bar-runtime.mjs";
 import {
   chooseAutopilot, chooseSweep, clearTacticalPreview, confirmAction, focusSender, openConflictDiagnostic,
-  openLegacyReconciliation, openRepairRoster, openReport, openVehicleRecord, previewTacticalMove, returnToVehicle, showPoint, viewScene
+  openLegacyReconciliation, openPaidArmor, openRepairRoster, openReport, openVehicleRecord, previewTacticalMove, returnToVehicle, showPoint, viewScene
 } from "./tactical-bar-services.mjs";
 
 const failed=error=>{
@@ -30,7 +30,7 @@ export function createTacticalBar({App=TacticalBarApp,getInput=createTacticalBar
     confirm:confirmAction,openReport,chooseAutopilot,chooseSweep,runViewerSafePreview:previewTacticalMove,previewPoint:showPoint,
     openConflictDiagnostic:shown(openConflictDiagnostic),openRepairRoster:shown(openRepairRoster),
     openLegacyReconciliation:shown(openLegacyReconciliation),openWireframe:shown(openVehicleRecord),
-    viewScene:shown(viewScene),focusSender,returnToVehicle
+    openPaidArmor:shown(openPaidArmor),viewScene:shown(viewScene),focusSender,returnToVehicle
   });
   const live=async ({ui,app})=>{
     followActingCounter(ui,{state:state(),canvas:globalThis.canvas,user:globalThis.game?.user});

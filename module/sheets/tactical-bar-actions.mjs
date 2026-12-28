@@ -558,6 +558,7 @@ async function localAction(args) {
     barOpenConflictDiagnostic:[user.isGM&&context.launcher.showConflictDiagnostic,deps.openConflictDiagnostic],
     barOpenRepairRoster:[user.isGM&&context.launcher.showRepairRoster,deps.openRepairRoster],
     barOpenLegacyReconciliation:[user.isGM&&(context.launcher.showLegacyReconciliation||context.tray.gmQueue.hasActiveLegacyConflicts),deps.openLegacyReconciliation],
+    barOpenPaidArmor:[user.isGM&&data.vehicleUuid&&context.launcher.refusals?.some(row=>row.kind==="paid-armor"&&row.vehicleUuid===data.vehicleUuid),deps.openPaidArmor],
     barViewScene:[user.isGM&&context.launcher.showViewScene,deps.viewScene],
     barOpenWireframe:[actor?.type==="vehicle",deps.openWireframe],
     barFocusSender:[context.operator.showFocusSender&&data.senderUuid===context.operator.focusSenderTarget,deps.focusSender],

@@ -88,6 +88,19 @@ test("uncertain creates stay locked until explicit unlock, active requests canno
   equal(g.ui.commandGate.getEntry("Actor.v").status,"unconfirmed");
   ok(!g.notes.join("").includes("private"));
 });
+test("a vehicle's unfinished paid armor blocks the start and opens on its own sheet",async()=>{
+  const opened=[],f=fixture({actor:null,user:gm,state:{active:false}},{openPaidArmor:({target})=>opened.push(target.dataset.vehicleUuid)});
+  f.car.system.initialized=true;f.car.system.service={armorStock:[{refit:"r",remainingPoints:5}]};f.input.candidates=[f.car];
+  await f.click("barStartEncounter");
+  equal(f.calls.length,0);
+  await f.click("barOpenPaidArmor",{vehicleUuid:"Actor.v"});
+  deepEqual(opened,["Actor.v"]);
+  await f.click("barOpenPaidArmor",{vehicleUuid:"Actor.other"});
+  f.input.user={id:"u",isGM:false};
+  await f.click("barOpenPaidArmor",{vehicleUuid:"Actor.v"});
+  deepEqual(opened,["Actor.v"],"only the GM, and only for a vehicle on the list");
+});
+
 test("GM launcher checks admission and encounter gate with no actor",async()=>{
   const f=fixture({user:gm,state:{active:false},actor:null});
   await f.click("barStartEncounter");equal(f.calls.length,0);

@@ -52,6 +52,14 @@ export function returnToVehicle({ui,input}) {
   if(vehicle)pinCounter(ui,vehicle);
 }
 export const openVehicleRecord=({input})=>byUuid(input.actor?.uuid)?.sheet?.render({force:true});
+/** The vehicle's sheet at Campaign service, where paid armor is installed or cleared until it has a window of its own. */
+export async function openPaidArmor({target}) {
+  const sheet=byUuid(target.dataset.vehicleUuid)?.sheet;
+  await sheet?.render({force:true});
+  const heading=sheet?.element?.querySelector('[data-focus-key="campaign-service"]');
+  if(!heading)return;
+  heading.closest("details").open=true;heading.scrollIntoView({block:"start"});heading.focus();
+}
 export const viewScene=()=>ui.sidebar?.changeTab?.("scenes","primary");
 
 const collisionLines=conflict=>(conflict.collisionStatus??[]).filter(pair=>pair.status).map(pair=>
