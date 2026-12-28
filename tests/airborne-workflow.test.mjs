@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
-import {resetGameplay,driver,vehicle,token,command,scene,saved,owner,gun,RegionDocument,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {setRuleset,resetGameplay,driver,vehicle,token,command,scene,saved,owner,gun,RegionDocument,roadDrawing} from "./support/gameplay-fixture.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 beforeEach(resetGameplay);
 
@@ -805,4 +805,20 @@ test("landing in the spike field it took off from is a fresh contact",async()=>{
   await command("move",vehicleRecord,straight(counter));await command("next");await command("move",vehicleRecord,straight(counter));
   scriptDice([4,4,4,4,1,1,1,1,1,1,1,1,1,1]);
   assert.match(await command("jumpLanding",vehicleRecord,sheetPayload),/spikes/);
+});
+
+for(const [speed,angle,phase] of [[60,30,1],[40,15,8]])test(`Deluxe jump at phase ${phase} moves with the frozen clock`,async()=>{
+  resetGameplay({ruleset:"deluxe-1985"});
+  const {vehicleRecord,counter}=await car({speed});
+  saved.phase=phase;
+  setRuleset("classic-2014");
+  await command("jumpTakeoff",vehicleRecord,{angle});
+  const flight=vehicleRecord.system.turnState.airborne;
+  if(phase===1)assert.equal(flight.expectedLanding.phase,6);
+  await command("move",vehicleRecord,straight(counter));
+  assert.equal(vehicleRecord.system.turnState.airborne.flownInches,1);
+  if(phase===1){
+    await command("next");
+    assert.equal(saved.phase,2);
+  }
 });
