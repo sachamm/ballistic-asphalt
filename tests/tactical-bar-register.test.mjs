@@ -92,6 +92,6 @@ test("the vehicle sheet's button opens the bar, and never closes one that is ope
   const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   const pointer=/<div[^>]*data-tactical-bar-pointer>.*?<\/div>/s.exec(template)[0];
   assert.match(pointer,/<button type="button" data-action="openTacticalBar">/);
-  for(const action of ["speed","move","preview","clearPreview","crash","skipMovement","holdMovement","takeControl"])
+  for(const action of ["speed","move","preview","clearPreview","crash","skipMovement","holdMovement","takeControl","collision"])
     assert(!template.includes(`data-action="${action}"`),`${action} is played from the bar`);
 });

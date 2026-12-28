@@ -63,11 +63,6 @@ export function ownObligationText(obligations,own) {
   const choice=mover.choosesOver.length?` Its driver has better reflexes than ${list(mover.choosesOver)} at this speed, so it moves now or lets them go first.`:mover.held?" It has let the others at its speed go first, and may still move at any time.":"";
   return `${subject} is next to move: ${inches(mover.remaining)} still to resolve this phase.${choice}`;
 }
-// Whether the viewed vehicle can let others at its speed go first now.
-export function mayHoldMovement(obligations,uuid) {
-  const mover=obligations?.movers.find(entry=>entry.uuid===uuid);
-  return Boolean(mover&&!mover.waitsFor.length&&!mover.waitsForHidden&&mover.choosesOver.length);
-}
 
 // Encounter-wide lines, in the order a table works through a phase.
 // `phaseEndWaiting`: an earlier attempt at this phase end was saved part-way.

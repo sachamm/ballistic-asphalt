@@ -41,8 +41,8 @@ test("the gap: neither command had a handler or control, and both now do",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(sheet,/\n        jettisonSidecar: function\(\) \{return this\._command\("jettisonSidecar",\{person:this\._input\("firer"\)\}\);\},/);
   assert.match(sheet,/\n        cycleBladePass: function\(\) \{return this\._command\("cycleBladePass",\{targetUuid:/);
-  // The blade check names its counter and its map target the way a collision does.
-  assert.match(sheet,/\["move","attack","collision","cycleBladePass",/);assert.match(sheet,/"collision","cycleBladePass","door",/);
+  // The blade check names its counter and its map target.
+  assert.match(sheet,/\["move","attack","cycleBladePass",/);assert.match(sheet,/"cycleBladePass","door",/);
   for(const [action,block] of [["jettisonSidecar","sidecarJettison"],["cycleBladePass","bladePass"]]) {
     assert.match(template,new RegExp(`\\{\\{#with ${block}\\}\\}<section class="ba-panel" aria-labelledby="\\{\\{headingId\\}\\}"[^>]*><h2 id="\\{\\{headingId\\}\\}">`),`${block} is a labelled region`);
     assert.match(template,new RegExp(`\\{\\{#if unavailable\\}\\}<p id="\\{\\{helpId\\}\\}" class="ba-action-unavailable"[^>]*>[^<]*\\{\\{unavailable\\}\\}</p>\\{\\{/if\\}\\}<div class="ba-buttons"><button type="button" data-action="${action}"\\{\\{#if unavailable\\}\\} aria-describedby="\\{\\{helpId\\}\\}"\\{\\{/if\\}\\}>`),`${action} is a native button tied to its explanation`);

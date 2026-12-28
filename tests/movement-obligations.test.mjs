@@ -12,7 +12,7 @@ import {
   projectPhaseObligations
 } from "../module/rules/movement-obligations.mjs";
 import {nextPhaseBlocker,participantMovementLeft} from "../module/rules/encounter-readiness.mjs";
-import {mayHoldMovement,orderSpeed,ownObligationText,phaseObligationLines,phaseObligations} from "../module/rules/phase-obligations.mjs";
+import {orderSpeed,ownObligationText,phaseObligationLines,phaseObligations} from "../module/rules/phase-obligations.mjs";
 import {
   HIDDEN_MOVER_NOTICE as VIEW_HIDDEN_MOVER_NOTICE,
   pedestrianMovedOn as viewPedestrianMovedOn,
@@ -130,7 +130,6 @@ test("encounter-readiness, phase-obligations and encounter-actions share the sam
   const lines=phaseObligationLines(playerOb,{gm:false});
   assert.equal(lines.filter(line=>line===HIDDEN_MOVER_NOTICE).length,1);
   assert(!lines.join(" ").includes("StealthChopper"));
-  assert.equal(mayHoldMovement(playerOb,"Actor.w1"),false);
 
   // When only hidden movers remain, the generic notice is emitted exactly once (no duplicate readiness line).
   const hiddenOnlyOb=phaseObligations({state,participants:[heliPartial],viewerIsGM:false});

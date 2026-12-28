@@ -18,8 +18,7 @@ import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
 import {gasEngineOf,LASER_BATTERY} from "../rules/gasoline.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
-import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview, tokenPose } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, takeoffMarkerAngle, fixedObstaclePreview, tokenPose } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {mayAddEquipment,mayRemoveEquipment} from "../services/wheelguards.mjs";
@@ -978,14 +977,6 @@ function recordSheet(Base) {
         damageCarrierSide: function() {const carrier=fittedCarrier(this.document.items.contents);if(!carrier)throw new Error("This vehicle has no car-top carrier.");return this._command("damage",{side:this._input("facing"),amount:this._input("damage",true),carrier:carrier.id});},
         tireFire: function(event,target) {return this._command("tireFire",{tire:Number(target.dataset.tire),burning:target.dataset.burning==="true"});},
         wheel: function(event,target) {return this._command("wheel",{tire:Number(target.dataset.tire),present:target.dataset.present==="true"});},
-        collision: function() {
-          // The border-case rammer confirmation applies to one submission only.
-          const rammerBox=this.element.querySelector('[data-input="collisionRammerConfirmed"]'),rammerConfirmed=Boolean(rammerBox?.checked);
-          if(rammerBox)rammerBox.checked=false;
-          this._controlValues?.set("collisionRammerConfirmed",false);
-          // The cleared box changes the plan even if the command is refused.
-          this._refreshCollisionPreview();
-          return this._command("collision",{...this._collisionSelection(),rammerConfirmed});},
         ditchFall: function() {return this._command("ditchFall",this._ditchSelection());},
         rubbleCollision: function() {return this._command("rubbleCollision",this._rubbleSelection());},
         obstacleCollision: function() {return this._command("obstacleCollision",this._obstacleSelection());},
@@ -1030,7 +1021,6 @@ function recordSheet(Base) {
       this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();this._recordEarlyListeners?.abort();
-      clearCollisionOverlay({origin:this.id});
       for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
       this._sceneTargetHooks=undefined;
       for(const [event,id]of this._sceneSourceHooks??[])Hooks.off(event,id);
@@ -1422,7 +1412,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","ejectPods","obstacleCollision","ditchFall","rubbleCollision","continueSpecial","operateSearchlight","detonateMines","detonateBomb","areaSweep","fireGrenadeLauncher"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","cycleBladePass","ejectPods","obstacleCollision","ditchFall","rubbleCollision","continueSpecial","operateSearchlight","detonateMines","detonateBomb","areaSweep","fireGrenadeLauncher"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -1510,7 +1500,6 @@ function recordSheet(Base) {
       if(status&&status.textContent!==view.status)status.textContent=view.status;
       if(focused&&view.disabled)status?.focus();
       this._refreshSweepCandidates();
-      this._refreshCollisionPreview();
     }
     // The counters ticked in the Area-effect sweep panel.
     _sweepTicked() {return [...this.element?.querySelectorAll?.("input[data-sweep-candidate]")??[]].filter(input=>input.checked).map(input=>input.dataset.sweepCandidate);}
@@ -1538,33 +1527,6 @@ function recordSheet(Base) {
       // Ticks survive a re-render of the sheet.
       list.addEventListener("change",()=>{this._sweepChosen=new Set(this._sweepTicked());},options);
     }
-    // The vehicle collision control's target and selection, as the command reads them.
-    _collisionSelection() {
-      return {targetUuid:game.user.targets.first()?.document.uuid,type:this._input("collision"),sideA:this._input("collisionSideA"),sideB:this._input("collisionSideB"),opposite:{auto:"auto",same:false,opposite:true}[this._input("collisionDirection")]??"auto"};
-    }
-    // The collision command's plan or refusal for the targeted counter, before any dice.
-    // A plan is also drawn on the canvas while the GM panel holding it is open.
-    _refreshCollisionPreview() {
-      const node=this.element?.querySelector?.("[data-collision-preview]");
-      if(!node||this._closing){clearCollisionOverlay({origin:this.id});return;}
-      let preview;
-      try{const rammerConfirmed=Boolean(this.element.querySelector('[data-input="collisionRammerConfirmed"]')?.checked);preview=this._collisionPreview({tokenUuid:this._tokenUuid(),...this._collisionSelection(),rammerConfirmed});}
-      catch(error){preview={ready:false,text:`The collision could not be previewed: ${error?.message??error}`};}
-      if(node.textContent!==preview.text)node.textContent=preview.text;
-      const open=node.closest?.("details")?.open!==false;
-      if(preview.overlay&&open)showCollisionOverlay(preview.overlay,{origin:this.id});
-      else clearCollisionOverlay({origin:this.id});
-    }
-    _collisionPreview(request) {return collisionPreview(this.document,request);}
-    _bindCollisionPreview(options) {
-      const group=this.element?.querySelector?.("[data-collision-group]");
-      if(!group){clearCollisionOverlay({origin:this.id});return;}
-      group.addEventListener("change",()=>this._refreshCollisionPreview(),options);
-      // Opening or closing the GM panel shows or removes the canvas overlay.
-      group.closest?.("details")?.addEventListener?.("toggle",()=>this._refreshCollisionPreview(),options);
-      this._refreshCollisionPreview();
-    }
-
     _bindSceneTargets(options) {
       const select=this.element?.querySelector("[data-scene-target]");if(!select)return;
       this._refreshSceneTargets();
@@ -1596,7 +1558,6 @@ function recordSheet(Base) {
       if(focused&&select.disabled)status?.focus();
       this._refreshFixedObstacles();
       this._refreshJumpMarkerAngle();
-      this._refreshCollisionPreview();
     }
     // The ramp marker angle under the chosen counter, the takeoff's default.
     _jumpMarkerAngle() {
@@ -1943,7 +1904,6 @@ function recordSheet(Base) {
       this._bindSceneTargets({signal:early.signal});
       this._bindSweepCandidates({signal:early.signal});
       this._bindSceneSources({signal:early.signal});
-      this._bindCollisionPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
       this._bindPhaseStatus();
@@ -1961,7 +1921,6 @@ function recordSheet(Base) {
       this._bindSceneTargets(listenerOptions);
       this._bindSweepCandidates(listenerOptions);
       this._bindSceneSources(listenerOptions);
-      this._bindCollisionPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
@@ -2187,7 +2146,7 @@ function recordSheet(Base) {
       if(["personalAttack","fireTripod"].includes(action)&&payload.structure)return false;
       if(action==="sendIgnition")return true;
       if(action==="tipBed")return this.document?.type==="driver";
-      if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","collision","cycleBladePass","door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
+      if(["meleeAttack","personalAttack","fireTripod","usePortableExtinguisher","cycleBladePass","door","jettisonWindShell","board","disembark","changeDriver","pickUpCycle","walkCycle","jumpFromVehicle","startVehicle","stopVehicle"].includes(action))return true;
       if(action!=="attack")return false;
       const selected=this.document.items?.get(payload.itemId);
       // A dropped weapon has no target, and neither has an illumination shell (Compendium 1990 p. 77).
@@ -2374,7 +2333,7 @@ function recordSheet(Base) {
         sceneSourceHelpId:`${this.id}-scene-source-help`,sceneSourceStatusId:`${this.id}-scene-source-status`,sceneSources:vehicle?this._sourcePresentation():null,
         jumpMarkerAngle:vehicle&&game.user?.isGM?this._jumpMarkerAngle():"",
         // The Catalog From Hell jump controls (#37): for a jump saved under those rules, or with none saved while the world uses them.
-        jumpCatalog:vehicle&&game.user?.isGM?(flight=>flight!=null?isCatalogFlight(flight):catalogJumpsOn())(document.system.turnState?.airborne):false,collisionPreviewId:`${this.id}-collision-preview`,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
+        jumpCatalog:vehicle&&game.user?.isGM?(flight=>flight!=null?isCatalogFlight(flight):catalogJumpsOn())(document.system.turnState?.airborne):false,fixedObstacles:vehicle&&game.user?.isGM&&active?this._fixedObstacleView():null,
         ditchFalls:vehicle&&game.user?.isGM&&active?this._ditchFallView():null,
         rubbleCollisions:vehicle&&game.user?.isGM&&active?this._rubbleCollisionView():null,
         tripHelpId:`${this.id}-trip-help`,tripStatusId:`${this.id}-trip-status`,tripErrorId:`${this.id}-trip-error`,tripInputError:this._tripMassError??"",tripStatus,tripUnsupported:Boolean(tripError),
@@ -2692,7 +2651,6 @@ function recordSheet(Base) {
         // A person on foot names a long vehicle's side by its half, and a truck's cab back or bed front (issue #28).
         personalBackHalves:[...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[]),...(truckInWorld()?[{value:"cabBack",label:"cab back (truck)"},{value:"bedFront",label:"bed front (truck)"}]:[])],
         // A collision may strike the back half of a long vehicle's side (issue #22). On a long vehicle "left" and "right" are the front halves.
-        collisionFacings:[...FACINGS.map(value=>({value,label:longVehicleInWorld()&&["left","right"].includes(value)?`${value} (front half on a long vehicle)`:value})),...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[]),...(truckInWorld()?[{value:"cabBack",label:"cab back (bare truck cab)"}]:[])],
         designChoices:vehicle?[
           {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:isTruckCab(key)?(TRUCKS_OFFERED&&oversizedAllowed):isCarTrailer(key)?(TRAILERS_OFFERED&&trailersAllowed):!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:isTruckCab(option.value)?{...option,label:TRUCK_CAB_NAMES[option.value]}:isCarTrailer(option.value)?{...option,label:TRAILER_BODY_NAMES[option.value]}:option)},
           ...(truckChoices?[{name:"bed",label:"Load bed",locked:Boolean(document.system.originalConstruction?.chassis||document.system.initialized),options:truckChoices.bed.map(value=>({value,label:value===""?"bare cab (no bed)":(TRUCK_BED_NAMES[value]??value),selected:value===(document.system.design.bed??"")}))}]:[]),
