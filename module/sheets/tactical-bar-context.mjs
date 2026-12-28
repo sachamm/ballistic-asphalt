@@ -46,7 +46,7 @@ const equipment=actor=>list(actor.items).map(record);
 const only=rows=>rows.length===1?rows[0]:null;
 const missing="Token missing on scene — place or reselect counter";
 
-function liveMap(canvas,user,state,displayModes) {
+function liveMap(canvas,user,state,displayModes,scenes) {
   const scene=canvas?.scene;
   const ready=Boolean(scene?.id&&canvas.ready&&(!state.active||!state.scene||state.scene===scene.id));
   const tokens=ready?list(canvas.tokens?.placeables).filter(t=>{
@@ -60,7 +60,10 @@ function liveMap(canvas,user,state,displayModes) {
   const target=tokens.includes(targeted)?targeted:null;
   const labels=new Map(sceneTokenCandidates(snapshot).map(row=>[row.value,row.label]));
   const label=t=>user.isGM?t.document.name:labels.get(t.document.uuid);
-  return {scene,ready,tokens,snapshot,target:target&&(user.isGM||labels.has(target.document.uuid))?target:null,label,
+  // Counter documents exist before the canvas draws and while another scene is
+  // viewed. Pins are checked against them, not against drawn counters.
+  const bound=!state.scene||scene?.id===state.scene?scene:scenes?.get?.(state.scene);
+  return {scene,bound,ready,tokens,snapshot,target:target&&(user.isGM||labels.has(target.document.uuid))?target:null,label,
     controlled:list(canvas?.tokens?.controlled??tokens.filter(t=>t.controlled))};
 }
 
@@ -69,8 +72,8 @@ function selection(map,ui,roster,user) {
   const actorUuid=ui.actingActorUuid??ui.selectedActorUuid;
   const eligible=a=>a&&owns(a,user)&&!a.system.destroyed&&(a.type==="vehicle"||a.type==="driver"&&a.system.onFoot!==false);
   const matches=t=>roster.get(t.actor.uuid)===t.actor&&eligible(t.actor)&&(!actorUuid||actorUuid===t.actor.uuid);
-  const placements=actorUuid&&!tokenUuid&&map.ready?list(map.scene.tokens).filter(t=>t.actor?.uuid===actorUuid):[];
-  if(placements.length>1)return {source:null,selected:null};
+  const placements=actorUuid&&!tokenUuid?list(map.bound?.tokens).filter(t=>t.actor?.uuid===actorUuid):[];
+  if(placements.length>1||(!user.isGM&&placements.some(t=>t.hidden||t.isSecret)))return {source:null,selected:null};
   const token=tokenUuid?map.tokens.find(t=>t.document.uuid===tokenUuid):
     actorUuid?only(map.tokens.filter(matches)):only(map.controlled);
   if(token&&map.tokens.includes(token)&&matches(token))return {source:token,selected:token.actor};
@@ -78,7 +81,8 @@ function selection(map,ui,roster,user) {
   // no counter. Never use this path to recover a stale token or choose among
   // duplicate counters. An invisible scene counter is not a missing counter.
   const actor=actorUuid&&!tokenUuid&&roster.get(actorUuid);
-  const placed=placements.length>0;
+  // Before the counter can be drawn, one known visible placement is legitimate.
+  const placed=map.ready&&placements.length>0;
   return {source:null,selected:!placed&&actor?.type==="vehicle"&&eligible(actor)?actor:null};
 }
 
@@ -318,7 +322,7 @@ export function createTacticalBarInput(deps={}) {
     const users=new Map(list(game.users).map(u=>[u.id,u]));
     users.set(user.id,user);
     const gm=game.users?.activeGM??[...users.values()].find(u=>u.isGM&&u.active);
-    const map=liveMap(canvas,user,state,deps.displayModes??globalThis.CONST?.TOKEN_DISPLAY_MODES??{});
+    const map=liveMap(canvas,user,state,deps.displayModes??globalThis.CONST?.TOKEN_DISPLAY_MODES??{},game.scenes);
     const scene=map.scene?{id:map.scene.id,name:map.scene.name}:null;
     const base={user:{id:user.id,name:user.name,isGM:Boolean(user.isGM)},scene,hasActiveGM:Boolean(gm),
       gmViewingOtherScene:Boolean(state.scene&&gm&&(gm.id===user.id?scene?.id:gm.viewedScene)!==state.scene),
