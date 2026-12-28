@@ -96,6 +96,8 @@ function makeVehicle(id,name,{
 // Lightweight recursive Handlebars renderer for templates/tactical-bar.hbs render-contract tests.
 // The template uses only dotted paths, this, if, unless and each.
 function renderHbs(template,context) {
+  const rows=template.match(/{{#\*inline "barRows"}}([\s\S]*?){{\/inline}}/);
+  if(rows)template=template.replace(rows[0],"").replaceAll("{{> barRows}}",()=>rows[1]);
   const tokens=template.replace(/\{\{!--[\s\S]*?--\}\}/g,"").split(/(\{\{[^}]+\}\})/);
   const root=[],stack=[];
   let body=root;
@@ -315,12 +317,13 @@ test("Six tactical modes in priority order",()=>{
   const car=makeVehicle("v1","Car",{speed:30,crew:[{actorId:"d1",role:"driver"}]});
   const state={active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v1"]};
 
-  const gmRec=bar({
+  const gmRec=bar({activeTraySection:"fire",trayOpen:true,
     state,user:gm,...crewed(car,d1),
     phaseDebrisStatusValue:"fireStarted"
   });
   equal(gmRec.mode,"gm-recovery");
   equal(gmRec.modePriorityLevel,1);
+  ok(gmRec.tray.isGmQueue);
 
   const nonGmWaiting=bar({
     state,user:player,...crewed(car,d1),
@@ -329,12 +332,13 @@ test("Six tactical modes in priority order",()=>{
   equal(nonGmWaiting.mode,"move");
   match(nonGmWaiting.globalStatusNotice,/Waiting for GM/);
 
-  const forced=bar({
+  const forced=bar({activeTraySection:"fire",trayOpen:true,
     state,user:player,...crewed(car,d1),
     forcedState:{active:true,kind:"crash",label:"Crash Table Roll"}
   });
   equal(forced.mode,"forced-state");
   equal(forced.modePriorityLevel,2);
+  ok(forced.tray.isForced);
   equal(forced.cancelIncompatiblePreviews,true);
   equal(forced.cancelIncompatibleOverrides,true);
 
@@ -463,10 +467,11 @@ test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
   const slowCarCtx=bar({
     state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.v2"]},
     user:player,...crewed(slowCar,dSlow),
-    activeTraySection:"move",trayOpen:true
+    activeTraySection:"move",trayOpen:true,moveDraft:{kind:"pivot"}
   });
   const carPivot=slowCarCtx.tray.move.slots.find(s=>s.id==="pivot");
   equal(carPivot.disabled,true);
+  equal(slowCarCtx.tray.move.canCommit,false);
   match(carPivot.disabledReason,/oversized/i);
 
   const dBus=makeDriver("d2","Bus Driver",{seatedVehicle:"Actor.b1"});
@@ -474,10 +479,11 @@ test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
   const slowBusCtx=bar({
     state:{active:true,id:"enc1",turn:1,phase:1,participants:["Actor.b1"]},
     user:player,...crewed(slowBus,dBus),
-    activeTraySection:"move",trayOpen:true
+    activeTraySection:"move",trayOpen:true,moveDraft:{kind:"pivot"}
   });
   const busPivot=slowBusCtx.tray.move.slots.find(s=>s.id==="pivot");
   equal(busPivot.disabled,false);
+  equal(slowBusCtx.tray.move.canCommit,true);
 });
 
 test("Fire cards, salvo and override revalidation",()=>{
@@ -548,6 +554,7 @@ test("Collision stages and point snapping",()=>{
   equal(ctx.tray.collision.serializedPayload.sideA,"auto");
   equal(ctx.tray.collision.serializedPayload.sideB,"auto");
   match(ctx.tray.collision.boundaryDecision.attribution,/t-bone.*Riley/);
+  equal(ctx.tray.collision.pendingPush.canChoose,false);
   equal(ctx.tray.collision.pendingPush.statusText,"Pivot saved — awaiting rammer movement");
   deepEqual(ctx.tray.collision.pendingPush.options.map(o=>o.value),["frontLeft","rearLeft"]);
   equal(ctx.tray.collision.pointPicker.x,12.125);
@@ -825,4 +832,22 @@ test("Render collapsed dock, drawer, recovery and hidden notice",()=>{
   equal((html.match(new RegExp(HIDDEN_MOVER_NOTICE.replace(".","\\."),"g"))??[]).length,1,"Single neutral hidden-mover notice");
   equal(html.includes("Secret Raider"),false,"Zero hidden actor name leakage in rendered HTML");
   equal((html.match(/data-sheet-announcer/g)??[]).length,1);
+});
+
+test("Collapsed panel retains navigation, boundary authority and launcher diagnostics",()=>{
+  const driver=makeDriver("d","Ann",{seatedVehicle:"Actor.v"});
+  const car=makeVehicle("v","Car",{speed:30,crew:[{actorId:"d",role:"driver"}],refitStock:{armor:[{points:5}]}});
+  const dock={panelOpen:true,layoutInput:{viewportWidthPx:320,viewportHeightPx:256,rootPx:16}};
+  const render=input=>renderHbs(HBS_SOURCE,bar({...dock,...input}));
+  const launcher=render({user:gm,candidates:[car],actors:[driver,car]});
+  match(launcher,/data-launcher-refusals/);
+  match(launcher,/barStartEncounter[^>]* disabled/);
+  for(const isDefender of [false,true]){
+    const html=render({state:{active:true,id:"e",turn:1,phase:1,participants:[car.uuid]},
+      user:player,...crewed(car,driver),activeTraySection:"collision",collision:{stage:"boundary",isDefender}});
+    equal(parseRootElements(html),1);
+    const panel=html.split("data-ba-dock-bar")[0];
+    for(const action of ["barToggleOrder","barSelectCrew","barOpenTraySection"])ok(panel.includes(action),action);
+    equal(panel.includes("barSelectBoundaryType"),isDefender);
+  }
 });

@@ -187,3 +187,4 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-btn.is-selected { background: var(--ba-tab-active-bg); color: var(--ba-tab-active-text); border: 2px solid var(--ba-tab-active-indicator); font-weight: bold; }
 .ballistic-asphalt .ba-drawer-slot { min-width: 0; }
 .ballistic-asphalt .ba-drawer-slot[hidden] { display: none; }
+body.ba-bar-docked [data-ba-dock-bar].is-collapsed { border: 0; padding: 0; height: 2.75rem; }

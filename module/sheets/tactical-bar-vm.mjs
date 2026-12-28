@@ -323,7 +323,7 @@ function buildMoveSection({actor,state,obligations,moveDraft={},descriptors=[],p
     allowsAttachedSkid,skidOptions,
     skidNote:"Attached controlled skid is legal only inside Bend or Swerve. Forced skid resolves in the next phase with movement and tire damage applies when the skid completes.",
     showEvenOut:selectedSlot==="evenOut",evenOutX:Number(moveDraft.evenOutX??0),evenOutY:Number(moveDraft.evenOutY??0),
-    warnings,hasWarnings:warnings.length>0,canCommit:Boolean(moveDesc?.available)
+    warnings,hasWarnings:warnings.length>0,canCommit:slots.some(s=>s.selected&&s.available&&s.action==="barSelectMoveSlot")
   };
 }
 
@@ -451,11 +451,11 @@ function buildCollisionSection({collision=null,pendingPush=null,pointPicker=null
     }:null,
     boundaryOptions,serializedPayload:serialized.payload,overrideProvenance:serialized.provenance,
     rammerConfirmed:Boolean(collision?.rammerConfirmed),opposite:Boolean(collision?.opposite),
-    canGmResolve:Boolean(viewerIsGM&&(!collision?.geometry?.border||boundary?.selectedType)),
+    canGmResolve:Boolean(viewerIsGM&&(!(collision?.geometry?.border||boundary)||boundary?.selectedType)),
     pendingPush:{
       dueThisPhase:Boolean(pushSource?.dueThisPhase),isStruckDriver:Boolean(pushSource?.isStruckDriver),pivotSaved:Boolean(pushSource?.pivotSaved),
       statusText:pushSource?.dueThisPhase?(pushSource.pivotSaved?"Pivot saved — awaiting rammer movement":"Push choice due this phase"):"",
-      options:pushOptions,canChoose:Boolean(pushSource?.dueThisPhase&&pushSource?.isStruckDriver&&pushOptions.length>0)
+      options:pushOptions,canChoose:Boolean(pushSource?.dueThisPhase&&pushSource?.isStruckDriver&&!pushSource.pivotSaved&&pushOptions.length>0)
     },
     pointPicker:normalizePointPickerContext(pointPicker)
   };
@@ -477,7 +477,7 @@ function buildGmQueueSection({state=null,user={isGM:false},participants=[],phase
     phase5Warning:recovery.phase5Warning,hasPhase5Warning:Boolean(recovery.phase5Warning),unreadableDetails:recovery.unreadableDetails,
     manualVerificationChecklist:recovery.manualVerificationChecklist,permittedPrerequisites:recovery.permittedPrerequisites,
     pendingSweeps,pendingHits,reconcileNotes,activeLegacyConflicts,hasActiveLegacyConflicts:activeLegacyConflicts.length>0,
-    outstandingRecovery:active?outstandingRecovery(state):[],canAdvance,advanceBlocker:nextBlock?.reason??"",advanceNotice,
+    outstandingRecovery:active&&isGM?outstandingRecovery(state):[],canAdvance,advanceBlocker:nextBlock?.reason??"",advanceNotice,
     canEnd:Boolean(isGM&&active&&!endBlock),endBlocker:endBlock?.reason??"",autoAdvance:false
   };
 }
@@ -625,7 +625,9 @@ export function buildTacticalBarContext(input={}) {
   const verbs=buildRow2Verbs({modeResult,descriptors:actionSummary.actions,gmQueue:gmQueueContext,row2Folding,actor,operator,viewerIsGM:isGM,pendingPush:collision?.pendingPush??pendingPush,hiddenBlocking});
   const row2={crewTabs,crewOverflowOpen:Boolean(crewOverflowOpen&&crewTabs.showOverflow),verbs:verbs.visibleVerbs,overflowVerbs:verbs.overflowVerbs,showAllActions:verbs.showAllActions,allActionsOpen:Boolean(allActionsOpen&&verbs.showAllActions),folding:row2Folding};
 
-  const defaultTraySection=activeTraySection||(modeResult.mode==="gm-recovery"?"gm-queue":modeResult.mode==="forced-state"?"forced":modeResult.mode==="pending-push"?"collision":modeResult.mode==="on-foot"?"on-foot":modeResult.mode==="fire"?"fire":"move");
+  const allowed=[...row2.verbs,...row2.overflowVerbs].some(v=>v.traySection===activeTraySection&&v.action==="barOpenTraySection"&&v.available);
+  const requested=activeTraySection==="gm-queue"?isGM&&activeTraySection:allowed&&activeTraySection;
+  const defaultTraySection=requested||(modeResult.mode==="gm-recovery"?"gm-queue":modeResult.mode==="forced-state"?"forced":modeResult.mode==="pending-push"?"collision":modeResult.mode==="on-foot"?"on-foot":modeResult.mode==="fire"?"fire":"move");
   const effectivePanel=activePanel||(drawerOpen?"drawer":(trayOpen?"tray":null));
   const isPanelOpen=Boolean(isDocked&&(panelOpen||effectivePanel==="drawer"||effectivePanel==="tray"||effectivePanel==="gm"));
   const isDrawerPanel=Boolean(isDocked&&effectivePanel==="drawer");
@@ -643,6 +645,7 @@ export function buildTacticalBarContext(input={}) {
     density:layout.density,isCompact:layout.density==="compact",isDocked,isDesktop:!isDocked,collapsedDockBar,
     panelOpen:isPanelOpen,activePanel:effectivePanel,isDrawerPanel,trayOpen:effectiveTrayOpen,
     showPanelContainer,showTraySection,showDockedLauncherInPanel,showRestingBarContent,
+    showPanelRows:showDockedLauncherInPanel||(collapsedDockBar&&active&&isPanelOpen),
     drawerOpen:Boolean(drawerOpen),drawerId:String(drawerId),dockPanelHeading,
     dockRestoreLabel:"Tactical Bar",dockRestoreAriaLabel:isPanelOpen?"Tactical Bar — Collapse panel":"Tactical Bar — Open panel",
     spaceRecovery:{
