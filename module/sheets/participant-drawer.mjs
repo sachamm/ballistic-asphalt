@@ -128,7 +128,7 @@ export function closeDrawerSafely(drawer,options={}) {
 }
 
 function matchesSelection({tokenUuid,actorUuid,selectedTokenUuid,selectedActorUuid}) {
-  if(selectedTokenUuid)return Boolean(tokenUuid&&tokenUuid===selectedTokenUuid);
+  if(selectedTokenUuid&&tokenUuid)return tokenUuid===selectedTokenUuid;
   return Boolean(selectedActorUuid&&actorUuid&&actorUuid===selectedActorUuid);
 }
 
@@ -208,7 +208,7 @@ export function buildParticipantDrawerContext({
       ||textMentionsHidden(entry.id);
   };
 
-  let hiddenBlocking=!gm&&Boolean(
+  let hiddenBlocking=active&&!gm&&Boolean(
     projected?.hiddenBlocking
     ||rawMovers.some(m=>(Boolean(m.hidden)||hiddenMoverUuids.has(m.uuid))&&Number(m.remaining??0)>EPS)
     ||list.some(actor=>(Boolean(actor?.hidden)||(actor?.uuid&&hiddenMoverUuids.has(actor.uuid)))&&!actor?.system?.destroyed&&projectParticipantMovement(actor,state).remaining>EPS)
@@ -712,8 +712,12 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
       if(active!==this.element&&!this.element.contains?.(active)&&active.closest?.(`[${DRAWER_APP_ROOT_ATTR}]`)!==this.element)return null;
       const key=active.dataset?.drawerFocusKey??active.getAttribute?.("data-drawer-focus-key")??null;
       const participantUuid=active.dataset?.participantUuid??active.getAttribute?.("data-participant-uuid")??"";
-      if(key)this._lastFocusKey=key;
-      if(participantUuid)this._lastFocusParticipantUuid=participantUuid;
+      if(key) {
+        this._lastFocusKey=key;
+        this._lastFocusParticipantUuid=participantUuid;
+      } else if(participantUuid) {
+        this._lastFocusParticipantUuid=participantUuid;
+      }
       return {key:this._lastFocusKey,participantUuid:this._lastFocusParticipantUuid};
     }
 
@@ -738,7 +742,7 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
         '[data-drawer-row] [data-action="drawerFocus"]',
         '[data-drawer-row] [data-action="drawerTarget"]',
         '[data-action="drawerResolveBlocker"]',
-        '[data-action="drawerToggleBlocker"]',
+        '[data-drawer-focus-key="drawerToggleBlocker"]',
         '[data-action="drawerClose"]'
       ];
       for(const selector of fallbackSelectors) {
@@ -874,6 +878,17 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
       };
       this.domScope.on(this.element,"click",handlePointer);
       this.domScope.on(this.element,"auxclick",handlePointer);
+      this.domScope.on(this.element,"contextmenu",event=>{
+        if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+        event.stopPropagation?.();
+        const actionEl=event.target?.closest?.("[data-action]")??null;
+        if(!actionEl||actionEl.closest?.("[data-ba-app-root]")!==this.element||isDisabledControl(actionEl))return;
+        const actionName=actionEl.dataset?.action??actionEl.getAttribute?.("data-action")??"";
+        const actions=this.options?.actions??this.constructor.DEFAULT_OPTIONS?.actions??{};
+        const entry=Object.hasOwn(actions,actionName)?actions[actionName]:null;
+        const buttons=Array.isArray(entry?.buttons)?entry.buttons:[0];
+        if(buttons.includes(2))event.preventDefault?.();
+      });
       this.domScope.on(this.element,"keydown",event=>this._onDrawerKeydown(event));
       this.domScope.on(this.element,"focusin",event=>{
         if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
@@ -993,6 +1008,7 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
       this._handledEvents.add(event);
       const details=this.element?.querySelector?.("[data-drawer-blocker-details]");
       this._lastFocusKey="drawerToggleBlocker";
+      this._lastFocusParticipantUuid="";
       if(actionEl?.tagName==="SUMMARY"&&details) {
         this._blockerExpanded=!details.open;
       } else {
@@ -1009,6 +1025,7 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
       if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
       this._handledEvents.add(event);
       this._lastFocusKey="drawerResolveBlocker";
+      this._lastFocusParticipantUuid="";
       const blockerId=actionEl?.dataset?.blockerId??actionEl?.getAttribute?.("data-blocker-id")??"";
       const action=actionEl?.dataset?.blockerAction??actionEl?.getAttribute?.("data-blocker-action")??"";
       this._onResolveBlocker?.({blockerId,action,event,target:actionEl});

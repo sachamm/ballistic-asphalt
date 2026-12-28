@@ -802,6 +802,13 @@ test("nested frameless app isolation dispatches click, descendant SVG click, aux
   assert.deepEqual([drawerTargetCalls.length,barAuxClicks],[1,0]);
   targetBtn.dispatchEvent(new MiniEvent("auxclick",{bubbles:true,button:2}));
   assert.deepEqual([drawerTargetCalls.length,barAuxClicks],[2,0]);
+  // Companion contextmenu (button=2) stops propagation, prevents default, and never double-dispatches drawerTarget.
+  const ctxEvent=new MiniEvent("contextmenu",{bubbles:true,cancelable:true,button:2});
+  let barContextMenus=0;
+  env.barRoot.addEventListener("contextmenu",()=>{barContextMenus++;});
+  targetBtn.dispatchEvent(ctxEvent);
+  assert.equal(ctxEvent.defaultPrevented,true);
+  assert.deepEqual([drawerTargetCalls.length,barAuxClicks,barContextMenus],[2,0,0]);
   // Unsupported button=3 on drawerTarget and auxclick button=2 on drawerClose -> 0 invocations on both.
   targetBtn.dispatchEvent(new MiniEvent("auxclick",{bubbles:true,button:3}));
   closeBtn.dispatchEvent(new MiniEvent("auxclick",{bubbles:true,button:2}));
@@ -1157,4 +1164,75 @@ test("placeDrawerElement handles missing desktop/narrow containers gracefully",(
   const placed=placeDrawerElement(el,{mode:"narrow",doc});
   assert.equal(placed.container,doc.body);
   assert.equal(el.parentElement,doc.body);
+});
+
+test("review regressions: world-actor selection fallback, inactive hidden gating, and non-row focus fallback",async()=>{
+  // 1. World actor row with tokenUuid: "" matches via actorUuid when tokenUuid is also supplied,
+  // while distinct tokenUuid rows preserve strict tokenUuid precedence.
+  const state={active:true,id:"enc-sel",turn:1,phase:1,participants:["Actor.world","Actor.linked"]};
+  const worldRow=makeVehicle("Actor.world","World Car",30,{hidden:false,tokenUuid:""});
+  const linkedRow=makeVehicle("Actor.linked","Linked Car",20,{hidden:false,tokenUuid:"Scene.s.Token.second"});
+  const selCtx=buildParticipantDrawerContext({
+    state,
+    participants:[worldRow,linkedRow],
+    viewerIsGM:false,
+    activeTokenUuid:"Scene.s.Token.world-tok",
+    activeActorUuid:"Actor.world",
+    targetedTokenUuid:"Scene.s.Token.first",
+    targetedActorUuid:"Actor.linked"
+  });
+  const wOut=selCtx.rows.find(r=>r.uuid==="Actor.world");
+  const lOut=selCtx.rows.find(r=>r.uuid==="Actor.linked");
+  assert.equal(wOut.isActive,true,"undecorated world actor falls back to activeActorUuid");
+  assert.equal(wOut.isTargeted,false);
+  assert.equal(lOut.isActive,false);
+  assert.equal(lOut.isTargeted,false,"distinct tokenUuid overrides shared actorUuid");
+
+  // 2. Inactive encounters (state null or active: false) suppress hidden notice and blockers.
+  for(const inactive of [null,{active:false,id:"idle",turn:1,phase:1,participants:["Actor.h"]}]) {
+    const idleCtx=buildParticipantDrawerContext({
+      state:inactive,
+      participants:[makeVehicle("Actor.h","Ghost",40,{hidden:true})],
+      blockers:[{id:"b-hidden",summary:"Ghost owes movement.",hidden:true}],
+      viewerIsGM:false
+    });
+    assert.equal(idleCtx.showHiddenNotice,false);
+    assert.equal(idleCtx.hiddenNotice,"");
+    assert.equal(idleCtx.blocker.summary,"No active encounter.");
+  }
+
+  // 3. Moving focus from a participant row to drawerResolveBlocker clears stale participant UUID,
+  // so removing that blocker falls back to drawerNextMover rather than the old row; and when no
+  // rows/nextMover/resolveBlocker remain, fallback lands on [data-drawer-focus-key="drawerToggleBlocker"].
+  const env=buildWorkbenchDom();
+  let phaseBlockers=[
+    {id:"b1",summary:"Fix jam",actionable:true,action:"fixJam",actionLabel:"Fix jam"},
+    {id:"b2",summary:"Secondary note"}
+  ];
+  let rows=[makeVehicle("Actor.v1","Lead",40,{hidden:false})];
+  let encState={active:true,id:"enc-foc",turn:1,phase:1,participants:["Actor.v1"]};
+  const drawer=new ParticipantDrawerApp({
+    document:env.doc,
+    openerButton:env.openerBtn,
+    getData:()=>({state:encState,participants:rows,blockers:phaseBlockers,viewerIsGM:false})
+  });
+  await drawer.render({force:true});
+  const rowBtn=drawer.element.querySelector('[data-drawer-focus-key="row:Actor.v1:drawerTarget"]');
+  rowBtn.focus();
+  rowBtn.dispatchEvent(new MiniEvent("focusin",{bubbles:true}));
+  const resolveBtn=drawer.element.querySelector('[data-drawer-focus-key="drawerResolveBlocker"]');
+  resolveBtn.focus();
+  resolveBtn.dispatchEvent(new MiniEvent("focusin",{bubbles:true}));
+  phaseBlockers=[{id:"b2",summary:"Secondary note"}];
+  await drawer.render({force:true});
+  assert.equal(env.doc.activeElement?.getAttribute("data-drawer-focus-key"),"drawerNextMover","non-row focus clears stale participant fallback");
+
+  // Disable nextMover by removing owed rows while retaining expandable blocker details.
+  rows=[];
+  encState={active:true,id:"enc-foc",turn:1,phase:1,participants:[]};
+  phaseBlockers=[{id:"b1",summary:"Note 1"},{id:"b2",summary:"Note 2"}];
+  drawer.element.querySelector('[data-drawer-focus-key="drawerNextMover"]').focus();
+  await drawer.render({force:true});
+  assert.equal(env.doc.activeElement?.getAttribute("data-drawer-focus-key"),"drawerToggleBlocker","fallback lands on summary focus key");
+  await drawer.close({animate:false});
 });
