@@ -3796,10 +3796,72 @@ References below use printed pages of the 1985 Deluxe Edition rulebook
   automatic fire for the turn. This is distinct from the numerical penalties
   for aimed fire. The backend carries the restriction into automatic shot checks.
 - **Vehicle ignition** (p. 19). Deluxe normally checks qualifying thermal damage
-  accumulated during the current turn on one die. The optional `deluxeFireTable`
-  uses cumulative modifiers and a two-dice check instead. Damaged components
-  can still trigger ignition. The switch does not select a different procedure
-  for Classic or enable a building-fire variant.
+  accumulated during the current turn. Damage to the power plant, flamethrower
+  or flaming oil jet can also trigger ignition. When both conditions apply,
+  the project uses the higher chance for a single end-of-turn roll on 1d6.
+  The optional `deluxeFireTable` sums active weapon modifiers, including those
+  still burning from earlier turns, and checks 2d6 against that total. Component
+  hits remain possible triggers. The switch leaves Classic and buildings alone.
+
+#### Deluxe handling and crashes (#832, #844)
+
+`module/rules/deluxe/handling.mjs` implements these decisions. The checks in
+`tests/deluxe-control-oracle.test.mjs` cover the speed bands and handling
+adjustments. `tests/deluxe-crash-oracle.test.mjs` covers all four crash tables.
+
+- **Control and crash speed** (pp. 8–9). The first two speed rows on p. 9
+  show dashes in the modifier column, yet the example above the table
+  subtracts two at 20 mph. The next row (25–30 mph) explicitly gives −2.
+  We use −2 throughout 5–30 mph, then 0 at 35–40 mph. Extending the example
+  to the lowest band is a project interpretation of the discrepancy. No
+  publisher correction was verified. The modifier applies to the crash roll,
+  leaving the control targets intact. Above 200 mph the helper retains the
+  final control row and adds one to the crash modifier per further 20 mph
+  or part thereof.
+- **Handling class** (pp. 10, 26, 30, 35). The build limit is 3. Starting
+  class after reflexes is bounded by −3 and 5. Recovery uses base class and
+  driving skill, with at least one point recovered up to the starting limit.
+  At 60 mph or faster each eligible spoiler or airdam reduces maneuver
+  difficulty by one (p. 32).
+- **Crash tables** (pp. 9, 11, 41, 51). Use one die plus modifiers for
+  skids and rolls, fishtails, trailer or rig crashes, and helicopter crashes.
+  A skid costs no speed and the Deluxe tables have no spinout result.
+  An incapacitated rider on a motorcycle without a sidecar sends it to
+  Table 1 with +4 (p. 18). For paired car-trailer tires, the first loss
+  is D1 and the second D2.
+  Losing the last tire on either side instead sets class to −3 and sends
+  the combination to Table 3 (p. 43).
+- **Off-road travel** (pp. 57–58). Terrain adds no separate crash modifier.
+  Wear checks start above 10 mph and double above 50 mph. For a bailout,
+  reduce impact speed by 30 mph, with a minimum of zero.
+
+#### Deluxe combat and campaign (#848)
+
+`module/rules/deluxe/combat.mjs` supplies the following calculations.
+`tests/deluxe-combat-oracle.test.mjs` covers attacks, equipment and characters.
+`tests/deluxe-fire-oracle.test.mjs` checks armor and both ignition procedures
+above. `tests/deluxe-bomb-scatter-oracle.test.mjs` checks missed bombs.
+
+- **Targeting** (pp. 17, 20). Use full target speed regardless of arc.
+  Night and weather penalties stack. Count each intervening smoke or paint
+  counter separately at −2. A braced pedestrian gets +1.
+- **Armor and fire** (pp. 19, 31). Reflective armor halves laser damage,
+  rounding down. Exclude laser hits absorbed by reflective armor and thermal
+  hits absorbed by fireproof armor from ignition and thermal accumulation.
+  Penetrating hits remain eligible. The explosion check includes tank guns.
+- **Weapons** (pp. 15, 20–21, 25, 32, 52). Page 15 supplies the guided
+  missile specifications and six-die tank gun. Pages 20–21 govern dropped
+  hazards, including solid tires' immunity to spikes, and grenade timing.
+  Use p. 25 for portable weapons, tripod ammunition and concussion, p. 32
+  for cycle blade damage, and p. 52 for altitude-based bomb scatter.
+- **Skills** (pp. 26–27). Running starts at base level for free. Ordinary
+  advances cost ten points each. Learning a new skill in play also costs
+  $1,000 and three months. Mechanic has its own training schedule. An
+  untrained trucker takes −2 with Driver skill and −4 without it.
+- **Injuries and prestige** (pp. 8, 27). The rescue window of 20 turns spans
+  200 Deluxe phases. Recovery restores one damage point per week. Winning
+  alone earns no prestige. When a vehicle is defeated, the highest occupant
+  prestige determines the bonus. Award +2 above 20, otherwise +1 above 15.
 
 ### Structural impacts with LAW and VLAW (#889, #903)
 
