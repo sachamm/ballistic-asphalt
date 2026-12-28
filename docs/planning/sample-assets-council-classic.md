@@ -231,3 +231,33 @@ the final 500 lb of payload. With Benjie's 20 lb of personal gear aboard,
 Shoe maintains 5 mph per turn through 1,465 lb of freight. With Nell's
 17.5 lb aboard, Flake does so through 4,757.5 lb. Track deck assignments
 and camera operation at the table.
+
+## R2-3A - Classic arenas and roads - #943
+
+Four Astra High authors and three independent Astra High reviewers assessed
+seven maps. The first review of `769374ae` found that Relay's two cars
+could finish in the same phase with no explicit timing rule. Gameplay
+passed at `58f8311e` after the guide and route test resolved that tie.
+That revision also clarified Lantern revisits, Glasshouse targeting and
+Gravity Run elimination. Rules and technical reviewers confirmed the
+revisions at `0b8eff72`, including Cedar Cut's eastern stripe and Relay's
+initial surface reminder. Those last two clarifications preserve the
+coordinates and terrain used for the gameplay scores.
+
+| Map | Rules | Gameplay | Visual and technical | Weighted |
+| --- | ---: | ---: | ---: | ---: |
+| Switchbank | 10.00 | 9.93 | 9.95 | 9.964 |
+| Lantern | 10.00 | 9.91 | 9.93 | 9.952 |
+| Glasshouse | 10.00 | 9.92 | 9.93 | 9.955 |
+| Relay | 10.00 | 9.94 | 9.96 | 9.970 |
+| Cedar Cut | 10.00 | 9.91 | 9.92 | 9.949 |
+| Subsidence | 10.00 | 9.90 | 9.91 | 9.943 |
+| Gravity Run | 10.00 | 9.94 | 9.95 | 9.967 |
+
+The weighted mean is 9.95714. Each background has a separate provenance
+record. Offline Foundry 14.371 checks covered seven Scenes and Journals,
+73 Regions and 150 Walls. The Glasshouse macro queued top armor damage in
+a gameplay fixture. A GM tracks scoring, handles breaches and resolves
+falls. Routes assume successful control rolls and no interference.
+Subsidence uses the engine's existing short-move and overlap conventions.
+Live imports, multiplayer outcomes and competitive balance remain untested.

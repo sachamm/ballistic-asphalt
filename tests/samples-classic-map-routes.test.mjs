@@ -61,9 +61,12 @@ test("Lantern has mirrored access to all three seals and four open pit edges", (
   const map = byKey["cm-arena-lantern"];
   const regions = terrain(map);
   for (const start of map.spawns) {
-    const poses = trace(map, start, [...straight(10), 30, 30, 30, ...straight(17)]);
-    const targets = start.id === "west" ? [6.5, 16, 25.5] : [25.5, 16, 6.5];
-    for (const [i, step] of [12, 20, 30].entries()) {
+    // Four turns at 30 mph, then 40 mph from turn five. Assume successful control rolls.
+    const poses = trace(map, start, [...straight(10), 30, 30, 30, ...straight(17),
+      -45, -45, -45, -45, -30, ...straight(4), 30, ...straight(4)]);
+    const targets = start.id === "west" ? [6.5, 16, 25.5, 16] : [25.5, 16, 6.5, 16];
+    for (const [i, turn] of [4, 6, 9, 12].entries()) {
+      const step = 12 + (turn - 4) * 4;
       assert(Math.hypot(poses[step].x - 20, poses[step].y - targets[i]) <= 2.14);
     }
     assert.deepEqual(detectTerrainRegions(poses, {}, regions), []);

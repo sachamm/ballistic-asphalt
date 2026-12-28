@@ -48,13 +48,21 @@ export function checkMapCatalog(maps, edition, checkTerrain) {
     assert.deepEqual(unsupported, []);
     assert(regions.length > 0);
     for (const region of regions) assert(region.points.every(inside), region.name);
-    const edges = [];
+    const edges = [], barriers = [];
     for (const [id, wall] of scene.walls.entries()) {
       const [x, y, u, v] = wall.c;
       assert(inside({x: x / scale, y: y / scale}) && inside({x: u / scale, y: v / scale}));
       assert(x !== u || y !== v);
       const edge = edgeFromWall({...wall, id, flag: wall.flags?.[system]?.edge}, scale);
       if (edge) edges.push(edge);
+      else if (wall.move !== 0) {
+        // A blocking Wall has no drop flag. Check both directions across its segment.
+        const length = Math.hypot(u - x, v - y);
+        barriers.push({
+          a: {x: x / scale, y: y / scale}, b: {x: u / scale, y: v / scale},
+          normal: {x: (y - v) / length, y: (u - x) / length}
+        });
+      }
     }
     checkTerrain({map, scene, sources, regions, edges});
     const solid = regions.filter(r => ["fixedObstacle", "crashBarrier", "bunker", "obstacle"].includes(r.kind));
@@ -70,7 +78,7 @@ export function checkMapCatalog(maps, edition, checkTerrain) {
       occupied.set(id, footprint);
       // A straight first move sweeps a two-inch rectangle, including the starting counter.
       const swept = counterCorners({...counterPoint(start, 0.5), rotation}, 2);
-      for (const edge of edges) {
+      for (const edge of [...edges, ...barriers]) {
         assert(!pointInPolygon(edge.a, swept) && !pointInPolygon(edge.b, swept), id);
         for (const [i, corner] of swept.entries()) {
           assert.equal(edgeCrossing(edge, corner, swept[(i + 1) % swept.length]), 0, id);
