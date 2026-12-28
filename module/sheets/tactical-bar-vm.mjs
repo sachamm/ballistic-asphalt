@@ -9,7 +9,7 @@ import {CONTROLLED_SKID_COSTS,HIDDEN_MOVER_NOTICE,brakeLadderFor,encounterAction
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {refitStock} from "../rules/armor-type-change.mjs";
-import {installedWorking} from "../rules/equipment.mjs";
+import {DROPPED_KINDS,installedWorking} from "../rules/equipment.mjs";
 import {evenOutRefusal} from "../services/evening-out.mjs";
 import {pendingHitKey} from "../services/component-hits.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
@@ -383,7 +383,7 @@ function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot
       if(sys.kind!=="laser")feed=ammunitionSupply(sys).ammunition;
       if(actor?.type==="vehicle")disabledReason=vehicleWeaponFireBlocker({weapon:item,items,vehicle:actor.system,state})?.reason??"";
     }catch(e){disabledReason=e.message;}
-    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo:feed?.value,maxAmmo:feed?.max,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.variablePod),inArc:targetSnapshot?.inArc!==false,disabledReason};
+    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo:feed?.value,maxAmmo:feed?.max,toHit:sys.toHit??null,damage:String(sys.damage??""),dropped:DROPPED_KINDS.includes(sys.kind),isSalvoCapable:Boolean(sys.variablePod),inArc:targetSnapshot?.inArc!==false,disabledReason};
   });
   const overrides=normalizeOverrideContext(overrideLedger,overrideState);
   const volley=normalizeSalvoContext(salvoComposer,salvo,sourceWeapons);
@@ -612,7 +612,14 @@ export function buildTacticalBarContext(input={}) {
   const recovery=expandedPanel?.recovery??resolveSpaceRecoveryControls({docked:false,panelOpen:false});
 
   const gateKey=gateAction?commandGateKey({action:gateAction,actorUuid:actor?.uuid??"",vehicleUuid:actor?.type==="vehicle"?actor.uuid:"",driverUuid:actor?.type==="driver"?actor.uuid:""}):(actor?.uuid||ENCOUNTER_GATE_KEY);
-  const gateEntry=providedGateEntry??(commandGate&&typeof commandGate.getEntry==="function"?(commandGate.getEntry(gateKey)??commandGate.getEntry(ENCOUNTER_GATE_KEY)):null);
+  // A crew request locks the person even while the vehicle stays selected.
+  const crewGates=actor?.type==="vehicle"?commandGate?.allEntries?.().filter(entry=>
+    entry.sourceActorUuid===actor.uuid&&entry.key!==actor.uuid&&entry.key!==ENCOUNTER_GATE_KEY
+  ).sort((a,b)=>b.token-a.token):null;
+  const directGate=commandGate?.getEntry?.(gateKey);
+  const gateEntry=providedGateEntry??crewGates?.find(entry=>commandGate.isLocked(entry.key))??
+    (directGate&&commandGate.isLocked?.(gateKey)?directGate:null)??
+    crewGates?.find(entry=>entry.action===gateAction)??directGate??commandGate?.getEntry?.(ENCOUNTER_GATE_KEY)??null;
 
 
   const row2Folding=layout.row2??computeRow2Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,crewCount,isPedestrian:actor?.type==="driver"});
