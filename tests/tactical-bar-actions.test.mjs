@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test} from "node:test";
+import {deepEqual,equal,match,ok} from "node:assert/strict";
+import {COMMAND_VERSION} from "../module/rules/profiles.mjs";
+import {createTacticalBarDispatch} from "../module/sheets/tactical-bar-actions.mjs";
+import {buildTacticalBarContext} from "../module/sheets/tactical-bar-vm.mjs";
+import {CommandGate,KeyboardPointPicker,OverrideLedger,SalvoComposer} from "../module/sheets/tactical-bar-state.mjs";
+
+const phase="e:1:1",source="Scene.s.Token.car",target="Scene.s.Token.foe";
+function fixture(overrides={},deps={}) {
+  const driver={id:"d",uuid:"Actor.d",type:"driver",name:"Driver",system:{onFoot:false,seatedVehicle:"Actor.v",health:{value:3,max:3},skills:{driving:1,gunner:1}}};
+  const car={id:"v",uuid:"Actor.v",type:"vehicle",name:"Car",system:{built:true,acceleration:10,topSpeed:100,speed:30,handling:3,design:{body:"midsize"},
+    crew:[{actorId:"d",role:"driver"}],turnState:{phase,spent:0,maneuvered:false}}};
+  const input={actor:car,actors:[driver,car],crewActors:[driver],participants:[car],isVehicleOwner:true,
+    user:{id:"u",isGM:false},scene:{id:"s"},state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:[car.uuid]},
+    actingToken:{uuid:source,actorType:"vehicle",actorUuid:car.uuid},targetSnapshot:{uuid:target,range:6.5,facing:"back",inArc:true},
+    weapons:[{id:"w",name:"Weapon",ammo:4,maxAmmo:6}],...overrides};
+  const calls=[],notes=[],partials=[],messages=new Map(),prompts=[];
+  const ui={commandGate:new CommandGate(),overrideLedger:new OverrideLedger(),salvoComposer:new SalvoComposer({initialPrimary:{targetUuid:target}})};
+  function report(action,actorUuid,status="complete") {
+    const id="m"+(messages.size+1);
+    const message={id,visible:true,isContentVisible:true,author:{id:"u"},status,
+      getFlag:(_,key)=>key==="command"?{version:COMMAND_VERSION,action,actorUuid}:message.status};
+    messages.set(id,message);return message;
+  }
+  const dispatch=createTacticalBarDispatch({
+    notify:text=>notes.push(text),onPartial:event=>partials.push(event),getMessage:id=>messages.get(id),
+    confirm:prompt=>{prompts.push(prompt);return true;},
+    requestAction:async (...args)=>{calls.push(args);return report(args[0],args[1],input.status);},...deps
+  });
+  const click=(action,dataset={},props={})=>{
+    const live={...input,...ui};
+    return dispatch({action,target:{dataset,...props},input:live,context:buildTacticalBarContext(live),ui,app:input.app,refresh:async()=>{ui.renders=(ui.renders??0)+1;}});
+  };
+  const change=(field,value,data={},props={})=>click("barChange",{field,...data},{value,...props});
+  return {input,ui,car,driver,calls,notes,partials,prompts,click,change,report,messages};
+}
+const gm={id:"u",isGM:true};
+function stopped(f){f.car.system.speed=0;return f;}
+
+test("the speed draft stages one command without needing a token and applies current phase",async()=>{
+  const f=fixture({actingToken:null});
+  await f.click("barSpeedStep",{step:"-2.5"});
+  await f.click("barSpeedStep",{step:"-5"});
+  equal(f.calls.length,0);
+  await f.click("barApplySpeed");
+  deepEqual(f.calls,[["speed","Actor.v",{phase,speed:22.5}]]);
+  equal(f.ui.speedDraft,undefined);
+  equal((await f.click("barCommitMove")).ok,false);
+  equal(f.calls.length,1);
+});
+test("owner, nonparticipant, GM, pending and no active GM checks refuse forged clicks",async()=>{
+  for(const options of [{isVehicleOwner:false},{hasActiveGM:false},{state:{id:"e",turn:1,phase:1,active:true,participants:[]}}]) {
+    const f=fixture(options);
+    await f.click("barApplySpeed");await f.click("barNextPhase");await f.click("barSkipMovement");
+    equal(f.calls.length,0);
+  }
+  const f=fixture({status:"pending"});
+  await Promise.all([f.click("barApplySpeed"),f.click("barApplySpeed")]);
+  equal(f.calls.length,1);
+  equal(f.ui.commandGate.isLocked("Actor.v"),true);
+  f.messages.get("m1").status="partial";
+  await f.click("barSpeedStep",{step:"5"});
+  await f.click("barSpeedStep",{step:"5"});
+  equal(f.partials.length,1);
+  equal(f.ui.commandGate.isLocked("Actor.v"),false);
+});
+test("post-create reads the current report immediately and emits one recovery event",async()=>{
+  const f=fixture({}, {requestAction(action,uuid){const current=f.report(action,uuid,"partial");return {id:current.id};}});
+  const result=await f.click("barApplySpeed");
+  equal(result.entry.status,"partial");
+  equal(f.partials.length,1);
+  match(f.partials[0].text,/Recovery required/);
+  equal(f.ui.commandGate.isLocked("Actor.v"),false);
+});
+test("uncertain creates stay locked until explicit unlock, active requests cannot unlock early",async()=>{
+  const f=fixture({status:"pending",now:10});
+  await f.click("barApplySpeed");
+  equal((await f.click("barUnlockGate",{gateKey:"Actor.v"})).ok,false);
+  f.input.now=16000;
+  await f.click("barUnlockGate",{gateKey:"Actor.v"});
+  equal(f.ui.commandGate.isLocked("Actor.v"),false);
+  const g=fixture({}, {requestAction(){throw Error("private transport details");}});
+  equal((await g.click("barApplySpeed")).ok,false);
+  equal(g.ui.commandGate.getEntry("Actor.v").status,"unconfirmed");
+  ok(!g.notes.join("").includes("private"));
+});
+test("GM launcher checks admission and encounter gate with no actor",async()=>{
+  const f=fixture({user:gm,state:{active:false},actor:null});
+  await f.click("barStartEncounter");equal(f.calls.length,0);
+  f.input.candidates=[f.car];
+  await f.click("barStartEncounter");
+  deepEqual(f.calls,[["start","",{}]]);
+  equal(f.ui.commandGate.getEntry("__encounter__").status,"complete");
+});
+test("phase 5 discard names records and requires acknowledgment without auto-advancing",async()=>{
+  const f=fixture({user:gm,actor:null,phaseDebrisStatusValue:"damaged",phaseDebrisAffectedRecords:["Vehicle A"]});
+  f.input.state.phase=5;
+  await f.click("barConfirmPhaseEnd");await f.click("barNextPhase");
+  equal(f.calls.length,0);
+  await f.click("barDiscardPhaseDebris");
+  match(f.prompts[0],/Vehicle A/);match(f.prompts[0],/manually reversed/);
+  deepEqual(f.calls,[["discardPhaseDebris","",{phase:"e:1:5"}]]);
+  const g=fixture({user:gm,phaseDebrisStatusValue:"fireStarted"},{confirm:()=>false});
+  await g.click("barDiscardPhaseDebris");await g.click("barConfirmPhaseEnd");
+  equal(g.calls.length,0);
+});
+test("move and preview use same controlled skid, road provenance, no derived facts",async()=>{
+  const previews=[];
+  const f=fixture({mapDefaults:{road:1}},{runViewerSafePreview:args=>{previews.push(args);return {ok:true};}});
+  await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+  await f.click("barSelectSkid",{skidDistance:"0.5"});
+  await f.change("road","2",{reason:"wet"});
+  await f.click("barCommitMove");
+  equal(previews.at(-1).viewer.isGM,false);
+  const [action,uuid,payload]=f.calls[0];
+  equal(action,"move");equal(uuid,"Actor.v");equal(payload.kind,"controlledSkid");
+  equal(payload.skid,.5);equal(payload.road,2);equal(payload.distance,1);
+  equal(payload.tokenUuid,source);equal(payload.phase,phase);
+  deepEqual(payload.overrideProvenance,[{field:"road",mapValue:1,usedValue:2,reason:"wet"}]);
+  equal(f.ui.overrideLedger.hasOverrides,false);
+});
+test("Even out commits grid directions through the separate service",async()=>{
+  const f=fixture();
+  Object.assign(f.car.system.turnState,{maneuverPhase:phase,maneuverToken:source,maneuvered:true});
+  await f.click("barSelectMoveSlot",{moveSlot:"evenOut"});
+  await f.click("barEvenOutAxis",{axis:"x",delta:"-1"});
+  await f.click("barEvenOutAxis",{axis:"y",delta:"1"});
+  await f.click("barCommitMove");
+  deepEqual(f.calls,[["evenOut","Actor.v",{dx:-1,dy:1,tokenUuid:source,phase}]]);
+});
+test("forced state supersedes a voluntary draft and clears incompatible preview",async()=>{
+  const f=fixture({forcedState:{active:true,kind:"crash"}});
+  f.ui.moveDraft={kind:"bend"};f.ui.preview={ok:true};
+  await f.click("barCommitMove");
+  deepEqual(f.calls,[["crash","Actor.v",{tokenUuid:source,phase}]]);
+  equal(f.ui.preview,null);
+});
+test("weapon fire omits derived facts and facing, preserves edits until map revalidation",async()=>{
+  const f=stopped(fixture({mapDefaults:{modifier:1}}));
+  await f.change("modifier","-1",{weaponId:"w",reason:"smoke"});
+  f.input.mapDefaults={modifier:2};
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,0);equal(f.ui.overrideLedger.hasOverrides,true);
+  await f.click("barOverrideKeep");
+  await f.click("barFireWeapon",{weaponId:"w"});
+  deepEqual(f.calls,[["attack","Actor.v",{itemId:"w",person:"d",targetType:"body",targetUuid:target,tokenUuid:source,
+    phase,modifier:-1,overrideProvenance:[{field:"modifier",mapValue:2,usedValue:-1,reason:"smoke"}]}]]);
+});
+test("promote, review and fire a split pod with a map-derived primary facing",async()=>{
+  const other="Scene.s.Token.other";
+  const f=stopped(fixture({targets:[{uuid:other}]}));
+  f.input.weapons[0].isSalvoCapable=true;
+  await f.click("barSalvoArmPick");
+  await f.click("barSalvoPick",{targetUuid:other});
+  const groupId=f.ui.salvoComposer.secondaries[0].groupId;
+  await f.change("salvoCount","2",{groupId});
+  await f.click("barSalvoPromote",{groupId});
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,0);equal(f.ui.salvoComposer.needsAimReview,true);
+  await f.click("barSalvoConfirmAim");
+  equal(f.ui.salvoComposer.needsAimReview,false);
+  await f.click("barFireWeapon",{weaponId:"w"});
+  const payload=f.calls[0][2];
+  equal(payload.side,undefined);equal(payload.targetUuid,other);equal(payload.salvo,2);
+  deepEqual(payload.salvoTargets,[{targetUuid:target,count:1}]);
+});
+test("hidden target, invalid numbers, forged geometry and unowned remote sender refuse",async()=>{
+  const f=stopped(fixture());
+  f.input.targetSnapshot.hidden=true;
+  for(const [field,value] of [["speed",""],["range","1"],["angle","bad"]])equal((await f.change(field,value)).ok,false);
+  equal((await f.change("modifier","",{}, {validity:{badInput:true}})).ok,false);
+  await f.click("barFireWeapon",{weaponId:"w"});
+  f.car.system.guidance={senderId:"sender",operatorId:"d"};
+  await f.click("barApplySpeed");
+  for(const verb of ["takeControl","switchDriver","programAutopilot"])await f.click("barSelectVerb",{verb});
+  equal(f.calls.length,0);
+});
+test("jump keys on the physical driver with a snapped destination and the vehicle as target",async()=>{
+  const f=fixture({jumpInfo:{offered:true}});
+  f.ui.pointPicker=new KeyboardPointPicker({mode:"jump",side:"right",x:1.125,y:2.125});
+  await f.click("barPointNudge",{direction:"up"});await f.click("barPointConfirm");
+  await f.click("barJumpFromVehicle");
+  deepEqual(f.calls,[["jumpFromVehicle","Actor.d",{targetUuid:source,side:"right",exitX:1.125,exitY:1.875,phase}]]);
+  equal(f.ui.commandGate.getEntry("Actor.d").status,"complete");
+});
+test("pedestrian steps only take relative nonzero offsets, center is a separate finish",async()=>{
+  const f=fixture();
+  Object.assign(f.driver.system,{onFoot:true,speed:5,pedestrian:{pace:"walk",encounter:"e",stamp:0,spent:0}});
+  Object.assign(f.input,{actor:f.driver,participants:[f.driver],actingToken:{uuid:"foot",actorType:"driver"}});
+  f.input.state.participants=[f.driver.uuid];
+  for(const dx of ["0","2","0.5",""])await f.click("barPedestrianStep",{dx,dy:"0"});
+  equal(f.calls.length,0);
+  await f.click("barPedestrianStep",{dx:"1",dy:"-1",x:20});
+  await f.click("barFinishPedestrianMove");
+  deepEqual(f.calls,[["movePedestrian","Actor.d",{dx:1,dy:-1,phase,tokenUuid:"foot"}],
+    ["finishPedestrianMove","Actor.d",{phase,tokenUuid:"foot"}]]);
+});
+const collision={tokenAUuid:source,tokenBUuid:target,contact:"pair",geometryRevision:"rev"};
+test("collision defaults are explicit, stale or interrupted contacts never replay",async()=>{
+  const f=fixture({user:gm,collision:{...collision}});
+  await f.click("barResolveCollision");
+  deepEqual(f.calls[0][2],{tokenUuid:source,targetUuid:target,type:"auto",sideA:"auto",sideB:"auto",opposite:"auto",rammerConfirmed:false,phase});
+  f.input.collision.priorContact={status:"applying"};
+  await f.click("barResolveCollision");equal(f.calls.length,1);
+});
+test("defender records the boundary by query, then GM resolves with accepted revision",async()=>{
+  const c={...collision,geometry:{border:true},isDefender:true,availableTypes:["sideswipe"]};
+  let saved;
+  const f=fixture({collision:c},{requestBoundaryCollision:async(uuid,p)=>{equal(uuid,"Actor.v");return saved=p;}});
+  await f.click("barSelectBoundaryType",{collisionType:"sideswipe"});
+  equal(saved.selectedType,"sideswipe");equal(saved.phase,phase);equal(saved.defenderId,"u");
+  c.boundaryDecision=saved;f.input.user=gm;
+  await f.click("barResolveCollision");
+  equal(f.calls[0][2].type,"sideswipe");equal(f.calls[0][2].sideB,"auto");equal(f.calls[0][2].geometryRevision,"rev");
+  c.geometryRevision="changed";await f.click("barResolveCollision");equal(f.calls.length,1);
+});
+test("push choice uses the due contact and records only confirmed pivots",async()=>{
+  const f=fixture({pendingPush:{contact:"pair",isStruckDriver:true,dueThisPhase:true,choices:["front"]}});
+  await f.click("barSelectPushPivot",{pivot:"bad"});equal(f.calls.length,0);
+  await f.click("barSelectPushPivot",{pivot:"front"});
+  equal(f.calls[0][0],"conformPivot");equal(f.ui.savedPivot.contact,"pair");
+});
+
+test("one disposable chat subscription handles terminal, deleted and disconnected requests",async()=>{
+  const events=new Map();
+  let active=true;
+  const app={hookRegistry:{on(name,fn){ok(!events.has(name));events.set(name,fn);},schedule(fn){fn();}}};
+  const f=fixture({app,status:"pending"},{hasActiveGM:()=>active});
+  await f.click("barApplySpeed");
+  events.get("userConnected")();
+  equal(f.ui.commandGate.getEntry("Actor.v").status,"pending");
+  const m=f.messages.get("m1");m.status="partial";
+  events.get("updateChatMessage")(m);events.get("updateChatMessage")(m);
+  equal(f.partials.length,1);
+  await f.click("barApplySpeed");
+  events.get("deleteChatMessage")(f.messages.get("m2"));
+  equal(f.ui.commandGate.getEntry("Actor.v").status,"unavailable");
+  await f.click("barApplySpeed");
+  active=false;events.get("updateUser")();
+  equal(f.ui.commandGate.getEntry("Actor.v").status,"unconfirmed");
+});
+test("a bad speed input cannot commit the previous draft, and scene changes invalidate drafts",async()=>{
+  const f=fixture();
+  await f.change("speed","35");
+  await f.change("speed","",{},{validity:{badInput:true}});
+  await f.click("barApplySpeed");equal(f.calls.length,0);
+  await f.change("speed","25");
+  f.input.scene.id="elsewhere";
+  await f.click("barApplySpeed");equal(f.calls.length,0);equal(f.ui.speedDraft,undefined);
+});
+test("a GM can select only contiguous casualties without an acting token",async()=>{
+  const f=fixture({user:gm,actor:null,actingToken:null});
+  f.input.state.pendingSweeps=[{id:"sweep",attackerUuid:f.car.uuid,hits:2,
+    actors:{a:"Actor.a",b:"Actor.b",c:"Actor.c"},targets:["a","b","c"].map((id,i)=>({id,x:i*.25,y:0,ownerId:"u"}))}];
+  f.ui.sweepSelection={sweep:{selectedTargetUuids:["a","c"]}};
+  await f.click("barSelectSweep",{sweepId:"sweep"});equal(f.calls.length,0);
+  f.ui.sweepSelection.sweep.selectedTargetUuids=["b","c"];
+  await f.click("barSelectSweep",{sweepId:"sweep"});
+  deepEqual(f.calls,[["selectSweepCasualties",f.car.uuid,{sweepId:"sweep",selectedTargetUuids:["b","c"],phase}]]);
+});
+test("only the current reconciliation entry is acknowledged and recovery never advances implicitly",async()=>{
+  const f=fixture({user:gm,actor:null,phaseDebrisStatusValue:"fireStarted"});
+  f.input.state.reconcile=[{id:"live"}];
+  await f.click("barAcknowledgeReconcile",{reconcileId:"stale"});
+  await f.click("barAcknowledgeReconcile",{reconcileId:"live"});
+  await f.click("barConfirmPhaseEnd");
+  deepEqual(f.calls,[["acknowledgeReconciliation","",{id:"live",phase}],["confirmPhaseEnd","",{phase}]]);
+});
