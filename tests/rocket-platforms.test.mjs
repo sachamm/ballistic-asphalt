@@ -29,6 +29,12 @@ test("the three platforms carry the page's price, weight and capacity and take n
   assert.equal(rocketPlatform(PRESETS.turret1.system),false);
 });
 
+test("Deluxe van quotes accept only three-space rocket platforms",()=>{
+  const options={design:{body:"van",chassis:"standard",suspension:"standard",plant:"large",tire:"standard",tires:4},ruleset:"deluxe-1985"};
+  for(const size of [1,2])assert.throws(()=>partPurchaseQuote(part(`rocketPlatform${size}`),options),/3-space/);
+  assert.equal(partPurchaseQuote(part("rocketPlatform3"),options).installSupported,true);
+});
+
 test("each body takes the largest platform the table gives it",()=>{
   const expected={subcompact:1,trikeLight:1,compact:2,midsize:2,sedan:2,luxury:2,wagon:2,pickup:2,trikeMedium:2,trikeHeavy:2,trikeXL:2,camper:3,van:3,
     minibus:3,bus30:3,bus40:3,

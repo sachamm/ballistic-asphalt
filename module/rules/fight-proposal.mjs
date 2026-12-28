@@ -73,7 +73,7 @@ function extraLine(entry,counts,dead) {
  * `ref` that names it for the GM to leave out, and `kept`. Totals and kills take the kept lines only.
  */
 export function proposeAwards(report,corrections={}) {
-  const facts=correctedFacts(report,corrections),result=fightAwards(facts),{dropped=[],extra=[]}=corrections;
+  const facts=correctedFacts(report,corrections),result=fightAwards({...facts,ruleset:report.ruleset}),{dropped=[],extra=[]}=corrections;
   const rows=new Map(result.people.map(row=>[row.id,row])),people=new Map(facts.people.map(entry=>[entry.id,entry]));
   for(const entry of [...dropped,...extra])if(!people.has(entry.person))throw new Error("Choose the people of this fight.");
   return {...result,kind:facts.kind,counts:facts.counts,people:facts.people.map(entry=>{

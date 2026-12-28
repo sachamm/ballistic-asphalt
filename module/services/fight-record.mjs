@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {activeRuleset} from "./ruleset.mjs";
 import {electronicsPower} from "../rules/laser-reserve.mjs";
 // Keeps the encounter's record of the fight (issue #590; module/rules/fight-record.mjs has the rules). The record is
 // part of the encounter and is worked out again inside each of its saves, from the saved queue, the documents and the
@@ -165,7 +166,7 @@ export async function changeReports(change) {
 // A scene with arena walls is an arena; the GM can say otherwise.
 function fightDetails(state,taken) {
   const scene=encounterScene(state),walled=(scene?.regions?.contents??[]).some(region=>isArenaWall((region.flags??region.toObject(true).flags)?.["ballistic-asphalt"]?.terrain));
-  return {scene:scene?.name??"",kind:walled?"arena":"road",crewDie:taken.find(note=>note.kind==="crewDie")?.die??null};
+  return {ruleset:activeRuleset(state),scene:scene?.name??"",kind:walled?"arena":"road",crewDie:taken.find(note=>note.kind==="crewDie")?.die??null};
 }
 
 /**

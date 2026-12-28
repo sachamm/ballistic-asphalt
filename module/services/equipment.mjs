@@ -26,7 +26,7 @@ import {POD_KIND,POD_SOURCE,POD_SIDES,POD_TOP,POD_MOUNTS,POD_ARMOR_MAX,bodyPodCa
 import {GUIDANCE_SOURCE,canGuide,canBeGuided,guidancePrice,guidancePriceField,guidingLaser,guidedRocket} from "../rules/laser-guidance.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {worldPublications} from "./publications.mjs";
-import {activeRuleset} from "./ruleset.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 
 import {brokenBumpers} from "../rules/bumper-trigger.mjs";
 
@@ -41,7 +41,7 @@ export async function refreshHandlingEquipment(actor) {
 }
 // The handling refresh for these items (a planned change applied), as update fields; null when nothing changes.
 export function handlingEquipmentFields(actor,items,options) {
-  const encounterState=readEncounter(),ruleset=activeRuleset(encounterState);
+  const encounterState=readEncounter(),ruleset=encounterState.active?activeRuleset(encounterState):worldRuleset();
   const active=installedWorking(items,"activeSuspension"),bonus=equipmentHandling(items,actor.system.conditions,actor.system.speed,actor.system.design,{ruleset});
   const tires=actor.system.tires,family=vehicleFamily(actor.system.design.body);
   // Like an untrained driver's penalty, keep this separate from the car's built class.
