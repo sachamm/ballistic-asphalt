@@ -68,6 +68,8 @@ function selection(map,ui,roster,user) {
   const actorUuid=ui.actingActorUuid??ui.selectedActorUuid;
   const eligible=a=>a&&owns(a,user)&&!a.system.destroyed&&(a.type==="vehicle"||a.type==="driver"&&a.system.onFoot!==false);
   const matches=t=>roster.get(t.actor.uuid)===t.actor&&eligible(t.actor)&&(!actorUuid||actorUuid===t.actor.uuid);
+  const placements=actorUuid&&!tokenUuid&&map.ready?list(map.scene.tokens).filter(t=>t.actor?.uuid===actorUuid):[];
+  if(placements.length>1)return {source:null,selected:null};
   const token=tokenUuid?map.tokens.find(t=>t.document.uuid===tokenUuid):
     actorUuid?only(map.tokens.filter(matches)):only(map.controlled);
   if(token&&map.tokens.includes(token)&&matches(token))return {source:token,selected:token.actor};
@@ -75,7 +77,7 @@ function selection(map,ui,roster,user) {
   // no counter. Never use this path to recover a stale token or choose among
   // duplicate counters. An invisible scene counter is not a missing counter.
   const actor=actorUuid&&!tokenUuid&&roster.get(actorUuid);
-  const placed=map.ready&&list(map.scene.tokens).some(t=>t.actor?.uuid===actorUuid);
+  const placed=placements.length>0;
   return {source:null,selected:!placed&&actor?.type==="vehicle"&&eligible(actor)?actor:null};
 }
 
@@ -332,7 +334,8 @@ export function createTacticalBarInput(deps={}) {
       map,state,user,actors,services));
     const projected=projectPhaseObligations({state,participants:rows,viewerIsGM:user.isGM});
     const visibleIds=new Set(rows.filter(r=>user.isGM||!r.hidden).map(r=>r.uuid));
-    const obligations={...projected,
+    const incomplete=(state.participants??[]).some(uuid=>!roster.has(uuid));
+    const obligations={...projected,movementComplete:!incomplete&&projected.movementComplete,
       mayHold:uuid=>visibleIds.has(uuid)&&projected.mayHold(uuid),
       orderRefusalFor:(uuid,options)=>visibleIds.has(uuid)?projected.orderRefusalFor(uuid,options):null};
     const participants=rows.filter(r=>user.isGM||!r.hidden).map(r=>participant(r,user.isGM));
@@ -373,7 +376,7 @@ export function createTacticalBarInput(deps={}) {
     };
     // The VM also computes its own roster completeness gate. A single unresolved
     // reference blocks fire irrespective of how many unseen movers remain.
-    if(!user.isGM&&obligations.hiddenBlocking)safeState.participants.push(null);
+    if(!user.isGM&&(incomplete||obligations.hiddenBlocking))safeState.participants.push(null);
     const regions=list(map.scene?.regions);
     const waterNames=vehicle&&source&&filterVisibleRegions(regions,user).length===regions.length?
       services.vehicleWaterNames(source.document):[];

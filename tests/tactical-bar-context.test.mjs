@@ -312,3 +312,28 @@ test("actor-only pin survives no canvas, missing counter and wrong scene but can
   ui.actingTokenUuid=source.document.uuid;
   assert.equal((await get({ui})).actor,null);
 });
+
+test("an actor pin cannot choose between visible and hidden linked counters",async()=>{
+  const {get,scene,source,car}=setup();
+  const duplicate={...source.document,id:"duplicate",uuid:"Scene.s.Token.duplicate",hidden:true};
+  scene.tokens.set(duplicate.id,duplicate);
+  const ui={actingActorUuid:car.uuid};
+  const ambiguous=await get({ui});
+  assert.equal(ambiguous.actingToken,null);
+  assert.equal(ambiguous.actor,null);
+  assert.doesNotMatch(JSON.stringify(ambiguous),/duplicate/);
+  ui.actingTokenUuid=source.document.uuid;
+  assert.equal((await get({ui})).actingToken.uuid,source.document.uuid);
+});
+
+test("missing participant resolution keeps firing closed without exposing the missing reference",async()=>{
+  const {get,state,car,enemy}=setup();
+  car.system.speed=enemy.system.speed=0;
+  state.participants.push("Actor.missingParticipant");
+  const input=await get();
+  assert.equal(input.obligations.movementComplete,false);
+  assert.equal(bar(input).tray.fire.movementComplete,false);
+  assert.doesNotMatch(JSON.stringify(input),/missingParticipant/);
+  state.participants.pop();
+  assert.equal(bar(await get()).tray.fire.movementComplete,true);
+});
