@@ -71,12 +71,13 @@ for(const [ruleset,count] of [[original,10],[classic,5]]) {
     }
   });
 
-  test(ruleset+" selects crash dice and enforces automatic fire restrictions",async()=>{
+  test(ruleset+" selects crash dice and enforces automatic fire restrictions",async t=>{
     const car=await start(ruleset,{automatic:true});
     const weapon=car.items.find(item=>item.type==="weapon");
     car.system.speed=80;
     car.system.handling=-6;
-    const rolls=[];
+    const rolls=[],originalRoll=globalThis.Roll;
+    t.after(()=>{globalThis.Roll=originalRoll;});
     globalThis.Roll=class extends Roll {
       async evaluate(){rolls.push(this.formula);return super.evaluate();}
     };
@@ -106,7 +107,9 @@ for(const [ruleset,deluxeFireTable] of [[original,false],[original,true],[classi
 for(const ruleset of [classic,original]) {
   test(ruleset+" builds both default practice vehicles before activating the scene",async t=>{
     resetGameplay({ruleset});
-    const cars=[];
+    const cars=[],originalActor=globalThis.Actor;
+    globalThis.Actor={...originalActor};
+    t.after(()=>{globalThis.Actor=originalActor;});
     Actor.createDocuments=async specs=>specs.map(spec=>{
       const person=driver(spec.name);
       game.actors.push(person);
