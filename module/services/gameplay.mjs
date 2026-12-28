@@ -2189,9 +2189,10 @@ export async function previewMove(actor, payload, user = game.user,{origin,isCur
     throw error;
   }
 }
-// Who the move would hit (#15) and the road fields under its path; a hidden counter or field is named, and marked on the canvas, only for the GM.
+// Who the move would hit (#15) and the road fields under its path; a counter or field this user cannot see is named, and marked on the canvas, only for the GM.
 function previewHazards(actor,prepared,state,user) {
-  const people=prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>user.isGM||!pedestrian.hidden);
+  const sees=previewSight(user);
+  const people=prepared.airborne&&!prepared.travel?.air?[]:peopleHit(actor,prepared.token,prepared.travel??{ground:prepared.path},state).filter(({pedestrian})=>!sees||sees.counter(pedestrian));
   const pedestrians=Object.freeze(people.map(({pedestrian})=>pedestrian.name??pedestrian.actor.name));
   const hazards=Object.freeze([...people.map(({pedestrian},index)=>{const {x,y}=tokenPose(pedestrian).pose;return Object.freeze({kind:"pedestrian",name:pedestrians[index],x,y});}),
     ...fieldsUnderPath(prepared.token,prepared.airborne&&!prepared.travel?.air?null:prepared.travel?prepared.travel.ground:prepared.path,state,user)]);
@@ -2226,6 +2227,12 @@ export async function viewerMovePreview(actor,payload,user=game.user,{origin}={}
     }
   });
   if(!result.ok)return result;
+  // Foundry's own endpoint check reads walls and Regions a player may not see, so only the GM's preview reports it early;
+  // a player's move meets it on submission.
+  if(user.isGM) {
+    try{verifyNativeTokenMovement(gathered.token,result.plan.tokenPatch);}
+    catch(error){return plan({},()=>{error.publicMessage=error.message;throw error;});}
+  }
   const prepared={...gathered,...result.plan},{pedestrians,hazards}=previewHazards(actor,prepared,state,user);
   if(canvas.scene?.id===gathered.token.parent.id)drawVehicleMovePreview(prepared,{origin,hazards});
   return {...result,pose:result.plan.preview,difficulty:result.plan.difficulty,spent:result.plan.spent.spent,allowance:result.plan.spent.allowance,pedestrians,hazards};
