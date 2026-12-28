@@ -352,9 +352,20 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
   const m = sample.marketing ?? {};
   const formatNum = value => typeof value === "number" && Number.isFinite(value) ? escapeHtml(value.toLocaleString("en-US")) : "—";
   const formatStat = value => typeof value === "number" && Number.isFinite(value) ? escapeHtml(value) : "—";
+  const weightLine = (label, weight, limit) =>
+    `<li><strong>${label}:</strong> ${formatNum(weight)}${Number.isFinite(limit) ? " / " + formatNum(limit) : ""} lb</li>`;
+  const weights = () => {
+    if (!sample.design?.sidecar) return weightLine("Weight", stats.weight, stats.maxLoad);
+    const sidecarWeight = stats.sidecarWeight ?? stats.sidecar?.weight;
+    if (!Number.isFinite(stats.cycleWeight) || !Number.isFinite(sidecarWeight)) {
+      return weightLine("Combined weight", stats.weight);
+    }
+    return weightLine("Motorcycle", stats.cycleWeight, stats.maxLoad) +
+      weightLine("Sidecar", sidecarWeight, stats.sidecarMaxLoad ?? stats.sidecar?.maxLoad);
+  };
   const specs = stats
     ? `<ul><li><strong>Price:</strong> ${typeof stats.cost === "number" && Number.isFinite(stats.cost) ? `$${formatNum(stats.cost)}` : "—"}</li>` +
-      `<li><strong>Weight:</strong> ${formatNum(stats.weight)} / ${formatNum(stats.maxLoad)} lb</li>` +
+      weights() +
       `<li><strong>Top speed / Acceleration:</strong> ${formatStat(stats.topSpeed)} mph / ${formatStat(stats.acceleration)} mph per turn</li>` +
       `<li><strong>Handling class:</strong> ${formatStat(stats.handlingClass)}</li></ul>`
     : "";

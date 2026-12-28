@@ -95,7 +95,7 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
 
   // Exact 1/3 facing cap allows 3 + 1/3 spaces on a 10-space compact
   const fractional = deluxeConstruction({
-    design: { body: "compact", chassis: "standard", suspension: "light", plant: "car1", tire: "standard", wheels: 4, armorType: "plastic" },
+    design: { body: "compact", chassis: "standard", suspension: "light", plant: "car2", tire: "standard", wheels: 4, armorType: "plastic" },
     crew: 1,
     items: [{ preset: "cannon", mount: "front" }, { preset: "miniRocket", mount: "front" }]
   });

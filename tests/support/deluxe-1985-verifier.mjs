@@ -339,6 +339,13 @@ function deluxeWeaponStats(key, preset, spec, errors) {
   return { cost: loadedCost, weight: loadedWeight, spaces: Number(s.spaces ?? 0), dp: Number(s.durability?.max ?? 1) };
 }
 
+// Deluxe pp. 34, 41. Include all carried and towed weight for light vehicles.
+export function deluxeLightAcceleration(power, weight) {
+  if (weight > 3 * power) return 0;
+  if (weight > 2 * power) return 5;
+  return weight > power ? 10 : 15;
+}
+
 export function deluxeConstruction(entry) {
   const errors = [];
   if (!entry || typeof entry !== "object") {
@@ -1431,10 +1438,9 @@ export function deluxeConstruction(entry) {
     topSpeed = totalWeight <= plantPF ? plantTop : 0;
     if (totalWeight > plantPF) errors.push("Oversized vehicle exceeds power plant weight rating.");
   } else {
-    if (plantPF < totalWeight / 6) { acceleration = 0; topSpeed = 0; errors.push("Vehicle is underpowered (< 1/6 weight)."); }
-    else if (plantPF < totalWeight / 2) { acceleration = 5; topSpeed = plantTop; }
-    else if (plantPF < totalWeight) { acceleration = 10; topSpeed = plantTop; }
-    else { acceleration = 15; topSpeed = plantTop; }
+    acceleration = deluxeLightAcceleration(plantPF, totalWeight);
+    topSpeed = acceleration ? plantTop : 0;
+    if (!acceleration) errors.push("Vehicle is underpowered (< 1/3 weight).");
   }
 
   if (!Number.isFinite(roundedCost) || !Number.isFinite(totalWeight) || !Number.isFinite(usedSpaces) || !Number.isFinite(cargoUsed)) {
@@ -1453,6 +1459,7 @@ export function deluxeConstruction(entry) {
     errors,
     cost: roundedCost,
     weight: totalWeight,
+    ...(hasSidecar ? { cycleWeight: Math.round(weight), sidecarWeight: Math.round(sidecarWeight), sidecarMaxLoad } : {}),
     maxLoad,
     spaces,
     usedSpaces: Math.round(usedSpaces * 100) / 100,
