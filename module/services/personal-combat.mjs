@@ -125,6 +125,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
   await assertMovementComplete(state);
   const source=loose?firingCounter(loose,state,carrier):await tokenFor(carrier??actor,carrier?payload.carrierTokenUuid:payload.tokenUuid,user);
   const targetMissileId=payload.targetMissileId?String(payload.targetMissileId):null;
+  if(payload.structure&&targetMissileId)throw new Error("Choose either a structure or a guided missile target.");
   if(targetMissileId&&!isDeluxeRuleset(ruleset))throw new Error("Targeting guided missiles in flight requires Original (Deluxe 1985).");
   const target=payload.structure||targetMissileId?null:await fromUuid(payload.targetUuid);
   if(payload.structure){
@@ -157,7 +158,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor);
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
-        const part=missile.target===source.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
+        const part=missile.target===source.uuid||missile.target===actor.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
         const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
         const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
         if(surface)modifiers.surface=surface;
@@ -384,7 +385,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       if(burst.reports.length)burstNote=` Burst: ${burst.reports.join("; ")}.`;
     }
     const rollText=result.guided?(result.beam?`guided 2d6 ${result.dice}${result.modifiers?.limpetBeacon?` +${result.modifiers.limpetBeacon} beacon`:""} vs ${result.required}: ${result.hit?"hit":"miss"}`:"no guidance beam: miss"):automaticHit?"automatic point-blank hit":`2d6 ${result.dice}, total ${result.total} vs ${result.required}: ${result.hit?"hit":"miss"}`;
-    return {structures,hit,extraHits,destroyedMissileId,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${stunWeapon||needleWeapon?specialNote.trim():`${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${criticalNote}${destroyedMissileId?"guided missile destroyed in flight":`${amount} damage${object?" to the structure":" queued for phase end"}`}.${burstNote}`}`,missed:!result.hit};
+    return {structures,hit,extraHits,destroyedMissileId,report:`${guideNote}${rollText}; modifiers ${JSON.stringify(modifiers)}; ${stunWeapon||needleWeapon?specialNote.trim():`${damage?`${data.doubleBarrel?2*barrels:data.damage} [${damage.dice.join(", ")}] = ${damage.total}; `:""}${criticalNote}${destroyedMissileId?"guided missile destroyed in flight":missile?(result.hit?"no effect on the guided missile":"guided missile unharmed"):`${amount} damage${object?" to the structure":" queued for phase end"}`}.${burstNote}`}`,missed:!result.hit};
   };
   const {shot,carry}=planned,rolled=await strike(shot),carriedOn=rolled.missed&&carry&&!carry.none?await strike(carry):null;
   const latest=encounter();

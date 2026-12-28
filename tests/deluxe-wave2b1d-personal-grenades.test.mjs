@@ -76,9 +76,22 @@ test("personal-combat Deluxe braced, cloudLinePenalty, LAW/VLAW bursts, PFT flam
   const cloudRep=await fire({itemId:rifle.id,targetUuid:gTok.uuid},s,{...deps,roadZones:()=>smokeCloud});
   assert.match(cloudRep,/"visibility":-2/);
 
-  // targetMissileId hit/destroy, folded stock, hot-smoke IR blocking, unnamed miss/hit, blocked line of fire, and Classic refusal
+  // targetMissileId hit/destroy, 0-damage hit, on-foot actor.uuid target, structure conflict, folded stock, hot-smoke IR blocking, unnamed miss/hit, blocked line of fire, and Classic refusal
   assert.match(await fire({itemId:rifle.id,targetMissileId:"m1"},s,{...deps,roll:rolls([[6,6],3])}),/guided missile destroyed/);
   assert.equal(s.missiles.length,0);
+  s.missiles=[{id:"m-zero",name:"ToughMissile",pose:{x:3,y:1.5},target:car.uuid}];
+  const zeroRep=await fire({itemId:rifle.id,targetMissileId:"m-zero"},s,{...deps,roll:rolls([[6,6],0])});
+  assert.match(zeroRep,/no effect on the guided missile/);
+  assert.doesNotMatch(zeroRep,/queued for phase end/);
+  assert.equal(s.missiles.length,1);
+  await assert.rejects(fire({itemId:rifle.id,structure:"building",targetMissileId:"m-zero"}),/either a structure or a guided missile/);
+  const walker=driver("Walker");walker.system.onFoot=true;game.actors.push(walker);
+  await walker.createEmbeddedDocuments("Item",[{...structuredClone(PERSONAL_PRESETS.rifle),system:{...structuredClone(PERSONAL_PRESETS.rifle.system),personalProfile:"rifle",ge:1}}]);
+  const wRifle=walker.items.contents.find(i=>i.system.personalProfile==="rifle"),wTok=token(walker,100,200,0);
+  const ws=dx({participants:[walker.uuid],missiles:[{id:"m-foot",name:"FootMissile",pose:{x:3,y:2.5},target:walker.uuid}]});
+  const footRep=await personalAttack(walker,{itemId:wRifle.id,targetMissileId:"m-foot",phase:"dx1:1:1",tokenUuid:wTok.uuid},ws,gm,{...deps,tokenFor:async()=>wTok,encounter:()=>ws,roll:rolls([[1,1]])});
+  assert.match(footRep,/"location":-6/);
+  assert.match(footRep,/guided missile unharmed/);
   await rifle.update({"system.foldingStock":true,"system.stockFolded":true});
   await sh.createEmbeddedDocuments("Item",[{name:"IR",type:"component",system:{personal:true,kind:"personalVision",personalVision:"irGoggles",wearMode:"worn",durability:{value:1,max:1}}}]);
   const hotSmoke=[{data:{kind:"smoke",hotSmoke:true},pose:{x:2.1,y:1.5,rotation:0},width:0.5,length:0.5,levels:new Set()}];
@@ -123,9 +136,14 @@ test("personal-tripods Deluxe setup, 20-phase reload, finishTripodReload, and fi
   assert.match(await finishTripodReload(p,p.system.personalOperation,s,{tokenPose:poseOf}),/Stand beside the deployed tripod weapon/);
   assert.equal(tr.system.ammunition.value,9);
   tok.x=100;
+  // Stunned character can finish tripod reload in Deluxe, but not in Classic
+  await p.update({"system.personalEffects.stunned":5,"system.personalOperation":{kind:"tripodReload",owner:p.uuid,encounter:s.id,weapon:tr.id,magazine:mag.id,member:0,at:20}});
+  assert.match(await finishTripodReload(p,p.system.personalOperation,cl({participants:[p.uuid]}),{tokenPose:poseOf}),/cannot act/);
+  assert.equal(tr.system.ammunition.value,9);
   await p.update({"system.personalOperation":{kind:"tripodReload",owner:p.uuid,encounter:s.id,weapon:tr.id,magazine:mag.id,member:0,at:20}});
   assert.match(await finishTripodReload(p,p.system.personalOperation,s,{tokenPose:poseOf}),/loaded 1 round/);
   assert.equal(tr.system.ammunition.value,10);
+  await p.update({"system.personalEffects.stunned":0});
 
   // Launcher magazine reload in firing order
   await p.createEmbeddedDocuments("Item",[
@@ -201,7 +219,7 @@ test("grenades and grenade-box Deluxe delay 0, 10-phase flight, timer setting, l
   const gl=van.items.contents.find(i=>i.system.kind==="grenadeLauncher"),box=van.items.contents.find(i=>i.system.kind==="grenadeBox");
   game.actors.push(gunner,van);
   const vTok=token(van,100,100,0),vs=dx({participants:[van.uuid]});
-  const glDeps={tokenFor:async()=>vTok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({}),crewActor:()=>gunner,vehicleArc:()=>true,requireWeaponMount:()=>{},aimingBonus:()=>0,saveEncounter:async()=>{}};
+  const glDeps={tokenFor:async()=>vTok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({maneuver:3}),crewActor:()=>gunner,vehicleArc:()=>true,requireWeaponMount:()=>{},aimingBonus:()=>0,saveEncounter:async()=>{}};
   // Zero-delay timed round runs out before 10-phase flight lands; refused without spending ammo
   await assert.rejects(fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:0,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps),/0-second timer runs out/);
   assert.equal(gl.system.ammunition.value,2);
@@ -209,12 +227,22 @@ test("grenades and grenade-box Deluxe delay 0, 10-phase flight, timer setting, l
   const glRep=await fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:1,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps);
   assert.equal(vs.grenades[0].landsAt,10);
   assert.equal(vs.grenades[0].detonatesAt,19);
+  assert.equal(vs.grenades[0].modifiers.maneuver,0);
   assert.match(glRep,/10 phases/);
   gunner.system.lastFired="";gl.system.lastFired="";
   const glImpactRep=await fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:0,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps);
   assert.equal(vs.grenades[1].landsAt,10);
   assert.equal(vs.grenades[1].detonatesAt,10);
   assert.match(glImpactRep,/10 phases.*impact fuse/);
+
+  // Throwing a hand grenade from a maneuvering vehicle has 0 maneuver penalty in Deluxe
+  await personalEquipment(gunner,"setupPersonal",{preset:"blastGrenade",grenadeDelay:1},dx({active:false}),gm);
+  const vFrag=gunner.items.contents.find(i=>i.system.kind==="personalGrenade");
+  gunner.system.lastFired="";
+  await throwGrenade(gunner,{itemId:vFrag.id,firingSide:"right",x:3,y:1.5,phase:"dx1:1:1",carrierTokenUuid:vTok.uuid},vs,gm,{
+    tokenFor:async()=>vTok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({maneuver:3}),saveEncounter:async()=>{}
+  });
+  assert.equal(vs.grenades.at(-1).modifiers.maneuver,0);
 
   // takeGrenadeFromBox uses 10 phases in Deluxe
   gunner.system.lastFired="";

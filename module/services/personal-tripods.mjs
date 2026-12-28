@@ -260,7 +260,7 @@ export async function finishTripodReload(actor, operation, state, {tokenPose} = 
   const unsaved = await tryPerson(actor, {"system.personalOperation": replace({})}, () => !actor.system.personalOperation?.encounter);
   if (unsaved) return {pending: `${actor.name}: the end of reloading the tripod ${unsaved}; it stays pending and is tried again at the next phase end.`};
   try {
-    if (!conscious(actor.system)) throw new Error("the character is incapacitated");
+    if (!controlsAvailable(actor.system, {ruleset: activeRuleset(state)})) throw new Error("the character cannot act");
     const weapon = actor.items.get(operation.weapon), magazine = actor.items.get(operation.magazine);
     if (!tripodItem(weapon) || weapon.system.durability.value <= 0) throw new Error("the tripod weapon is no longer operational");
     if (!tripodMagazineItem(magazine) || magazine.system.durability.value <= 0) throw new Error("the tripod magazine is no longer available");
