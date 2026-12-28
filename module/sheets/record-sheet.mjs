@@ -1804,7 +1804,7 @@ function recordSheet(Base) {
     _focusErrorControl(target) {
       if(!target||target.isConnected===false||target.matches?.(":disabled"))return false;
       try {
-        for(let node=target.parentElement;node&&node!==this.element;node=node.parentElement)if(node.tagName==="DETAILS"){node.open=true;const key=node.querySelector?.("summary")?.textContent;if(key){this._detailsState??=new Map();this._detailsState.set(key,true);}}
+        for(let node=target.parentElement;node&&node!==this.element;node=node.parentElement)if(node.tagName==="DETAILS"){node.open=true;const key=detailsStateKey(node);if(key){this._detailsState??=new Map();this._detailsState.set(key,true);}}
         const style=target.ownerDocument?.defaultView?.getComputedStyle(target),rects=target.getClientRects?.();
         if(target.hidden||style?.display==="none"||style?.visibility==="hidden"||style&&Number(style.opacity)===0||rects&&!rects.length)return false;
         target.focus({preventScroll:true});target.scrollIntoView?.({block:"nearest"});
