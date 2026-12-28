@@ -21,6 +21,8 @@ import {riotShieldFirePenalty,hitFromFront} from "../rules/riot-shield.mjs";
 import {flareRecord,flareCenter,FLARE_RADIUS} from "../rules/flares.mjs";
 import {coatFor} from "../rules/field-guns.mjs";
 import {hazardState,hazardTiming,phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {inArc,arcFacing,targetBearing} from "../rules/geometry.mjs";
 import {targetSizeModifier} from "../rules/target-size.mjs";
@@ -107,18 +109,19 @@ export async function loadGyroslugger(actor,payload,state,user) {
 // Break-open reload during an encounter (1 second / 5 phases per shell inserted) or immediate between encounters (p. 48 note c).
 export async function reloadGyroslugger(actor,payload,state,user,{assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload a gyroslugger.");
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
   const weapon=actor.items.get(payload.itemId);
   const shellIds=Array.isArray(payload.shellIds)?payload.shellIds:payload.shellId?[payload.shellId]:[];
   const spares=shellIds.map(id=>actor.items.get(id));
-  const plan=planGyroReload(weapon,spares);
+  const plan=planGyroReload(weapon,spares,{ruleset});
   if(!state.active) {
     await savePerson(actor,{items:[itemPatch(weapon,{"system.ammunition.value":plan.nextRounds.length,"system.rounds":plan.nextRounds})]},()=>weapon.system.ammunition.value===plan.nextRounds.length,`reloading ${weapon.name}`);
     const gone=await confirmedWrite(()=>actor.deleteEmbeddedDocuments("Item",plan.shellIds),()=>plan.shellIds.every(id=>!actor.items.get(id)));
     const note=gone.saved?"":" (spare shell record could not be removed; GM deletes it by hand)";
-    return `${actor.name}: reloaded ${weapon.name} with [${plan.inserted.join(", ")}] (${plan.phases/5} s recorded between encounters).${note}`;
+    return `${actor.name}: reloaded ${weapon.name} with [${plan.inserted.join(", ")}] (${plan.phases/perTurn} s recorded between encounters).${note}`;
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("Choose a conscious character.");
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("Choose a conscious character.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.personalOperation?.encounter||actor.system.boarding?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)) {
     throw new Error("Finish the pending action, standing or rest before reloading.");
@@ -178,7 +181,7 @@ async function placeGyroCloud(scene,point,kind,level,state,scale) {
     fillAlpha:0.4,
     strokeWidth:2,
     ...fieldLevelData(level),
-    flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state),created:state.turn},state)}}
+    flags:{[ID]:{hazard:hazardState({kind,...hazardTiming(kind,state,"",{ruleset}),created:state.turn},state,{ruleset})}}
   }]);
   return Boolean(Array.isArray(created)&&created.length===1);
 }
@@ -187,7 +190,8 @@ async function placeGyroCloud(scene,point,kind,level,state,scale) {
 export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a gyroslugger.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
@@ -242,7 +246,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     if(wallBlocksSight(wallsAt(source),{x:origin.x*scale,y:origin.y*scale},{x:point.x*scale,y:point.y*scale}))throw new Error("A wall blocks the line of fire.");
     await savePerson(actor,{"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{}),items:[itemPatch(weapon,{"system.ammunition.value":remaining.length,"system.rounds":remaining,"system.lastFired":key,"system.lastTarget":"","system.sustained":0})]},()=>weapon.system.lastFired===key&&weapon.system.ammunition.value===remaining.length,`firing ${weapon.name}`);
     const diameter=FLARE_RADIUS*2*scale;
-    const created=await scene.createEmbeddedDocuments("Drawing",[{x:point.x*scale-diameter/2,y:point.y*scale-diameter/2,rotation:0,shape:{type:"e",width:diameter,height:diameter},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.1,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:flareRecord(point,state)}}}]);
+    const created=await scene.createEmbeddedDocuments("Drawing",[{x:point.x*scale-diameter/2,y:point.y*scale-diameter/2,rotation:0,shape:{type:"e",width:diameter,height:diameter},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.1,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:flareRecord(point,state,{ruleset})}}}]);
     const placed=Boolean(Array.isArray(created)&&created.length===1);
     return `${actor.name}, ${weapon.name}: flare shell fired for light at (${point.x}, ${point.y}); ${placed?`lights ${FLARE_RADIUS}" radius for five turns`:"marker could not be placed"}.`;
   }
@@ -262,10 +266,11 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
       const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)});
       const lit=grenadeSearchlight(state,{scene,point,night:vision.night,firerVehicleUuid:carrier?.uuid,tokenPose,firer:actor});
       const modifiers=attackModifiers({
-        range:distance,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system),targetSpeed:0,effectiveSpeed:0,
-        skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:0,target:"body",
-        visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint,
-        other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+foldingStockToHitModifier(weapon)+laserScopeModifier(weapon)+riotShieldFirePenalty(actor,{onFoot:foot})+(carrier&&carrier.system.speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)
+        range:distance,firerSpeed:carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system,state,{ruleset}),targetSpeed:0,effectiveSpeed:0,
+        skill:personalGunnery(actor.system,{ruleset}),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained:0,target:"body",
+        visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint,
+        other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+foldingStockToHitModifier(weapon)+laserScopeModifier(weapon)+riotShieldFirePenalty(actor,{onFoot:foot})+(carrier&&carrier.system.speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),
+        ruleset
       });
       const res=attackResult({dice:(await roll("2d6")).total,toHit:data.toHit,modifiers,range:distance,maxRange:GYRO_MAX_RANGE});
       hit=res.hit;rollText=`2d6 ${res.dice}, total ${res.total} vs ${res.required}: ${res.hit?"hit":"miss"}`;
@@ -293,12 +298,12 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const hotCrossed=cloudLineDistance(from3,to3,hotClouds);
   const posture=person?pedestrianTarget(target.actor.system,pedestrianPosture(target,{tokenPose})):{blocked:false,modifier:0};
   if(posture.blocked)throw new Error("Target pedestrian is behind complete solid cover.");
-  const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system);
-  const targetSpeed=person?pedestrianSpeed(target.actor.system):Math.abs(target.actor.system.speed);
+  const speed=carrier?Math.abs(carrier.system.speed):pedestrianSpeed(actor.system,state,{ruleset});
+  const targetSpeed=person?pedestrianSpeed(target.actor.system,state,{ruleset}):Math.abs(target.actor.system.speed);
   const targetDims=person?undefined:counterDimensions(target.actor.system.design.body);
   const firerArc=arcFacing(impact,origin,targetDims);
   const autoSide=person?"front":firerArc;
-  const relative = counterTargetSpeed(sourceShape, targetShape, speed, targetSpeed);
+  const relative = counterTargetSpeed(sourceShape, targetShape, speed, targetSpeed, {ruleset});
   const part=person?"pedestrian":choice(payload.targetType||"body",["body","tire"],"target part");
   const long=!person&&isLongBody(target.actor.system.design.body)?longAim(impact,origin,counterLayout(target.actor.system.design.body,targetShape.length,targetShape.width,target.actor.system.design.bed),payload.side||undefined):null;
   const side=person?"front":long?long.side:choice(payload.side||autoSide,["front","rear","left","right"],"target facing");
@@ -310,16 +315,17 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
   const lit=grenadeSearchlight(state,{scene,point:impact,night:vision.night,firerVehicleUuid:carrier?.uuid,tokenPose,firer:actor});
   const braced=foot?rubbleBraced(actor.system,pedestrianPosture(source,{tokenPose})):0;
   const sustained=data.lastFired===`${state.id}:${state.turn-1}`&&data.lastTarget===target.uuid?Math.min(2,data.sustained??0):0;
-  const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc:autoSide,side,targetType:part});
+  const sizeMod=person?0:targetSizeModifier({body:target.actor.system.design.body,firerArc:autoSide,side,targetType:part,ruleset});
   const height=shotHeightModifier(source,target,{range:distance,handWeapon:true});
   const oblique=!person?(long?long.modifier:inArc(impact,origin,side,targetDims)?0:-2):0;
   const fromFront=person&&hitFromFront(impact,origin);
   const modifiers=attackModifiers({
     range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,
-    skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,
+    skill:personalGunnery(actor.system,{ruleset}),maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,
     target:person?"pedestrian":part,size:sizeMod,
-    visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint-cloudSteps(crossed),
-    other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+braced+height+oblique+foldingStockToHitModifier(weapon)+laserScopeModifier(weapon)+riotShieldFirePenalty(actor,{onFoot:foot})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)
+    visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint-cloudSteps(crossed),
+    other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+braced+height+oblique+foldingStockToHitModifier(weapon)+laserScopeModifier(weapon)+riotShieldFirePenalty(actor,{onFoot:foot})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),
+    ruleset
   });
 
   const automaticHit=!person&&distance<1&&targetSpeed===0;
@@ -337,7 +343,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     } else {
       const rolled=await roll(shell.damage);
       const raw=shell.halfDie?gyroFlareDamage(rolled.total):rolled.total;
-      const amount=personalDamage(raw,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:"full",pointBlankStationary:automaticHit});
+      const amount=personalDamage(raw,{target:person?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:"full",pointBlankStationary:automaticHit,ruleset});
       const travelHeading=person?0:travelHeadingOf(target,target.actor.system.speed);
       hits.push({
         actorUuid:target.actor.uuid,weapon:true,side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,

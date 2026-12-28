@@ -7,6 +7,7 @@ import {fieldReachesLevel} from "../rules/field-levels.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {navalStep,roundPosition} from "../rules/naval-ordnance.mjs";
 import {sonarTargets,decoyEntry,trackDecoy,firstContact,wireCrossings,wireTurn,torpedoDamage} from "../rules/torpedo-flight.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const scope="ballistic-asphalt";
 function targets(scene,state,round,tokenPose) {
@@ -47,7 +48,7 @@ async function attract(round,fields,stamp,roll,reports) {
 export async function flyTorpedo(start,launcher,beam,state,deps,reports) {
   const {scene,tokenPose,roll,randomIndex,afterSave,facing}=deps;
   let round=start;
-  const boats=targets(scene,state,round,tokenPose),fields=floating(scene,state,round.level),stamp=phaseStamp(state);
+  const ruleset=activeRuleset(state),boats=targets(scene,state,round,tokenPose),fields=floating(scene,state,round.level),stamp=phaseStamp(state);
   // Sample the wire on both sides of the move. Keep an uninterrupted foil crossing
   // in the history so neither the second sample nor the next phase rerolls it.
   async function checkWire(current) {
@@ -76,7 +77,7 @@ export async function flyTorpedo(start,launcher,beam,state,deps,reports) {
       beam=lock?.pose;
     }
   }
-  let next=navalStep(round,{beam:round.wireGuided?null:beam});
+  let next=navalStep(round,{beam:round.wireGuided?null:beam,ruleset});
   if(next.wireGuided)next=await checkWire(next);
   const hit=firstContact(round,next,[...boats,...fields]);
   if(!hit)return seeking?attract(next,fields,stamp,roll,reports):next;

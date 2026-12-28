@@ -22,6 +22,7 @@ import {encounterScene} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt} from "./scene-walls.mjs";
 import {levelOf} from "./evening-out.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const recordsOf=state=>Array.isArray(state.hiddenFoot)?state.hiddenFoot:[];
 
@@ -244,7 +245,8 @@ export async function fastForwardOutOfContact(actor,payload={},state,user,{token
     maxTurns,
     units,
     hasContact,
-    obstacleStop
+    obstacleStop,
+    ruleset:activeRuleset(state)
   });
   if(plan.alreadyInContact) {
     throw new Error(`Hostile participants already have line of sight (${plan.contact.a} and ${plan.contact.b} at ${plan.contact.distance}"); play out the turn normally.`);

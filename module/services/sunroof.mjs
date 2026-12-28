@@ -4,6 +4,7 @@ import {convertibleStatus,convertibleOf} from "../rules/convertible-top.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {roofRole,sunroofOf,sunroofErrors,sunroofStatus,throughSunroof} from "../rules/sunroof.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
 
@@ -13,8 +14,9 @@ export async function operateSunroof(vehicle,{operation},state,person,people) {
   if(!convertible&&roof?.type!=="component")throw new Error("Install a sunroof first.");
   const [error]=sunroofErrors(items,vehicle.system.design.body);
   if(error)throw new Error(error);
-  const top=convertible&&convertibleStatus(items,state);
-  const {open,moving}=top?{open:top.down,moving:top.moving}:sunroofStatus(items,state);
+  const ruleset=activeRuleset(state);
+  const top=convertible&&convertibleStatus(items,state,{ruleset});
+  const {open,moving}=top?{open:top.down,moving:top.moving}:sunroofStatus(items,state,{ruleset});
   if(top&&(!open||moving))throw new Error("Lower the convertible top fully first.");
   const upright=top?standingAtGun:throughSunroof;
   if(moving)throw new Error("The sunroof is still moving.");
@@ -25,7 +27,7 @@ export async function operateSunroof(vehicle,{operation},state,person,people) {
     if(standing)throw new Error("Sit down before closing the sunroof.");
     const move={encounter:state.id,open:!open,due:phaseStamp(state)+1};
     await roof.update({"system.sunroofMove":replace(move)});
-    if(!sunroofStatus(vehicle.items.contents,state).moving)throw new Error("The sunroof movement did not save.");
+    if(!sunroofStatus(vehicle.items.contents,state,{ruleset}).moving)throw new Error("The sunroof movement did not save.");
     return `${vehicle.name}: the sunroof ${open?"closes":"opens"} at the end of this phase.`;
   }
   if(!["stand","sit"].includes(operation))throw new Error("Choose a sunroof operation.");

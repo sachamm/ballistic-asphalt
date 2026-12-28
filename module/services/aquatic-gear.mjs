@@ -8,8 +8,10 @@ import {COMPENDIUM_PUBLICATION,breathHoldStatus,characterBodyWeight,compendiumSk
 import {requireAllowedSource} from "../rules/publications.mjs";
 import {wearsSwimFins} from "../rules/swim-fins.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 import {worldPublications} from "./publications.mjs";
 import {characterUsesWeightEncumbrance,characterWeightLoadout} from "./weight-encumbrance.mjs";
 
@@ -28,7 +30,7 @@ export function drySled(actor) {
   return sled;
 }
 
-export function characterSwimProfile(actor) {
+export function characterSwimProfile(actor,ruleset=worldRuleset()) {
   const system=actor.system,items=actor.items.contents;
   const level=characterSkill(system,"swimming");
   const fins=wearsSwimFins(items)||Boolean(wornTank(items,system));
@@ -36,20 +38,21 @@ export function characterSwimProfile(actor) {
   const bodyWeightLbs=characterBodyWeight(system);
   const weightMode=characterUsesWeightEncumbrance(system);
   const weightLbs=weightMode?characterWeightLoadout(actor).totalWeightLbs:null;
-  const status=swimStatus({level,fins,ge,weightLbs,bodyWeightLbs});
+  const status=swimStatus({level,fins,ge,weightLbs,bodyWeightLbs,ruleset});
   return {...status,level,fins,ge,weightLbs,weightMode,bodyWeightLbs};
 }
 
 export function aquaticPanel(actor,state) {
   const system=actor.system,items=actor.items.contents,gear=items.filter(aquaticItem);
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
   const compendium=compendiumSwimming(),trained=swimmer(actor);
   const mode=system.waterExposure?.mode??"dry";
   if(!gear.length&&mode==="dry"&&!(compendium&&trained))return null;
   const conditions=weather(state,system);
   const jacket=wornJacket(items,system),tank=wornTank(items,system);
-  const interval=jacketInterval(trained,conditions);
-  const swim=compendium?characterSwimProfile(actor):null;
-  const breath=compendium&&trained?breathHoldStatus({level:swim.level,elapsedPhases:system.waterExposure?.breathElapsed??0}):null;
+  const interval=jacketInterval(trained,conditions,{ruleset});
+  const swim=compendium?characterSwimProfile(actor,ruleset):null;
+  const breath=compendium&&trained?breathHoldStatus({level:swim.level,elapsedPhases:system.waterExposure?.breathElapsed??0,ruleset}):null;
   return {mode,conditions,trained,sled:mode!=="dry"&&deployedSled(items),speed:system.waterExposure?.sledSpeed??0,drowning:system.waterExposure?.drowning,empty:system.waterExposure?.airEmpty,
     majorStorm:conditions==="majorStorm",hurricane:conditions==="hurricane",wet:mode!=="dry",
     canDive:Boolean(tank?.system.airPhases),
@@ -60,7 +63,7 @@ export function aquaticPanel(actor,state) {
     breathEmpty:Boolean(system.waterExposure?.breathEmpty),
     protection:jacket?(interval?trained?"Roll every minute. Drowning on 2.":"Hourly drowning check for the GM.":"No drowning check in these conditions."):"",
     rows:gear.map(item=>({id:item.id,name:item.name,worn:gearWorn(item,system),armor:item.system.kind==="personalArmor",
-      tank:divingGear(item),leaking:item.system.leaking,seconds:Number(((item.system.airPhases??0)/5).toFixed(2))}))};
+      tank:divingGear(item),leaking:item.system.leaking,seconds:Number(((item.system.airPhases??0)/perTurn).toFixed(2))}))};
 }
 
 export async function waterGear(actor,payload,state,user,{roll,requireEncounter,phaseKey}) {
@@ -100,10 +103,10 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     if(system.waterExposure?.drowning&&!user.isGM)throw new Error("The GM must resolve drowning before changing position.");
     const mode=choice(payload.mode,["dry","surface","diving","underwater"],"water position");
     if(mode!=="dry"&&system.onFoot===false)throw new Error("Leave the vehicle before swimming.");
-    const compendium=compendiumSwimming();
+    const compendium=compendiumSwimming(),ruleset=activeRuleset(state);
     if(mode==="underwater") {
       requireAllowedSource("Underwater swimming and breath holding",compendiumSkillSource("swimming"),worldPublications());
-      const profile=characterSwimProfile(actor);
+      const profile=characterSwimProfile(actor,ruleset);
       if(!profile.trained)throw new Error("Swimming skill at base level or better is required to swim underwater.");
       if(profile.sinking)throw new Error("Drop encumbrance before swimming underwater; current load causes sinking.");
     }
@@ -112,7 +115,7 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
     if(!system.waterExposure?.drowning&&mode===(system.waterExposure?.mode??"dry"))throw new Error("Already in that position.");
     const powered=Boolean(deployedSled(items)),speed=powered?(system.waterExposure?.sledSpeed??0):0;
     if(speed>(mode==="dry"?0:mode==="surface"?15:30))throw new Error("Slow the sled first.");
-    const profile=compendium?characterSwimProfile(actor):null;
+    const profile=compendium?characterSwimProfile(actor,ruleset):null;
     const next={mode,sledSpeed:speed,sledTurn:powered?(system.waterExposure?.sledTurn??""):"",elapsed:0,interval:0,airEmpty:false,drowning:false,breathElapsed:0,breathEmpty:false};
     const sled=mode==="dry"?drySled(actor):wornSled(items),ge=mode==="dry"?6:2;
     await savePerson(actor,{"system.waterExposure":next,...(sled?{items:[itemPatch(sled,{"system.ge":ge})]}:{})},
@@ -133,33 +136,35 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
   if(payload.job!=="time")throw new Error("Choose a water action.");
   const seconds=finite(payload.seconds,"Elapsed seconds",{integer:true,min:1,max:14400});
   const seaState=choice(payload.weather,["calm","majorStorm","hurricane"],"water conditions");
-  return (await advanceWaterGear(actor,{...state,seaState},roll,seconds*5)).join(" ")||actor.name+": no check due.";
+  const perTurn=phasesPerTurn(activeRuleset(state));
+  return (await advanceWaterGear(actor,{...state,seaState},roll,seconds*perTurn)).join(" ")||actor.name+": no check due.";
 }
 
 export async function advanceWaterGear(actor,state,roll,phases=1) {
   const items=actor.items.contents,system=actor.system,exposure=system.waterExposure??{};
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
   const key=elapsedKey(state);
   if(key&&key===exposure.lastPhase)return [];
   if((!exposure.mode||exposure.mode==="dry")&&!items.some(i=>divingGear(i)&&i.system.leaking&&i.system.airPhases))return [];
   const trained=swimmer(actor),conditions=weather(state,system),compendium=compendiumSwimming();
   const sled=system.onFoot===false?drySled(actor):null;
-  const plan=waterTime(system,items,phases,{trained,weather:conditions});
+  const plan=waterTime(system,items,phases,{trained,weather:conditions,ruleset});
   const reports=[],changes=plan.spent.map(({id,left})=>itemPatch(actor.items.get(id),{"system.airPhases":left}));
   if(sled)changes.push(itemPatch(sled,{"system.ge":6}));
   let failed=false,jacketFailed=false,breathElapsed=exposure.breathElapsed??0,breathEmpty=Boolean(exposure.breathEmpty);
   if(plan.out)reports.push(actor.name+": no tank air remains. Resolve surfacing or breath holding.");
   if(compendium&&system.onFoot!==false&&exposure.mode==="underwater") {
     breathElapsed+=phases;
-    const breath=breathHoldStatus({level:characterSkill(system,"swimming"),elapsedPhases:breathElapsed});
+    const breath=breathHoldStatus({level:characterSkill(system,"swimming"),elapsedPhases:breathElapsed,ruleset});
     if(breath.exhausted&&!breathEmpty) {
       breathEmpty=true;failed=true;
       reports.push(`${actor.name}: breath exhausted after ${breath.maxSeconds} s underwater. Drowning; the GM resolves surfacing or drowning.`);
-    } else if(!breath.exhausted&&(phases>1||breathElapsed%5===0)) {
+    } else if(!breath.exhausted&&(phases>1||breathElapsed%perTurn===0)) {
       reports.push(`${actor.name}: holding breath underwater (${breath.remainingSeconds} s of ${breath.maxSeconds} s left).`);
     }
   }
   if(compendium&&system.onFoot!==false&&exposure.mode==="surface"&&!wornJacket(items,system)&&!deployedSled(items)) {
-    const profile=characterSwimProfile(actor);
+    const profile=characterSwimProfile(actor,ruleset);
     if(profile.sinking&&!exposure.drowning) {
       failed=true;
       reports.push(`${actor.name}: water encumbrance (${profile.ge} GE) exceeds swimming capacity; sinking! Drop encumbrance or drown.`);

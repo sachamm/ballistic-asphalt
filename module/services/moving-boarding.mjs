@@ -16,6 +16,8 @@ import {resting} from "../rules/pedestrians.mjs";
 import {weaponUseRefusal} from "../rules/weapon-use.mjs";
 import {climbRecord} from "../rules/climbing.mjs";
 import {phaseStamp,zoneDistance} from "../rules/hazards.mjs";
+import {phasesPerTurn,scalePhases} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {counterPoint} from "../rules/geometry.mjs";
 import {roofPosition} from "../rules/roof-landing.mjs";
 import {counterElevation} from "./cloud-lines.mjs";
@@ -67,7 +69,8 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     throw new Error("Start an encounter including this on-foot pedestrian first.");
   }
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!conscious(actor.system)||!controlsAvailable(actor.system))throw new Error("This character cannot act.");
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
+  if(!conscious(actor.system)||!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
 
   const mode=validateMovingBoardingMode(payload.mode??"climb");
   const {tokenFor,tokenPose,updatePose,roll,saveEncounter,occupants}=deps;
@@ -132,9 +135,9 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     }
     const speed=Math.abs(vehTok.actor.system.speed??0);
     // Validate phase eligibility BEFORE rolling dice.
-    rooftopMoveCheck({squaresPerTurn:rate,phase:state.phase,dice:rate>1?7:null,speed});
+    rooftopMoveCheck({squaresPerTurn:rate,phase:state.phase,dice:rate>1?7:null,speed,ruleset});
     const rolled=rate>1?(await roll("2d6")).total:null;
-    const check=rooftopMoveCheck({squaresPerTurn:rate,phase:state.phase,dice:rolled,speed});
+    const check=rooftopMoveCheck({squaresPerTurn:rate,phase:state.phase,dice:rolled,speed,ruleset});
     if(!check.success) {
       const nextPed={...ped,climb:null,prone:true,pace:"stationary",stoppedTurn:turnKey,lastBoardPhase:phaseKeyNow};
       await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>!actor.system.pedestrian?.climb?.roof,"falling off vehicle roof");
@@ -151,7 +154,7 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
     await savePerson(actor,{"system.pedestrian":replace(nextPed)},()=>actor.system.pedestrian?.climb?.roof?.forward===nextForward&&actor.system.pedestrian?.climb?.roof?.right===nextRight,"moving on vehicle roof");
     const pt=counterPoint(shape.pose,nextForward,nextRight);
     await updatePose(foot,{...tokenPose(foot).pose,...pt},tokenPose(foot).scale);
-    const rollText=check.automatic?"safe (1 sq/turn, phase 5)":`2d6 ${check.dice} vs ${check.target}, stayed on`;
+    const rollText=check.automatic?`safe (1 sq/turn, phase ${perTurn})`:`2d6 ${check.dice} vs ${check.target}, stayed on`;
     return `${actor.name}: moved on top of ${vehTok.actor.name} (${rollText}).`;
   }
 
@@ -305,7 +308,8 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
 
   const height=vehicleBodyHeight(targetTok);
   const {forward,right}=roofPosition(targetShape,approach,{nearest:true});
-  const readyAt=now+ROOFTOP_STAND_PHASES;
+  const standPhases=scalePhases(ROOFTOP_STAND_PHASES,ruleset);
+  const readyAt=now+standPhases;
   const climb={
     encounter:state.id,
     region:`roof:${targetTok.uuid}`,
@@ -326,5 +330,5 @@ export async function boardMovingVehicle(actor,payload={},state,user,deps) {
   await updatePose(foot,{...footShape.pose,...counterPoint(targetShape.pose,forward,right)},footShape.scale,surface);
   const rollText=check.automatic&&!v2v?"automatic (<= 10 mph)":`2d6 ${check.dice}${check.modifier?` ${check.modifier>=0?"+":""}${check.modifier}`:""} = ${check.total} vs ${check.target}`;
   const noticeText=notice.automatic?(notice.noticed?"automatically noticed":"unnoticed (unoccupied)"):`notice 1d6 ${notice.roll} (1–${notice.chance}): ${notice.noticed?"noticed":"unnoticed"}`;
-  return `${actor.name}: boarded top of ${targetVeh.name} (${mode}, ${rollText}; ${noticeText}; takes 1 s / 5 phases to reach top or stand up).`;
+  return `${actor.name}: boarded top of ${targetVeh.name} (${mode}, ${rollText}; ${noticeText}; takes 1 s / ${standPhases} phases to reach top or stand up).`;
 }

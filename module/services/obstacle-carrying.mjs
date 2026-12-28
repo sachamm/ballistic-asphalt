@@ -3,10 +3,11 @@
 // sanitised copy in a GM-only setting, records it on the carrier and removes
 // the Region; a put-down recreates it on the carrier's square. Every write is
 // read back, and a failure undoes only what persisted.
-import {carryingObstacle,obstacleHandlingRefusal,obstacleSquare,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,OBSTACLE_HANDLING_PHASES} from "../rules/obstacle-carrying.mjs";
+import {carryingObstacle,obstacleHandlingRefusal,obstacleSquare,obstacleInReach,obstacleRegionData,placedOutline,shapesCenteredAt,shapesEquivalent,placedConfigMatches,putDownRefusal,obstacleCarryable,carriedRegionLoss,NO_CARRIED_RECORD,obstacleHandlingPhases} from "../rules/obstacle-carrying.mjs";
 import {conscious,controlsAvailable} from "../rules/personal-effects.mjs";
 import {sceneTerrainRegions} from "../rules/terrain-scene.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {terrainRegionSources} from "./terrain-regions.mjs";
 import {userCanViewScene,SCENE_NOT_VISIBLE} from "./scene-access.mjs";
 import {privateFailure} from "./gm-notice.mjs";
@@ -1106,9 +1107,10 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
   const kind=action==="pickUpObstacle"?"pickUp":"putDown";
   // The GM may set down an obstacle held by a carrier who can no longer act.
   if(kind==="putDown"&&payload.release===true&&!user.isGM)throw new Error("Only the GM sets down an obstacle for a carrier who can't act.");
+  const ruleset=activeRuleset(state);
   const gmRelease=kind==="putDown"&&user.isGM&&payload.release===true;
   // Released by the GM: a carrier who can't act, or a conscious one lying prone.
-  const releasable=()=>!controlsAvailable(actor.system)||Boolean(actor.system.pedestrian?.prone);
+  const releasable=()=>!controlsAvailable(actor.system,{ruleset})||Boolean(actor.system.pedestrian?.prone);
   const entry=carriedEntry(actor,{gm:user.isGM}),system=authoritative(actor,entry);
   // A retry of an interrupted pick-up: by its carrier, or by the GM for an
   // orphaned copy, whose carrier is then rebound to this character.
@@ -1178,7 +1180,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     const attempt={original:checkedOperation,endOperation:superseded?checkedOperation:null,former,released,record};
     return kind==="pickUp"?completePickUp(actor,token,region,tokenPose,resumed,attempt):completePutDown(actor,token,tokenPose,entry,attempt);
   }
-  const start=phaseStamp(state),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+OBSTACLE_HANDLING_PHASES});
+  const start=phaseStamp(state),handlingPhases=obstacleHandlingPhases(ruleset),operation=Object.freeze({kind:"obstacleCarry",action:kind,owner:actor.uuid,user:user.id,encounter:state.id,scene:token.parent.id,token:token.id,attempt:foundry.utils.randomID(),region:region?.id??"",entry:kind==="putDown"?entry.id:"",start,at:start+handlingPhases});
   // Saved uncommitted, and committed once mirror and pace are saved.
   const uncommitted={...operation,committed:false},guard=tracked("obstacle command",key,checkedOperation);
   const previous={operation:structuredClone(actor.system.personalOperation??{}),pace:actor.system.pedestrian?.pace};
@@ -1218,7 +1220,7 @@ export async function obstacleAction(actor,action,payload,state,user,{tokenFor,t
     }
     throw note?new Error(`${error.message.replace(/\.$/,"")}${note}.`):error;
   }
-  return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${OBSTACLE_HANDLING_PHASES} phases (one turn).`;
+  return `${actor.name}: ${kind==="pickUp"?`picking up ${region.name}`:"putting the obstacle down"}; completes in ${handlingPhases} phases (one turn).`;
 }
 
 // Runs every authorised obstacle operation from the GM record and clears
@@ -1281,6 +1283,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
     }
     return clearMirror(report);
   }
+  const ruleset=activeRuleset(state);
   if(!reset&&operation.encounter===state.id&&operation.at>phaseStamp(state))return;
   // The record is consumed first, so the operation runs at most once.
   try{await writeOperation(actor,null,guard);}
@@ -1290,7 +1293,7 @@ export async function finishObstacleHandling(actor,state,{reset=false,tokenPose}
   let report;
   try{
     if(reset||operation.encounter!==state.id)throw new Error("unfinished obstacle handling cleared for a new encounter");
-    if(!controlsAvailable(actor.system)||actor.system.onFoot===false)throw new Error("the character can no longer act");
+    if(!controlsAvailable(actor.system,{ruleset})||actor.system.onFoot===false)throw new Error("the character can no longer act");
     if(actor.system.pedestrian?.prone)throw new Error("the character is prone");
     if(!state.participants?.includes(actor.uuid))throw new Error("the character is no longer in the encounter");
     const token=globalThis.game?.scenes?.get?.(operation.scene)?.tokens?.get(operation.token)??actor.getActiveTokens(false,true).find(candidate=>candidate.parent?.id===operation.scene&&candidate.id===operation.token);

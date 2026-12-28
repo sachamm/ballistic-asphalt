@@ -8,6 +8,7 @@ import {counterElevation} from "./cloud-lines.mjs";
 import {RADIO_BLOCKED,counterBlocked} from "./radio-blocker.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {mechanismWrite} from "./crew-operation.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 function transmitterOf(person,itemId,user) {
   if(person?.type!=="driver"||!person.testUserPermission(user,"OWNER"))throw new Error("Own this character to use remote ignition.");
@@ -65,8 +66,8 @@ export async function sendIgnition(person,payload,user,{encounter,phaseKey,owned
   const read=()=>{
     const live=encounter();
     if(!live.active||payload.phase!==phaseKey(live)||live.id!==state.id)throw new Error("Send the signal in the current encounter phase.");
-    const transmitter=transmitterOf(person,payload.itemId,user);
-    remoteOperator(person.system,live);
+    const transmitter=transmitterOf(person,payload.itemId,user),ruleset=activeRuleset(live);
+    remoteOperator(person.system,live,{ruleset});
     const token=typeof payload.targetUuid==="string"&&foundry.utils.fromUuidSync(payload.targetUuid),vehicle=token?.actor;
     if(vehicle?.type!=="vehicle"||!vehicle.testUserPermission(user,"OWNER")||!live.participants.includes(vehicle.uuid))
       throw new Error("Target an owned vehicle in this encounter.");
@@ -78,7 +79,7 @@ export async function sendIgnition(person,payload,user,{encounter,phaseKey,owned
     const point=counter=>({...tokenPose(counter).pose,feet:counterElevation(counter)});
     remoteRange(point(source),point(token));
     if(counterBlocked(live,token))throw new Error(RADIO_BLOCKED);
-    const plan=remoteIgnitionPlan(vehicle.system,vehicle.items.contents,transmitter,payload.command,live);
+    const plan=remoteIgnitionPlan(vehicle.system,vehicle.items.contents,transmitter,payload.command,live,{ruleset});
     return {vehicle,transmitter,source,token,plan};
   };
   const first=read(),before=person.system.lastFired??"";

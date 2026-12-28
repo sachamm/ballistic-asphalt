@@ -11,6 +11,7 @@ import {failureText,gmNotice} from "./gm-notice.mjs";
 import {beamPowerWorking} from "../rules/equipment.mjs";
 import {JAMMER_KIND,deviceFitted,jammerTick,jammerRecordOn,jammerRefusal} from "../rules/guided-missiles.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // A gas engine supplies the jammer through a laser battery (p. 83). `drain`: the power units of its next minute.
 export const jammerPowered=(actor,{drain=1}={})=>!actor.system.destroyed&&electronicsPower(actor.system,actor.items.contents)>=drain&&beamPowerWorking(actor.items.contents);
@@ -48,7 +49,7 @@ export async function refreshPilots(state) {
 export async function settleJammer(actor,state,device=SWITCHED_DEVICES.radarJammer) {
   const local=actor.system.turnState,{record,meter,label}=device;
   if(!jammerRecordOn(local?.[record],state.id))return [];
-  const active=device.running(actor,state),tick=active?jammerTick(local[meter],state):null;
+  const active=device.running(actor,state),tick=active?jammerTick(local[meter],state,{ruleset:activeRuleset(state)}):null;
   if(active&&!tick)return [];
   const cost=(tick?.cost??0)*device.drain,remaining=electronicsPower(actor.system,actor.items.contents)-cost,stop=!active||remaining<device.drain;
   const plan=electronicsDrain(actor.system,actor.items.contents,cost),patch=drainPatch(plan);

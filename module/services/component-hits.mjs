@@ -3,6 +3,7 @@
 import {saveEncounter} from "./encounter-store.mjs";
 import {addStepToken,keepRecordResult,saveHitRecord} from "./hit-store.mjs";
 import {grenadePhaseStatus} from "../rules/grenades.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 const ID="ballistic-asphalt";
 
 export const isCount=value=>Number.isSafeInteger(value)&&value>=0;
@@ -144,7 +145,8 @@ export function legacyHitCutoff(state) {
   // A grenade bursting at this phase end may be one whose hits the earlier
   // version applied before its first queue save: held whatever is queued, and
   // whatever the hit counter holds.
-  const hold=state.legacyGrenadeHold===undefined&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true}).shouldDetonate;}catch{return true;}});
+  const ruleset=activeRuleset(state);
+  const hold=state.legacyGrenadeHold===undefined&&(state.grenades??[]).some(grenade=>{try{return grenadePhaseStatus(grenade,state,{endPhase:true,ruleset}).shouldDetonate;}catch{return true;}});
   if(hold)state.legacyGrenadeHold=`${state.id}:grenades`;
   // A malformed counter saves no cutoff; it is taken once the counter is repaired.
   if(state.resolvedHits!==undefined&&!isCount(state.resolvedHits))return hold;

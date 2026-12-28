@@ -2,6 +2,7 @@
 import {afloat,amphibiousHost,hullChange,hullSpeed} from "../rules/amphibious.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {worldPublications} from "./publications.mjs";
 
 const enabled=actor=>worldPublications().has("compendium-2e-1990")&&amphibiousHost(actor.system.design?.body)&&installedWorking(actor.items.contents,"amphibiousMod");
@@ -30,7 +31,8 @@ export async function startHullChange(actor,state,user,{owned,requireEncounter,h
   }
   requireEncounter(actor,state);
   if(!hasController(actor,state))throw new Error("A driver must be at the controls.");
-  const next=hullChange(actor.system,{id:state.id,stamp:phaseStamp(state),working:enabled(actor)});
+  const ruleset=activeRuleset(state);
+  const next=hullChange(actor.system,{id:state.id,stamp:phaseStamp(state),working:enabled(actor),ruleset});
   await actor.update({"system.amphibious":next});
   if(!pending(actor.system,state))throw new Error("Hull change was not saved.");
   return next.water?"Retracting the hull over one turn.":"Extending the hull over one turn.";
@@ -50,6 +52,7 @@ export async function finishHullChange(actor,state,performancePatch) {
     await saveMode(actor,false,performancePatch);
     return actor.name+" loses amphibious handling. Check the current terrain.";
   }
+  const ruleset=activeRuleset(state);
   if(!pending(actor.system,state)||phaseStamp(state)<saved.due)return "";
   const water=!saved.water&&enabled(actor);
   await saveMode(actor,water,performancePatch);

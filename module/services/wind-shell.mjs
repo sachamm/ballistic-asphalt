@@ -4,6 +4,7 @@ import {windShellHit,windShellFitted,windShellBreaks,windShellSpeed} from "../ru
 import {droppedObstacle,placeDroppedObstacle} from "./debris-production.mjs";
 import {itemChange,stepDone,stepResult,stepUpdate} from "./component-hits.mjs";
 import {workingCoats} from "../rules/radar-hiding.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const path = "system.design.windShellState";
 
@@ -59,7 +60,7 @@ export async function interceptWindShell(actor,hit,state,progress,deps) {
     // Penetrating hits get their fire check on the normal damage route. For
     // stopped hits save it with the shell loss so a retry cannot add it twice.
     const {armorType,tireFireproof} = actor.system.design;
-    if (!result.remaining && !hit.softOnly && fireTakes(hit,{armorType,tireFireproof})) {
+    if (!result.remaining && !hit.softOnly && fireTakes(hit,{armorType,tireFireproof,ruleset:activeRuleset(state)})) {
       update["system.turnState.fireEffects"] = [...(actor.system.turnState?.fireEffects ?? []),
         {modifier:hit.fireModifier,expires:state.turn+(hit.burnDuration ?? 0)}];
     }

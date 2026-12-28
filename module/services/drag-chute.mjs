@@ -2,7 +2,9 @@
 import {chuteBraking,chuteErrors,chuteSpace,liveChute,openChute} from "../rules/drag-chute.mjs";
 import {flameHit} from "../rules/fire-insulation.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
 import {stepBase,stepDone,stepResult,stepUpdate,itemChange,stepDice} from "./component-hits.mjs";
 
@@ -37,10 +39,11 @@ export async function operateChute(actor,person,token,state,payload,{tokenPose,b
   }
   if(!release)return actor.name+": drag chute open.";
   const {at}=space,size=scale/2;
+  const ruleset=activeRuleset(state);
   const result=await placeField({scene:token.parent,name:"Detached drag chute",at,data:{
     x:at.x*scale-size/2,y:at.y*scale-size/2,rotation:shape.pose.rotation,shape:{type:"r",width:size,height:size},
     fillType:1,fillColor:"#eee5cb",fillAlpha:0.6,strokeWidth:2,...levelData,
-    flags:{"ballistic-asphalt":{hazard:{kind:"chute",expiresPhase:phaseStamp(state)+25,created:state.turn,checked:[]}}}
+    flags:{"ballistic-asphalt":{hazard:{kind:"chute",expiresPhase:phaseStamp(state)+5*phasesPerTurn(ruleset),created:state.turn,checked:[]}}}
   }},state);
   return actor.name+": chute detached. "+(result.placed?"Counter lasts five seconds.":result.missed.join(" "));
 }

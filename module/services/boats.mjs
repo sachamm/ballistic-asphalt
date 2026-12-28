@@ -10,9 +10,11 @@ import {
   boatGroundingCheck, boatUngroundRoll, validSeaStateStep
 } from "../rules/boats.mjs";
 import {conscious, controlsAvailable} from "../rules/personal-effects.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {choice, finite, nonnegative} from "../rules/validation.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
 
@@ -156,6 +158,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
 
   deps.owned(actor, user);
   deps.requireEncounter(actor, state);
+  const ruleset = activeRuleset(state);
   const boat = boatStateOf(actor);
 
   if (action === "boatBilgePump") {
@@ -171,7 +174,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     const pumps = activeBilgePumpCount(actor);
     if (pumps < 1) throw new Error("This boat has no working bilge pump installed.");
     const person = deps.crewActor(actor, payload.person, "driver");
-    if (!conscious(person.system) || !controlsAvailable(person.system)) throw new Error("This crew member cannot act.");
+    if (!conscious(person.system) || !controlsAvailable(person.system, {ruleset})) throw new Error("This crew member cannot act.");
     if (deps.barredPassenger(actor.system, person.id)) throw new Error("Passengers cannot operate bilge pumps.");
     const key = deps.turnKey(state);
     if (person.system.lastFired === key) throw new Error("This character has already used this turn's firing action.");
@@ -203,7 +206,7 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     if (!isBoatHull(body)) throw new Error("Personal watercraft do not carry a sea anchor.");
     const mode = choice(payload.mode ?? "deploy", ["deploy", "cut", "retrieve"], "sea anchor command");
     const person = deps.crewActor(actor, payload.person, "driver");
-    if (!conscious(person.system) || !controlsAvailable(person.system)) throw new Error("This crew member cannot act.");
+    if (!conscious(person.system) || !controlsAvailable(person.system, {ruleset})) throw new Error("This crew member cannot act.");
     if (deps.barredPassenger(actor.system, person.id)) throw new Error("Passengers cannot operate the sea anchor.");
     const key = deps.turnKey(state);
     if (mode === "deploy") {
@@ -369,20 +372,22 @@ export async function boatEndTurn(actor, state, update, {roll, designFor}) {
   const sign = Math.sign((update["system.speed"] ?? actor.system.speed) || 1);
 
   // Standard anchor descent / bottomed deceleration / chain break (p. 24); skipped while an amphibious grasshopper is airborne.
+  const ruleset = activeRuleset(state);
+  const perTurn = phasesPerTurn(ruleset);
   if (!airborne && boat.anchor?.deployed) {
     let bottomed = Boolean(boat.anchor.bottomed);
     let descended = boat.anchor.descended ?? 0;
     let chainBroken = false;
     // Simulate remaining phases of the drop turn (or 5 phases on subsequent turns) if not already bottomed.
-    const phases = boat.anchor.deployedTurn === state.turn ? Math.max(1, 6 - (boat.anchor.deployedPhase ?? 1)) : 5;
+    const phases = boat.anchor.deployedTurn === state.turn ? Math.max(1, perTurn + 1 - (boat.anchor.deployedPhase ?? 1)) : perTurn;
     for (let p = 0; p < phases && !bottomed && !chainBroken; p++) {
-      const step = anchorStep({depth: boat.anchor.depth, descended, speed});
+      const step = anchorStep({depth: boat.anchor.depth, descended, speed, ruleset});
       descended = step.descended;
       bottomed = step.bottomed;
     }
     if (bottomed && speed > 0) {
       const br = (await roll("2d6")).total;
-      const check = anchorStep({depth: boat.anchor.depth, descended, speed, breakRoll: br});
+      const check = anchorStep({depth: boat.anchor.depth, descended, speed, breakRoll: br, ruleset});
       chainBroken = check.chainBroken;
       if (chainBroken) {
         boat.anchor = null;

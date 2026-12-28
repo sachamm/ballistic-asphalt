@@ -18,22 +18,25 @@ import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {resting,representedOnFoot} from "../rules/pedestrians.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {savePerson,tryPerson,itemPatch} from "./person-update.mjs";
+import {activeRuleset,worldRuleset} from "./ruleset.mjs";
 const replace=value=>new foundry.data.operators.ForcedReplacement(value);
-function kitChange(actor,itemId,mode) {
-  const plan=portableKitChange(actor.items.contents,itemId,mode);
+function kitChange(actor,itemId,mode,ruleset=worldRuleset()) {
+  const plan=portableKitChange(actor.items.contents,itemId,mode,{ruleset});
   assertCarriedLoadLegal(actor,plan.proposed,{mode:"addition",geError:"Make room in the carried load before changing this kit's mode."});
   return plan;
 }
-function finsChange(actor,itemId,mode) {
-  const plan=swimFinsChange(actor.items.contents,itemId,mode);
+function finsChange(actor,itemId,mode,ruleset=worldRuleset()) {
+  const plan=swimFinsChange(actor.items.contents,itemId,mode,{ruleset});
   assertCarriedLoadLegal(actor,plan.proposed,{mode:"addition",geError:"Make room in the carried load before removing swim fins."});
   return plan;
 }
 export async function changeSwimFins(actor,payload,state,user,{assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change swim fins.");
-  const {fins,ge,phases}=finsChange(actor,payload.itemId,payload.mode);
-  if(!state.active){await savePerson(actor,{items:[itemPatch(fins,{"system.wearMode":payload.mode,"system.ge":ge})]},()=>fins.system.wearMode===payload.mode&&fins.system.ge===ge,`${fins.name}'s new position`);return `${actor.name}: ${fins.name} ${payload.mode}; ${phases/5}-second change recorded between encounters.`;}
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
+  const {fins,ge,phases}=finsChange(actor,payload.itemId,payload.mode,ruleset);
+  if(!state.active){await savePerson(actor,{items:[itemPatch(fins,{"system.wearMode":payload.mode,"system.ge":ge})]},()=>fins.system.wearMode===payload.mode&&fins.system.ge===ge,`${fins.name}'s new position`);return `${actor.name}: ${fins.name} ${payload.mode}; ${phases/perTurn}-second change recorded between encounters.`;}
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
   const vehicles=foot?[]:game.actors.filter(other=>other.type==="vehicle"&&state.participants.includes(other.uuid)&&other.system.crew.some(member=>member.actorId===actor.id)&&(!actor.system.seatedVehicle||actor.system.seatedVehicle===other.uuid));
@@ -50,7 +53,8 @@ export async function changeSwimFins(actor,payload,state,user,{assertMovementCom
 }
 export async function changePortableKit(actor,payload,state,user,{assertMovementComplete}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change carried equipment.");
-  const {kit,ge,phases}=kitChange(actor,payload.itemId,payload.mode);
+  const ruleset=activeRuleset(state);
+  const {kit,ge,phases}=kitChange(actor,payload.itemId,payload.mode,ruleset);
   if(!state.active){await savePerson(actor,{items:[itemPatch(kit,{"system.wearMode":payload.mode,"system.ge":ge})]},()=>kit.system.wearMode===payload.mode&&kit.system.ge===ge,`${kit.name}'s new position`);return `${actor.name}: ${kit.name} ${payload.mode}; two-second change recorded between encounters.`;}
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid));
@@ -64,7 +68,7 @@ export async function changePortableKit(actor,payload,state,user,{assertMovement
   await savePerson(actor,{"system.personalOperation":replace(operation),"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})},
     ()=>actor.system.personalOperation?.kind==="portableKit"&&actor.system.personalOperation.item===kit.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,`the start of the change to ${kit.name}`);
   await holdOperation(before,operation,state);
-  return `${actor.name}: changing ${kit.name} to ${payload.mode}; completes in ten phases, retaining its old bulk and protection until then.`;
+  return `${actor.name}: changing ${kit.name} to ${payload.mode}; completes in ${phases===10?"ten":phases} phases, retaining its old bulk and protection until then.`;
 }
 // Finishes the due action the GM's record gives (personal-operations.mjs), whatever the character's own copy says: its
 // report, or {pending} when nothing was saved and the next phase end tries it again.

@@ -6,12 +6,13 @@ import {isPanel} from "../rules/solar-panel.mjs";
 import {finite} from "../rules/validation.mjs";
 import {isCount,stepDone,stepResult,stepUpdate,itemChange,stepBase} from "./component-hits.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 // The station a shot is aimed at, chosen before any roll or write. Stowed or still being set up, it cannot be aimed at.
 export function targetStation(actor,state) {
   const station=workingStation(actor.items.contents);
   if(!station)throw new Error("The target has no working earth station.");
-  if(stationStatus(station,state)!=="setUp")throw new Error("The target's earth station is not set up: stowed, it is behind the top armor.");
+  if(stationStatus(station,state,{ruleset:activeRuleset(state)})!=="setUp")throw new Error("The target's earth station is not set up: stowed, it is behind the top armor.");
   return station;
 }
 
@@ -43,10 +44,11 @@ export async function deployStation(actor,payload,state,person,{rejectionText=er
   const station=workingStation(actor.items.contents);
   if(!station)throw new Error("This vehicle has no working earth station.");
   if(payload.itemId!==undefined&&payload.itemId!==station.id)throw new Error("Choose this vehicle's earth station.");
-  const status=stationStatus(station,state);
+  const ruleset=activeRuleset(state);
+  const status=stationStatus(station,state,{ruleset});
   if(payload.setUp&&status!=="stowed")throw new Error(status==="setUp"?"The earth station is already set up.":"The earth station is already being set up.");
   if(!payload.setUp&&status==="stowed")throw new Error("The earth station is already stowed.");
-  const record=payload.setUp?stationSetUpRecord(state):{};
+  const record=payload.setUp?stationSetUpRecord(state,{ruleset}):{};
   const saved=await confirmedWrite(()=>station.update({"system.stationSetUp":new foundry.data.operators.ForcedReplacement(record)}),()=>payload.setUp?station.system.stationSetUp?.encounter===record.encounter&&station.system.stationSetUp?.at===record.at:!station.system.stationSetUp?.encounter);
   if(!saved.saved)throw new Error(`${actor.name}: the earth station was not ${payload.setUp?"set up":"stowed"}${saved.error?` (${rejectionText(saved.error)})`:""}; nothing changed.`);
   return payload.setUp?`${actor.name}: ${person.name} starts setting up ${station.name}; it is ready in two turns, and then can be aimed at (${STATION_AIM_MODIFIER}) outside the top armor.`:`${actor.name}: ${person.name} stows ${station.name}; it is behind the top armor again.`;

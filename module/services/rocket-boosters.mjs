@@ -3,6 +3,7 @@ import {BOOSTER_SOURCE,booster,boosterErrors,burning,frameRisk,impulse,readyRock
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {fireTurnKey} from "../rules/weapon-readiness.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
 import {readAirborne,flightAtSpeed} from "../rules/airborne.mjs";
 import {catalogFlightOver,isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {flightPitch,jetFlight} from "../rules/jet-flight.mjs";
@@ -11,6 +12,7 @@ import {worldPublications} from "./publications.mjs";
 import {catalogJumpsOn} from "./catalog-jumps.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {startCrewOperation} from "./crew-operation.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 export async function configureRocket(actor,payload,state) {
   if(actor.type!=="vehicle"||state.active||actor.system.initialized)throw new Error("Set a rocket's fixed burn before building the vehicle.");
@@ -67,9 +69,9 @@ export async function fireRockets(actor,payload,state,person,deps) {
 }
 
 async function burn(actor,state,active,person,{weight,roll,control,replace}) {
-  const local=actor.system.turnState,items=actor.items.contents,turn=fireTurnKey(state),stamp=phaseStamp(state);
+  const local=actor.system.turnState,items=actor.items.contents,turn=fireTurnKey(state),ruleset=activeRuleset(state),stamp=phaseStamp(state);
   const prior=local.boost?.turn===turn?local.boost:null;
-  const flight=readAirborne(local.airborne),cycle=vehicleFamily(actor.system.design.body)==="cycle";
+  const flight=readAirborne(local.airborne,{ruleset}),cycle=vehicleFamily(actor.system.design.body)==="cycle";
   const mount=active[0].system.mount;
   if(prior&&prior.mount!==mount)throw new Error("Add thrust on the continuing burn's facing.");
   const timed=isCatalogFlight(flight);
@@ -79,7 +81,7 @@ async function burn(actor,state,active,person,{weight,roll,control,replace}) {
     throw new Error("Resolve the crash or special maneuver before firing rockets.");
   const lbs=active.reduce((sum,i)=>sum+i.system.rocketBurn,0)+(prior?.lbs??0);
   const uneven=unevenThrust(items,active)||Boolean(prior?.uneven);
-  const pitch=timed?flightPitch(flight,stamp,cycle):0;
+  const pitch=timed?flightPitch(flight,stamp,cycle,{ruleset}):0;
   const plan=impulse({continuing:!person,weight:weight(actor),burn:lbs,mount,pitch,ground:prior?.ground??(!flight&&!local.falling),uneven});
   const speed=Math.max(-300,Math.min(300,actor.system.speed+plan.delta-(prior?.delta??0)));
   const manualVertical=plan.vertical&&(local.falling||flight&&!timed||!flight&&plan.climb>0&&!catalogJumpsOn());
@@ -88,7 +90,7 @@ async function burn(actor,state,active,person,{weight,roll,control,replace}) {
   if(plan.vertical&&!manualVertical&&(flight||plan.climb>0)) {
     // An extra launch in this phase replaces the current impulse with the combined one.
     const base=prior?prior.beforeJet:flight;
-    airborne={...jetFlight(base,{at:state,speed:Math.abs(speed),change:plan.climb,cycle}),id:flight?.id??foundry.utils.randomID()};
+    airborne={...jetFlight(base,{at:state,speed:Math.abs(speed),change:plan.climb,cycle,ruleset}),id:flight?.id??foundry.utils.randomID()};
   }
   const risk=frameRisk(actor.system.design.chassis,plan.mph);
   const die=prior?.die??(risk>0&&risk<6?(await roll("1d6")).total:null);
@@ -99,7 +101,7 @@ async function burn(actor,state,active,person,{weight,roll,control,replace}) {
     "system.rocketPhase":state.phase,"system.rocketEncounter":state.id}));
   const patch={items:changes,"system.turnState.boost":replace(boost),"system.speed":speed};
   if(speed!==actor.system.speed)Object.assign(patch,{"system.turnState.lastDirection":Math.sign(speed)||Math.sign(actor.system.speed),
-    "system.turnState.stoppedTurn":false,"system.turnState.stopStamp":speed===0?state.turn*5+state.phase-1:null});
+    "system.turnState.stoppedTurn":false,"system.turnState.stopStamp":speed===0?state.turn*phasesPerTurn(ruleset)+state.phase-1:null});
   if(airborne!==flight)patch["system.turnState.airborne"]=replace(airborne);
   if(bent)Object.assign(patch,{"system.rocketFrameBent":true,"system.handlingClass":-6,"system.handling":-6});
   const write=()=>actor.update(patch);

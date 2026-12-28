@@ -19,6 +19,8 @@ import {firingPoint} from "../rules/line-of-fire.mjs";
 import {componentArmorShield,componentArmorSplit} from "../rules/component-armor.mjs";
 import {fireTakes} from "../rules/combat.mjs";
 import {phaseStamp,zoneDistance,tirePoint} from "../rules/hazards.mjs";
+import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {counterCorners,targetBearing} from "../rules/geometry.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
 import {fieldReachesLevel,blastLevels,levelsMeet} from "../rules/field-levels.mjs";
@@ -134,7 +136,7 @@ export async function damageDirectWeapon(actor,hit,progress=null,state=null) {
   if(beforeRockets!==undefined)patch["system.rockets"]=Math.max(0,beforeRockets-2*dpLost);
   const update={...(absorbed>0?{items:[itemChange(weapon.id,patch)]}:{})};
   const design=actor.system.design??{};
-  if(fireTakes(hit,{armorType:design.armorType,tireFireproof:design.tireFireproof,breached:true})) {
+  if(fireTakes(hit,{armorType:design.armorType,tireFireproof:design.tireFireproof,breached:true,ruleset:activeRuleset(state)})) {
     const turn=Number.isSafeInteger(state?.turn)?state.turn:1;
     update["system.turnState.fireEffects"]=[...(actor.system.turnState?.fireEffects??[]),{modifier:hit.fireModifier,expires:turn+(hit.burnDuration??0)}];
   }
@@ -172,7 +174,8 @@ export async function cutPlastique(actor,payload,state,user) {
 export async function emplaceExplosive(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Emplace explosives from an on-foot participant in the current encounter.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
+  const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot operate weapon controls.");
   const item=actor.items.get(payload.itemId);
   if(!personalExplosiveItem(item)||item.system.storedIn||(item.system.charges?.value??0)!==1||(item.system.durability?.value??0)<=0||(item.system.quantity??1)!==1) {
     throw new Error("Choose an available unstored limpet mine or plastique charge.");
@@ -256,7 +259,7 @@ export async function emplaceExplosive(actor,payload,state,user,deps) {
     shaped:isLimpet?false:plastiqueShaped(item),
     bp:isLimpet?0:plastiqueBlastPoints(item),
     trigger,
-    ...(delay!==null?{delay,detonatesAt:now+delay*5-1}:wirePlan?{wireLength:wirePlan.length}:{}),
+    ...(delay!==null?{delay,detonatesAt:now+delay*perTurn-1}:wirePlan?{wireLength:wirePlan.length}:{}),
     position:targetPoint,
     ...(targetVehicleUuid?{targetVehicleUuid,side}:{ }),
     ...(targetItemId?{targetItemId}:{}),
@@ -475,7 +478,8 @@ export async function detonateCharge(charge,scene,state,deps) {
 export async function triggerPlunger(actor,payload,state,user,deps) {
   const pose=await personalEquipmentContext(actor,payload,state,user,deps);
   if(!state.active||!pose.scene)throw new Error("Operate a plunger from an on-foot participant in the current encounter.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot operate weapon controls.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot operate weapon controls.");
   if(!availablePlunger(actor.items.contents))throw new Error("Carry an available unstored plunger to trigger a wired explosive.");
   const charge=(state.explosives??[]).find(entry=>entry.id===payload.chargeId&&entry.trigger==="wired");
   if(!charge)throw new Error("Choose an emplaced wired explosive in the current encounter.");
@@ -504,10 +508,10 @@ export async function triggerPlunger(actor,payload,state,user,deps) {
 
 // Resolve timed emplaced explosives at phase end.
 export async function resolveExplosives(state,deps,{endPhase=false}={}) {
-  const reports=[],completed=new Set();
+  const reports=[],completed=new Set(),ruleset=activeRuleset(state);
   for(const charge of state.explosives??[]) {
     if(state.scene&&charge.scene!==state.scene)continue;
-    if(!explosivePhaseStatus(charge,state,{endPhase}).shouldDetonate)continue;
+    if(!explosivePhaseStatus(charge,state,{endPhase,ruleset}).shouldDetonate)continue;
     const scene=game.scenes?.get(charge.scene)??(canvas.scene?.id===charge.scene?canvas.scene:null);
     if(!scene){reports.push(`${charge.name} waiting for its recorded scene to become available.`);continue;}
     reports.push(await detonateCharge(charge,scene,state,deps));

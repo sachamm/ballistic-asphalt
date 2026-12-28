@@ -16,6 +16,7 @@ import {sameFacts} from "./component-hits.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
 import {counterElevation,sceneLevelFloors} from "./cloud-lines.mjs";
 import {levelOf} from "./evening-out.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const KEPT_FALLS=50,ID="ballistic-asphalt",LANDED="landedFall";
 const recordOf=actor=>actor.system.turnState?.falling??null;
@@ -71,10 +72,11 @@ export async function lowerCounter(token,record,name=token?.name??"The vehicle")
 
 // Read-only admission for a fall start.
 export function planFallStart(actor,payload,state) {
-  if(readFalling(recordOf(actor)))throw new Error("A fall is already recorded for this vehicle; resolve its impact first.");
-  if(readAirborne(actor.system.turnState?.airborne))throw new Error("This vehicle is in a jump flight; resolve the jump landing first.");
+  const ruleset=activeRuleset(state);
+  if(readFalling(recordOf(actor),{ruleset}))throw new Error("A fall is already recorded for this vehicle; resolve its impact first.");
+  if(readAirborne(actor.system.turnState?.airborne,{ruleset}))throw new Error("This vehicle is in a jump flight; resolve the jump landing first.");
   const heightInches=finite(Number(payload.height),"Fall height",{min:0});
-  return fallStartRecord({heightInches,speed:actor.system.speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID()});
+  return fallStartRecord({heightInches,speed:actor.system.speed,at:{turn:state.turn,phase:state.phase},id:foundry.utils.randomID(),ruleset});
 }
 
 export async function recordFallStart(actor,payload,state) {
@@ -85,10 +87,11 @@ export async function recordFallStart(actor,payload,state) {
 
 // Read-only admission for the impact.
 export function planFallImpact(actor,payload,state) {
-  const record=readFalling(recordOf(actor));
+  const ruleset=activeRuleset(state);
+  const record=readFalling(recordOf(actor),{ruleset});
   if(!record)throw new Error("No fall is recorded for this vehicle; record the fall when it leaves support.");
   if(payload.fall!==undefined&&payload.fall!==null&&payload.fall!==record.id)throw new Error("This impact request is for a fall that has already been resolved or replaced; refresh the sheet.");
-  if(!fallImpactDue(record,state,actor.system.speed))throw new Error(`The vehicle is still falling: it lands in turn ${record.landing.turn}, phase ${record.landing.phase}, and the impact is resolved from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`);
+  if(!fallImpactDue(record,state,actor.system.speed,{ruleset}))throw new Error(`The vehicle is still falling: it lands in turn ${record.landing.turn}, phase ${record.landing.phase}, and the impact is resolved from turn ${record.impactAt.turn}, phase ${record.impactAt.phase}.`);
   return record;
 }
 

@@ -15,6 +15,7 @@ import {flareRecord,flareCenter,FLARE_RADIUS} from "../rules/flares.mjs";
 import {fieldLevelData} from "../rules/field-levels.mjs";
 import {confirmedWrite,levelOf} from "./evening-out.mjs";
 import {gmNotice} from "./gm-notice.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const ID="ballistic-asphalt";
 export const handFlareLauncher=item=>Boolean(item?.type==="weapon"&&item.system?.personal&&item.system.kind==="personalWeapon"&&item.system.flare===true);
@@ -22,7 +23,8 @@ export const handFlareLauncher=item=>Boolean(item?.type==="weapon"&&item.system?
 export async function personalFlare(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,rejectionText=error=>error?.message??String(error)}) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a personal weapon.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("This character cannot act.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
   if(actor.system.personalOperation?.encounter)throw new Error("Finish the pending personal equipment action before firing.");
   const ped=actor.system.pedestrian??{};
   if(actor.system.boarding?.encounter||ped.standingUntil>phaseStamp(state)||resting(ped))throw new Error("Finish boarding, standing or resting before firing.");
@@ -53,7 +55,7 @@ export async function personalFlare(actor,payload,state,user,{tokenFor,tokenPose
   if(!spent.saved)throw new Error(`${actor.name}: the flare was not fired${spent.error?` (${rejectionText(spent.error)})`:""}; nothing changed.`);
   await actor.update({"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})});
   const scale=counter.scale,size=FLARE_RADIUS*2*scale;
-  const marker={x:point.x*scale-size/2,y:point.y*scale-size/2,rotation:0,shape:{type:"e",width:size,height:size},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.1,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:flareRecord(point,state)}}};
+  const marker={x:point.x*scale-size/2,y:point.y*scale-size/2,rotation:0,shape:{type:"e",width:size,height:size},fillType:1,fillColor:"#f5e7a1",fillAlpha:0.1,strokeWidth:2,strokeColor:"#f5e7a1",...fieldLevelData(levelOf(source)),flags:{[ID]:{flare:flareRecord(point,state,{ruleset})}}};
   let placed=false;
   try{placed=Boolean((await source.parent.createEmbeddedDocuments("Drawing",[marker]))?.length);}
   catch(error){gmNotice(`${actor.name}'s flare light at (${point.x}, ${point.y}) could not be marked on the scene (${rejectionText(error)}).`);}

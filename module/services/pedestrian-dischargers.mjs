@@ -5,6 +5,8 @@ import {PEDESTRIAN_DISCHARGER_SOURCE,PEDESTRIAN_DISCHARGER_SETUP_OP,PEDESTRIAN_D
 import {burstChargeOf} from "../rules/dischargers.mjs";
 import {droppedFieldKind,droppedFieldSize} from "../rules/equipment.mjs";
 import {fieldLoad,hazardState,hazardTiming,phaseStamp} from "../rules/hazards.mjs";
+import {scalePhases} from "../rules/ruleset.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 import {fieldLevelData} from "../rules/field-levels.mjs";
 import {WATER_DROPPED_WEAPONS,waterDroppedWeaponEffect} from "../rules/terrain.mjs";
 import {availableDetonator,availablePlunger,spendWirePlan} from "../rules/personal-explosives.mjs";
@@ -85,11 +87,12 @@ export async function changePedestrianDischarger(actor,payload,state,user,deps) 
       await savePerson(actor,{items:deployPatches(item,pose,trigger,det,wire)},()=>item.system.wearMode==="laidDown"&&det.system.charges.value===0,`setting up ${item.name}`);
       return `${actor.name}: ${item.name} set up (${desc}); 2-s setup recorded between encounters.`;
     }
-    const at=phaseStamp(state)+PEDESTRIAN_DISCHARGER_SETUP_PHASES,before=beforeOperation([actor]);
+    const ruleset=activeRuleset(state),setupPhases=scalePhases(PEDESTRIAN_DISCHARGER_SETUP_PHASES,ruleset);
+    const at=phaseStamp(state)+setupPhases,before=beforeOperation([actor]);
     const op={kind:PEDESTRIAN_DISCHARGER_SETUP_OP,owner:actor.uuid,encounter:state.id,item:item.id,trigger,wireLength:wire?.length??0,pose,at};
     await savePerson(actor,{"system.personalOperation":replace(op),"system.lastFired":key,"system.pedestrian.pace":"stationary"},()=>actor.system.personalOperation?.kind===PEDESTRIAN_DISCHARGER_SETUP_OP&&actor.system.personalOperation.item===item.id&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,`setup of ${item.name}`);
     await holdOperation(before,op,state);
-    return `${actor.name}: setting up ${item.name} (${desc}); completes in ${PEDESTRIAN_DISCHARGER_SETUP_PHASES} phases (2 seconds).`;
+    return `${actor.name}: setting up ${item.name} (${desc}); completes in ${setupPhases} phases (2 seconds).`;
   }
   if(pose.scene)checkReach(item,pose,"pedestrian discharger");
   checkCarry(actor,actor.items.map(e=>e.id===item.id?{id:e.id,type:e.type,system:{...e.system,wearMode:"carried"}}:e));
@@ -116,7 +119,8 @@ export async function finishPedestrianDischargerSetup(actor,op) {
 export async function triggerPedestrianDischarger(actor,payload,state,user,deps) {
   ownDriver(actor,user);
   if(!state.active)throw new Error("Use the current encounter phase.");
-  if(!controlsAvailable(actor.system))throw new Error("Cannot operate weapon controls.");
+  const ruleset=activeRuleset(state);
+  if(!controlsAvailable(actor.system,{ruleset}))throw new Error("Cannot operate weapon controls.");
   const foot=representedOnFoot(actor.system,state.participants.includes(actor.uuid)),key=`${state.id}:${state.turn}`;
   requireTurn(actor,payload,state,foot,false);
   const item=actor.items.get(payload.itemId),where=item?.system.storagePose,trig=item?.system.dischargerTrigger??{};

@@ -21,6 +21,7 @@ import {itemPatch,savePerson} from "./person-update.mjs";
 import {levelOf,confirmedWrite} from "./evening-out.mjs";
 import {droppedFieldWater} from "./terrain-regions.mjs";
 import {gmNotice,failureText} from "./gm-notice.mjs";
+import {activeRuleset} from "./ruleset.mjs";
 
 const ID="ballistic-asphalt";
 const FIELD_COLORS=Object.freeze({mine:"#8c3b3b",spikes:"#6e757d"});
@@ -42,8 +43,8 @@ export async function dropCarriedHazard(actor,payload={},state,user,deps) {
   if(!state?.active||!state.participants.includes(actor.uuid))throw new Error("Start an encounter including this pedestrian first.");
   if(payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   if(!representedOnFoot(actor.system,true))throw new Error("Drop carried mines or spikes while on foot.");
-  const ped=actor.system.pedestrian??{};
-  if(!conscious(actor.system)||!controlsAvailable(actor.system)||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||ped.pace==="crawl") {
+  const ped=actor.system.pedestrian??{},ruleset=activeRuleset(state);
+  if(!conscious(actor.system)||!controlsAvailable(actor.system,{ruleset})||actor.system.boarding?.encounter||actor.system.personalOperation?.encounter||resting(ped)||ped.standingUntil>phaseStamp(state)||ped.pace==="crawl") {
     throw new Error("Finish the pending action, standing, rest or crawl first.");
   }
   const turnKey=`${state.id}:${state.turn}`;
