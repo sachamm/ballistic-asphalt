@@ -687,3 +687,18 @@ test("the jump's square closes when the jump is done and stays open when it is r
     equal(f.ui.returnVehicleUuid,open?undefined:"Actor.v");
   }
 });
+
+test("a running speed that cannot be read stops the pace command, and a grenade takes the target's square",async()=>{
+  const walker={id:"d",uuid:"Actor.d",type:"driver",name:"Walker",runningLimit:12.5,system:{onFoot:true,health:{value:3,max:3},skills:{},pedestrian:{pace:"run",speed:5}}};
+  const f=fixture({actor:walker,participants:[walker],crewActors:[],state:{id:"e",phase:1,turn:1,active:true,scene:"s",participants:["Actor.d"],rules:rulesOf("classic-2014")},
+    actingToken:{uuid:source,actorType:"driver",actorUuid:"Actor.d"}});
+  await f.change("runSpeed","fast");
+  await f.click("barSetPace");
+  equal(f.calls.length,0);
+  await f.change("pace","rest");
+  await f.click("barSetPace");
+  deepEqual(f.calls.map(([action,,payload])=>[action,payload.pace]),[["pedestrianPace","rest"]]);
+  f.input.targetSnapshot={uuid:"Scene.s.Token.t",isVisible:true,pose:{x:4.12345,y:7,rotation:0}};
+  await f.click("barGrenadeAtTarget");
+  deepEqual(f.ui.grenadeDraft,{x:4.12,y:7});
+});

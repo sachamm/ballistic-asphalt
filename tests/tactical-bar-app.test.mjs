@@ -310,6 +310,22 @@ test("manual activation, RTL tab wrap, native keys, tray return and picker isola
   assert.equal(calls[0].event.shiftKey,true);
 });
 
+test("choosing a counter from the list acts for it and ignores one that is not offered", async t => {
+  const {app,live} = fixture(t);
+  app.ui.actingChoices = live.actingChoices = [{value:"Scene.s.Token.a",tokenUuid:"Scene.s.Token.a",label:"A"}];
+  live.actor = null;
+  await app.render();
+  const root = app.element, picker = root.add("select", {"data-field":"counter"});
+  picker.value = "Scene.s.Token.other";
+  emit(root,picker,"change");
+  await settle();
+  assert.equal(app.ui.actingTokenUuid,undefined);
+  picker.value = "Scene.s.Token.a";
+  emit(root,picker,"change");
+  await settle();
+  assert.equal(app.ui.actingTokenUuid,"Scene.s.Token.a");
+});
+
 test("same-size camera changes, camera recovery and collapse on external focus", async t => {
   const {app,win,doc,button,mount,hooks} = fixture(t);
   win.innerHeight = 256;

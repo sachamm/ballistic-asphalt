@@ -594,7 +594,7 @@ async function localAction(args) {
     ui.invalidFields??=new Set();
     try {editField(args,field);ui.invalidFields.delete(fieldKey);}
     catch(error) {
-      if([...movementFields,...BLANK_ZERO_FIELDS,"speed","exitSquareX","exitSquareY","groundX","groundY","grenadeX","grenadeY","tire","searchlightNumber","crewPosition","salvoCount"].includes(field)) {
+      if([...movementFields,...BLANK_ZERO_FIELDS,"speed","runSpeed","exitSquareX","exitSquareY","groundX","groundY","grenadeX","grenadeY","tire","searchlightNumber","crewPosition","salvoCount"].includes(field)) {
         ui.invalidFields.add(fieldKey);
         // The refused text stays in its field to be corrected.
         ui.fieldErrors={...ui.fieldErrors,[fieldKey]:{value:target.value,error:error instanceof Refusal?error.message:"Enter a valid value."}};
@@ -632,7 +632,7 @@ async function send(args,{command,actorUuid,payload}) {
   const gate=ui.commandGate;
   check(input.hasActiveGM!==false,"An active GM is required.");
   if(actorUuid) {
-    const fields={speed:["speed"],move:movementNumberKeys(payload.kind),jumpFromVehicle:["exitSquareX","exitSquareY"],
+    const fields={speed:["speed"],pedestrianPace:payload.speed===undefined?[]:["runSpeed"],move:movementNumberKeys(payload.kind),jumpFromVehicle:["exitSquareX","exitSquareY"],
       attack:["modifier"],personalAttack:["personalModifier"],throwGrenade:["grenadeX","grenadeY","grenadeModifier","throwOffset"]}[command]??[];
     if(payload.salvo!=null)for(const group of ui.salvoComposer.groups)fields.push("salvoCount:"+group.groupId);
     if(payload.targetType==="ground")fields.push("groundX","groundY");
