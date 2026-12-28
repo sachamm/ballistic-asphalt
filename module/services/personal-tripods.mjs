@@ -551,7 +551,7 @@ function prepareTripodShot({data, aimed, shotCount, actor, state, source, target
         sustainedMax: sustainedLimit(data),
         target: person ? "pedestrian" : part,
         size: object || person || roofTarget ? 0 : targetSizeModifier({body: target.actor.system.design.body, firerArc, side, targetType: part, ruleset}),
-        visibility: sightPenalty(actor.system, lit.blinded) + lit.night + vision.paint + cloudLinePenalty({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: object ? lowestPoint(source) : lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds, {ruleset}),
+        visibility: sightPenalty(actor.system, lit.blinded, {ruleset}) + lit.night + vision.paint + cloudLinePenalty({...first, ...muzzle, z: lowestPoint(source) + firingHeight({pedestrian: !carrier, vehicle: carrier})}, {...second, ...impact, z: object ? lowestPoint(source) : lowestPoint(target) + targetHeight({pedestrian: person, part, vehicle: target.actor})}, clouds, {ruleset}),
         other: finite(payload.modifier ?? 0, "Additional modifier", {min: -30, max: 30}) + posture.modifier + (local.firePenalty ?? 0) + (!object && !person && !roofPerson(part) && part !== "pintle" && part !== "turret" ? (long ? long.modifier : inArc(second, first, side, targetDims) ? 0 : -2) : 0) + (projectedSpikes ? -4 : 0),
         ruleset
       });

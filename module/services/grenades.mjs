@@ -142,7 +142,7 @@ async function aimOnFoot(actor,payload,state,user,deps,check) {
   if(placed&&grenadeFirstImpact(origin,target,obstacles(scene,deps.tokenPose,null,blastLevels(levelOf(token)))))throw new Error("A solid object blocks placement into that adjacent square.");
   // Issue #229: the throw line is traced in 3D from a pedestrian's 5 ft.
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true})});
-  const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,...throwHeight(difference),skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true}),ruleset:grenadeRuleset(state)}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
+  const ruleset=grenadeRuleset(state),vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,tokenPose:deps.tokenPose,firer:actor}),modifiers={range:rangeModifier,...throwHeight(difference),skill:grenadeSkill(actor.system),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:pose.scale,roadZones:deps.roadZones,state,token,origin,target,climbed,targetOffset,height:firingHeight({pedestrian:true}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})};
   return {checked,token,scene,origin,target,placed,modifiers,lit};
 }
 export async function throwGrenade(actor,payload,state,user,deps) {
@@ -218,7 +218,7 @@ async function aimFromVehicle(actor,payload,state,user,deps,check) {
   const hotCrossed=groundTargetHotSmokeDistance({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier})});
   const ruleset=grenadeRuleset(state);
   const vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=grenadeSearchlight(state,{scene,point:target,night:vision.night,firerVehicleUuid:carrier.uuid,tokenPose:deps.tokenPose,firer:actor});
-  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,...throwHeight(targetOffset),skill:grenadeSkill(actor.system),maneuver:isDeluxeRuleset(ruleset)?0:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
+  const modifiers={range:plan.modifiers.range,vehicle:plan.modifiers.vehicle,...throwHeight(targetOffset),skill:grenadeSkill(actor.system),maneuver:isDeluxeRuleset(ruleset)?0:-(local.maneuver??0)||0,...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones:deps.roadZones,state,token,origin,target,targetOffset,height:firingHeight({vehicle:carrier}),ruleset}),other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)};
   // Thrown from a vehicle in flight: -2, as for its own weapons.
   const airborne=airborneFireModifier(local);if(airborne)modifiers.airborne=airborne;
   return {checked,carrier,token,scene,origin,target,plan,modifiers,airborne,lit};
@@ -892,7 +892,7 @@ export async function fireGrenadeLauncher(actor,payload,state,user,{tokenFor,tok
     computer,
     maneuver:isDeluxeRuleset(ruleset)?0:-(local.maneuver??0),
     ...(hazardInPhase(local)?{hazard:-hazardInPhase(local)}:{}),
-    visibility:sightPenalty(gunner.system,lit.blinded)+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor}),ruleset}),
+    visibility:sightPenalty(gunner.system,lit.blinded,{ruleset})+lit.night+vision.paint+groundTargetCloudPenalty({scene,scale:shape.scale,roadZones,state,token:source,origin,target,height:firingHeight({mount:data.mount,vehicle:actor}),ruleset}),
     // A vehicle weapon: airborne -2.
     other:finite(payload.modifier??0,"Grenade modifier",{min:-30,max:30})+(local.firePenalty??0)+guidanceModifier(actor.system)+airborneFireModifier(local)+paintPenalty(local,state.turn)
   };

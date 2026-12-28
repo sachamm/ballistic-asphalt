@@ -152,14 +152,17 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         const second={x:missile.pose.x,y:missile.pose.y,rotation:0},scale=tokenPose(source).scale,range=lineLength(muzzle,second),maxRange=Math.min(20,data.maxRange??20);
         if(firingSide&&!inArc(first,second,firingSide,sourceDims))throw outOfArc("Fire through the selected vehicle side arc.");
         if(range>maxRange)throw new Error(`Target exceeds this weapon's maximum range of ${maxRange} inches.`);
-        if(wallBlocksSight(wallsAt(source),{x:muzzle.x*scale,y:muzzle.y*scale},{x:second.x*scale,y:second.y*scale}))throw new Error("A wall blocks the line of fire.");
+        const origin={x:muzzle.x*scale,y:muzzle.y*scale},destination={x:second.x*scale,y:second.y*scale};
+        const wallRefusal=arenaWallFireRefusal(wallsAt(source),origin,destination,{part:"body",target:{},firer:carrier?{}:wallStance(actor.system)});
+        if(wallRefusal)throw new Error(wallRefusal);
+        if(wallBlocksSight(wallsAt(source),origin,destination))throw new Error("A wall blocks the line of fire.");
         requireOpenLine({source,target:null,ray:{...first,...muzzle,rotation:lineHeading(muzzle,second,lineHeading(first,muzzle,first.rotation))},range,state,poseOf:tokenPose});
         const start3d={...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},end3d={...second,z:lowestPoint(source)},clouds=sceneCloudVolumes(source.parent,scale,roadZones,{state}),hotClouds=sceneHotSmokeVolumes(source.parent,scale,roadZones,{state}),crossed=cloudLineDistance(start3d,end3d,clouds),hotCrossed=cloudLineDistance(start3d,end3d,hotClouds);
         if(data.personalBeam&&crossed>1e-9)throw new Error("A smoke, paint or gas cloud blocks this personal laser.");
         const speed=loose?loose.speed:carrier?Math.abs(carrier.system.speed):footSpeed(actor);
         if(local.specialAimBlocked&&speed||local.firePenalty===null)throw new Error("The vehicle's current movement prevents aimed fire.");
         const part=missile.target===source.uuid||missile.target===actor.uuid||Boolean(carrier&&missile.target===carrier.uuid)?"missileTarget":"missileOther",vision=personalVision(actor,{night:state.nightCombat,irBlocked:hotSmokeBlocksIr(hotCrossed)}),lit=searchlightConditions(state,{night:vision.night,firerVehicleUuid:carrier?.uuid??"",firer:actor});
-        const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
+        const modifiers=attackModifiers({range,firerSpeed:speed,targetSpeed:0,effectiveSpeed:0,skill:personalGunnery(actor.system),maneuver:local.maneuver??0,hazard:hazardInPhase(local),target:part,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty(start3d,end3d,clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0),ruleset});
         const surface=carrier?firingSurface(loose?{system:{turnState:{},conditions:{}}}:carrier,source,{state,tokenPose,roadZones}):0;
         if(surface)modifiers.surface=surface;
         const braced=foot?rubbleBraced(actor.system,{inRubble:pedestrianInRubble(source,{tokenPose})}):(carrier&&speed===0?DELUXE_BRACED_BONUS:0);
@@ -178,7 +181,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const second=object?{...object.point,rotation:0}:tokenPose(target).pose,scale=tokenPose(source).scale,clouds=sceneCloudVolumes(source.parent,scale,roadZones),hotClouds=sceneHotSmokeVolumes(source.parent,scale,roadZones);
       const poses=new Map(),poseOf=token=>{if(!poses.has(token))poses.set(token,tokenPose(token));return poses.get(token);};
       // Any part of the target's counter will do: its middle first.
-      const {range,distance,ray,crossed,hotCrossed,vegetation,opening}=chooseLine(object?[second]:carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
+      const {range,distance,ray,crossed,hotCrossed,vegetation,opening,impact}=chooseLine(object?[second]:carried?[carried.point]:counterParts(tokenPose(target)),spot=>{
         // Arc and range go by the spot itself; the line ends a hair inside the counter.
         const impact=carried?spot:justInside(spot,second),range=carried?.range??lineLength(muzzle,spot),distance=object?range:climbRange(source,target,range);
         if(roof==="driver"&&!carried&&inArc(first,spot,"front",sourceDims))throw outOfArc("The driver cannot fire forward through a lowered convertible top.");
@@ -202,7 +205,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         const irGoggles=!hotSmokeBlocksIr(hotCrossed)&&wornVision(actor).some(item=>visionFeatures(item.system.personalVision).infrared&&!item.system.painted);
         const vegetation=vegetationShotEffect(source,muzzle,impact,{laser:Boolean(data.personalBeam),radarOrIr:irGoggles,tokenPose});
         if(vegetation.blocked)throw new Error(vegetation.blocked);
-        return {range,distance,ray,crossed,hotCrossed,vegetation,opening};
+        return {range,distance,ray,crossed,hotCrossed,vegetation,opening,impact};
       });
       // A long vehicle is aimed at by the half of its side (Compendium 1990 pp. 59, 64; issue #28).
       const targetShape=object||person?null:tokenPose(target),targetDims=object||person?undefined:counterDimensions(target.actor.system.design.body);
@@ -239,7 +242,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       const sizeMod=object||person||roofTarget?0:targetSizeModifier({body:target.actor.system.design.body,firerArc,side,targetType:part,ruleset});
       const compendiumOn=worldPublications().has(COMPENDIUM_PUBLICATION);
       const skillMod=compendiumOn&&isArcheryWeapon(weapon)?archerySkillModifier(actor.system).total:personalGunnery(actor.system);
-      const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:skillMod,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded)+lit.night+vision.paint+cloudLinePenalty({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,z:object?lowestPoint(source):lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!object&&!person&&!component?(long?long.modifier:inArc(second,first,side,targetDims)?0:-2):0),ruleset});
+      const modifiers=attackModifiers({range:distance,firerSpeed:speed,targetSpeed,effectiveSpeed:relative,skill:skillMod,maneuver:local.maneuver??0,hazard:hazardInPhase(local),sustained,target:person?"pedestrian":part,size:sizeMod,visibility:sightPenalty(actor.system,lit.blinded,{ruleset})+lit.night+vision.paint+cloudLinePenalty({...first,...muzzle,z:lowestPoint(source)+firingHeight({pedestrian:!carrier,vehicle:carrier,mount:roof==="sunroof"?"sunroof":""})},{...second,...impact,z:object?lowestPoint(source):lowestPoint(target)+targetHeight({pedestrian:person,part,vehicle:target.actor})},clouds,{ruleset}),other:finite(payload.modifier??0,"Additional modifier",{min:-30,max:30})+posture.modifier+(carrier&&speed?(role==="driver"?-3:-1):0)+(local.firePenalty??0)+(!object&&!person&&!component?(long?long.modifier:inArc(second,first,side,targetDims)?0:-2):0),ruleset});
       structureModifiers(modifiers,object?.aim);
       if(chuteTarget?.open)modifiers.location=2;
       if(turretAimed===SIDECAR_TURRET)modifiers.location=-3;
@@ -310,6 +313,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
       result=automaticHit?{hit:true}:attackResult({dice:(await roll("2d6")).total,toHit:toHit??data.toHit,modifiers,range:distance,maxRange:Math.min(20,data.maxRange??20)});
     }
     const structures=[];
+    const vehicleEffect=isDeluxeRuleset(ruleset)&&data.personalProfile==="portableFlamethrower"?"full":data.vehicleEffect??"none";
     let amount=0,damage,hit=null,extraHits=[],burstNote="",specialNote="",criticalNote="";
     if(!result.hit&&missPlan){
       const reports=[],half=explosiveRound(data);
@@ -355,17 +359,17 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
         structures.push({wall:opening,amount:raw,note:"Opening hit, "+split.person+" through"});
         raw=split.person;
       }
-      amount=object?raw:opening&&raw<=0?0:personalDamage(raw,{target:diverted?"vehicle":person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect:data.vehicleEffect??"none",pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider&&!diverted,hollowPoint:Boolean(data.hollowPoint)&&!rider&&!diverted,profile:data.personalProfile??"",ruleset});
+      amount=object?raw:opening&&raw<=0?0:personalDamage(raw,{target:diverted?"vehicle":person||roofTarget||rider?"pedestrian":part==="tire"?"tire":"vehicle",vehicleEffect,pointBlankStationary:automaticHit,antipersonnel:Boolean(data.antipersonnel)&&!rider&&!diverted,hollowPoint:Boolean(data.hollowPoint)&&!rider&&!diverted,profile:data.personalProfile??"",ruleset});
       // A critical hit can harm a vehicle that the weapon otherwise does nothing to (Deluxe 1985 p. 18).
       const critical=!object&&!automaticHit&&!diverted&&(!opening||amount>0)&&isCritical(result,data);
       if(object&&!automaticHit&&isCritical(result,data)&&isDeluxeRuleset(ruleset)){structures[structures.length-1].critical=true;criticalNote="critical hit, damage doubled; ";}
       if(!object&&(amount>0||critical||!opening&&(data.fireModifier??0)>0)&&!diverted){
         const hitSidecar = turretAimed===SIDECAR_TURRET||sidecarSplit&&wholeCycleSidecarSplit((await roll("1d6")).total)==="sidecar";
-        hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half",side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(aimedFoil?{foil:aimedFoil.id}:{}),...(chuteTarget?{chute:chuteTarget.id,chuteArea:areaEffectWeapon(data)}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading};
+        hit={actorUuid:roofTarget??target.actor.uuid,...mountHit,weapon:true,handWeapon:true,antiVehicle:vehicleEffect==="full"||vehicleEffect==="half",side:part==="turret"?turretFace(target.actor.system.design.body,turretAimed):side,...(fromFront?{fromFront:true}:{}),tire,wheelDamage:tire!==undefined,turret:part==="turret",...(turretAimed===BACK_TURRET?{turretPlace:BACK_TURRET}:{}),...(lightTarget?{searchlight:lightTarget.id}:{}),...(aimedFoil?{foil:aimedFoil.id}:{}),...(chuteTarget?{chute:chuteTarget.id,chuteArea:areaEffectWeapon(data)}:{}),...(rackTarget?{rack:rackTarget.id,rackToken:target.uuid}:{}),...(stationTarget?{station:stationTarget.id,...(part==="solarPanel"?{panel:true}:{})}:{}),...(carrierTarget?{carrier:carrierTarget.id}:{}),...(rider?{rider:true}:{}),...(portableFlamethrowerItem(weapon)?{flamethrower:true}:{}),...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),sidecar:hitSidecar,amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect,travelHeading};
         if(critical) {
           const effect=await criticalOn(hit,state,rider?game.actors.get(rider)??null:null),vehiclePart=!person&&!roofTarget&&!rider&&part!=="tire";
           hit=criticalHit(hit,effect);
-          if(effect&&vehiclePart)hit.amount=handCriticalDamage({rolled:damage.total,effect,vehicleEffect:data.vehicleEffect??"none"});
+          if(effect&&vehiclePart)hit.amount=handCriticalDamage({rolled:damage.total,effect,vehicleEffect});
           amount=hit.amount;if(effect)criticalNote=`${criticalText(effect)}; `;
           if(!amount&&!((data.fireModifier??0)>0))hit=null;
         }
@@ -373,7 +377,7 @@ export async function personalAttack(actor,payload,state,user,{structuralDeps,to
     }
     if(result.hit&&diverted&&(amount>0||(data.fireModifier??0)>0)){
       const divTok=diverted.token,divVeh=divTok.actor,divSide=facing(tokenPose(divTok).pose,muzzle);
-      hit={actorUuid:divVeh.uuid,weapon:true,handWeapon:true,antiVehicle:data.vehicleEffect==="full"||data.vehicleEffect==="half",side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect:data.vehicleEffect??"none",travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
+      hit={actorUuid:divVeh.uuid,weapon:true,handWeapon:true,antiVehicle:vehicleEffect==="full"||vehicleEffect==="half",side:divSide,...(data.burst?{burst:true}:{}),...(data.fireModifier?{fireModifier:data.fireModifier,burnDuration:data.burnDuration??0}:{}),amount,dice:damage.dice,laser:Boolean(data.personalBeam),vehicleEffect,travelHeading:travelHeadingOf(divTok,divVeh.system.speed)};
     }
     const deluxeLawBurst=isDeluxeRuleset(ruleset)&&["lightAntiTank","compactAntiTank"].includes(data.personalProfile);
     if(result.hit&&!missile&&!object&&(antiAircraftMissileItem(weapon)||deluxeLawBurst)&&burstHits) {

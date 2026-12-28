@@ -298,7 +298,7 @@ import {activeRiotShield,hitFromFront} from "../rules/riot-shield.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
 import {breakReflexTies,choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal,movesBefore} from "../rules/movement-order.mjs";
 import {waiveMovement} from "../rules/movement-readiness.mjs";
-import {tripodEquipment,changeTripod,reloadTripod,fireTripod} from "./personal-tripods.mjs";
+import {tripodEquipment,changeTripod,reloadTripod,finishTripodReload,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
 import {advanceWaterGear,waterGear} from "./aquatic-gear.mjs";
 import {tankFacts} from "../rules/aquatic-gear.mjs";
@@ -4219,7 +4219,7 @@ async function advancePhase(user,payload) {
   // Timed personal actions run from the GM's records too (#15), so whoever has one is visited even if their copy is gone.
   const operating=(await Promise.all(heldPeople(state).map(uuid=>Promise.resolve().then(()=>fromUuid(uuid)).catch(()=>null)))).filter(actor=>actor?.type==="driver");
   for(const person of [...new Map([...operating,...withOperations([...game.actors,...participants])].map(actor=>[actor.uuid,actor])).values()]) {
-    const report=await runOperation(person,state,operation=>operation.at<=phaseStamp(state),operation=>["rifleGrenadeAttach","rifleGrenadeRemove"].includes(operation.kind)?finishRifleGrenadeOperation(person,operation,state):operation.kind?finishPersonalGear(person,operation,state,{tokenPose,refreshVehicle:refreshCargoWeight}):finishPersonalReload(person,operation,state,{tokenPose}));
+    const report=await runOperation(person,state,operation=>operation.at<=phaseStamp(state),operation=>operation.kind==="tripodReload"?finishTripodReload(person,operation,state,{tokenPose}):["rifleGrenadeAttach","rifleGrenadeRemove"].includes(operation.kind)?finishRifleGrenadeOperation(person,operation,state):operation.kind?finishPersonalGear(person,operation,state,{tokenPose,refreshVehicle:refreshCargoWeight}):finishPersonalReload(person,operation,state,{tokenPose}));
     if(report)summaries.push(report);
   }
   // Obstacle operations run from the GM's record even if a mirror was edited.

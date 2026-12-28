@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay,driver,vehicle,gm,token} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,setSaved,phases,driver,vehicle,gm,token} from "./support/gameplay-fixture.mjs";
 import {personalAttack} from "../module/services/personal-combat.mjs";
 import {tripodEquipment,reloadTripod,finishTripodReload,fireTripod} from "../module/services/personal-tripods.mjs";
 import {personalEquipment} from "../module/services/personal-equipment.mjs";
@@ -159,7 +159,7 @@ test("personal-tripods Deluxe setup, 20-phase reload, finishTripodReload, and fi
   // fireTripod Deluxe cloudLinePenalty (-2 per cloud)
   p.system.lastFired="";tr.system.lastFired="";
   const smokeCloud=[{data:{kind:"smoke"},pose:{x:2.1,y:1.5,rotation:0},width:0.5,length:0.5,levels:new Set()}];
-  const rep=await fireTripod(p,{itemId:tr.id,targetUuid:tTok.uuid,phase:"dx1:1:1",tokenUuid:tok.uuid},s,gm,{
+  const shootTripod=()=>fireTripod(p,{itemId:tr.id,targetUuid:tTok.uuid,phase:"dx1:1:1",tokenUuid:tok.uuid},s,gm,{
     structuralDeps:()=>({tokenPose:poseOf,state:s}),
     tokenFor:async()=>tok,
     tokenPose:poseOf,
@@ -171,7 +171,10 @@ test("personal-tripods Deluxe setup, 20-phase reload, finishTripodReload, and fi
     encounter:()=>s,
     occupants:()=>[]
   });
-  assert.match(rep,/"visibility":-2/);
+  assert.match(await shootTripod(),/"visibility":-2/);
+  p.system.lastFired="";tr.system.lastFired="";
+  p.system.personalEffects={stunned:10};
+  assert.match(await shootTripod(),/"visibility":-5/);
 });
 
 test("grenades and grenade-box Deluxe delay 0, 10-phase flight, timer setting, launcher, and cargo take",async()=>{
@@ -275,4 +278,87 @@ test("grenade-obstacles structural blast resolves cleanly for Deluxe grenade rec
   assert.equal(reports.length,1);
   assert.match(reports[0],/Barrier: 6 structural damage, DP 10 to 4/);
   assert.equal(region.flags["ballistic-asphalt"].terrain.dp,4);
+});
+
+test("Deluxe tripod reload transfers ammunition exactly once after 20 phase advances",async()=>{
+  const g=driver("TripodGunner");g.system.onFoot=true;game.actors.push(g);
+  const gTok=token(g,100,100,0);
+  await tripodEquipment(g,"setupTripod",{preset:"recoilless"},dx({active:false}),gm);
+  const tr=g.items.contents.find(i=>i.system.kind==="tripodWeapon");
+  await tr.update({"system.wearMode":"laidDown","system.ge":0,"system.ammunition.value":9,"system.storagePose":{scene:gTok.parent.id,level:gTok.level,x:1.25,y:1.5,scale:100}});
+  await tripodEquipment(g,"setupTripodMagazine",{itemId:tr.id},dx({active:false}),gm);
+  const mag=g.items.contents.find(i=>i.system.kind==="tripodMagazine");
+  const s1=dx({participants:[g.uuid],scene:gTok.parent.id});
+  game.scenes={get:id=>id===gTok.parent.id?gTok.parent:null,contents:[gTok.parent]};
+  setSaved(s1);
+  await reloadTripod(g,{itemId:tr.id,magazineId:mag.id,phase:"dx1:1:1",tokenUuid:gTok.uuid},s1,gm,{tokenFor:async()=>gTok,tokenPose:poseOf,assertMovementComplete:async()=>{}});
+  assert.equal(g.system.personalOperation.at,20);
+  const initial=mag.system.ammunition.value;
+  await phases(19);
+  assert.equal(tr.system.ammunition.value,9);
+  assert.equal(g.system.personalOperation.kind,"tripodReload");
+  const done=await phases(1);
+  assert.match(done,/loaded 1 round/);
+  assert.equal(tr.system.ammunition.value,10);
+  assert.equal(g.system.personalOperation?.encounter,undefined);
+  await phases(1);
+  assert.equal(mag.system.ammunition.value,initial-1);
+});
+
+async function personalShot(profile="rifle"){
+  const actor=driver("Firer"),enemy=vehicle("Enemy",driver("Driver"));
+  actor.system.onFoot=true;
+  game.actors.push(actor,enemy);
+  const preset=structuredClone(PERSONAL_PRESETS[profile]);
+  Object.assign(preset.system,{personalProfile:profile,ge:1});
+  const [weapon]=await actor.createEmbeddedDocuments("Item",[preset]);
+  const source=token(actor,100,100,0),target=token(enemy,300,100,0);
+  const state=dx({participants:[actor.uuid,enemy.uuid]});
+  const payload={phase:"dx1:1:1",tokenUuid:source.uuid};
+  const deps={structuralDeps:()=>({tokenPose:poseOf,state}),tokenFor:async()=>source,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({}),roll:rolls([[6,6],[6]]),saveEncounter:async()=>{},encounter:()=>state,occupants:()=>[]};
+  const fire=(aim={targetUuid:target.uuid})=>personalAttack(actor,{itemId:weapon.id,...payload,...aim},state,gm,deps);
+  return {actor,enemy,source,state,payload,deps,fire};
+}
+
+test("Deluxe stunned firers can shoot and throw with a -3 visibility penalty",async()=>{
+  const {actor,state,payload,deps,fire}=await personalShot();
+  actor.system.personalEffects={stunned:10};
+  assert.match(await fire(),/"visibility":-3/);
+  actor.system.lastFired="";
+  await personalEquipment(actor,"setupPersonal",{preset:"blastGrenade",grenadeDelay:1},dx({active:false}),gm);
+  const frag=actor.items.contents.find(i=>i.system.kind==="personalGrenade");
+  await throwGrenade(actor,{...payload,itemId:frag.id,x:3,y:1.5},state,gm,{...deps,roll:rolls([[4,4]])});
+  assert.equal(state.grenades[0].modifiers.visibility,-3);
+});
+
+test("Deluxe stunned firers take the same visibility penalty against missiles",async()=>{
+  const {actor,state,fire}=await personalShot();
+  actor.system.personalEffects={stunned:10};
+  state.missiles=[{id:"incoming",name:"Incoming",pose:{x:2.5,y:1.5},target:actor.uuid}];
+  assert.match(await fire({targetMissileId:"incoming"}),/"visibility":-3/);
+});
+
+test("Deluxe laser fire uses a clear edge when smoke covers the target center",async()=>{
+  const {deps,fire}=await personalShot("laserRifle");
+  deps.roadZones=()=>[{data:{kind:"smoke"},pose:{x:3.25,y:1.5,rotation:0},width:0.2,length:0.2,levels:new Set()}];
+  assert.match(await fire(),/"visibility":0/);
+});
+
+for(const armored of [true,false])test("Deluxe portable flamethrower critical against "+(armored?"armor":"an unarmored vehicle"),async()=>{
+  const {enemy,state,fire}=await personalShot("portableFlamethrower");
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>["publication-deluxe-1985","criticalHits"].includes(key)?true:get(scope,key);
+  if(!armored)for(const armor of Object.values(enemy.system.armor))armor.value=0;
+  assert.match(await fire(),/critical/i);
+  assert.equal(state.pending[0].vehicleEffect,"full");
+  assert.equal(state.pending[0].amount,armored?6:12);
+});
+
+test("A prone firer cannot shoot a guided missile over a low wall without peeking",async()=>{
+  const {actor,source,state,fire}=await personalShot();
+  actor.system.pedestrian={prone:true,cover:"open"};
+  const lowWall={id:"lw1",documentName:"Region",name:"Low Wall",levels:new Set(),flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",wall:"low",dp:10}}},shapes:[{type:"rectangle",x:200,y:50,width:20,height:200}],toObject(){return structuredClone({id:this.id,name:this.name,flags:this.flags,shapes:this.shapes});}};
+  source.parent.regions={contents:[lowWall],get:id=>id===lowWall.id?lowWall:null};
+  state.missiles=[{id:"m-wall",name:"WallMissile",pose:{x:3,y:1.5},target:actor.uuid}];
+  await assert.rejects(fire({targetMissileId:"m-wall"}),/low wall/i);
 });
