@@ -14,6 +14,7 @@ import {deployGuardPair,finishGuardOperations,interceptWheelguard} from "../modu
 import {injurePerson,expireMedical,medicalAction} from "../module/services/medical.mjs";
 import {personalEquipment} from "../module/services/personal-equipment.mjs";
 import {performService} from "../module/services/maintenance.mjs";
+import {refreshHandlingEquipment} from "../module/services/equipment.mjs";
 import {powerService} from "../module/services/power-supply.mjs";
 import {characterAction} from "../module/services/characters.mjs";
 import {recordFightAwards} from "../module/services/fight-awards.mjs";
@@ -95,6 +96,31 @@ test("medical Deluxe tripod cover, rescue window, and recovery",async()=>{
   assert.deepEqual(await expireMedical({...s,turn:16,phase:1}),[]);assert.equal((await expireMedical({...s,turn:21,phase:2})).length,1);
   const pat=driver("Patient");pat.system.health={value:2,max:3};game.actors.push(pat);
   await medicalAction(pat,"recoverPerson",{days:7},dx({active:false}),gm,rolls([]));assert.equal(pat.system.health.value,3);
+});
+
+test("handling refresh uses the active encounter, then the world after it ends",async()=>{
+  const car=vehicle("Car",driver("Mechanic"));
+  await car.createEmbeddedDocuments("Item",[PRESETS.activeSuspension]);
+  setRuleset("classic-2014");
+  setSaved(dx());
+  await refreshHandlingEquipment(car);
+  assert.equal(car.system.equipmentHandling??0,0);
+  setSaved(dx({active:false}));
+  await refreshHandlingEquipment(car);
+  assert.equal(car.system.equipmentHandling,1);
+});
+
+test("Deluxe truck cabs pay the full truck fee without Truck Stop pricing",async()=>{
+  for(const body of ["cabOverEngine","cabLongHood"]){
+    const car=vehicle(body,driver("Trucker"));
+    car.system.design.body=body;
+    car.system.initialized=true;
+    car.system.power={value:100,max:200};
+    car.system.service={fundsBase:1000,ledger:{},ledgerVersion:1,minutes:0,log:[],salvaged:[]};
+    await car.createEmbeddedDocuments("Item",[{name:"Plant",type:"component",system:{kind:"plant",location:"equipment",durability:{value:10,max:10}}}]);
+    await powerService(car,{operation:"recharge"},rolls([]));
+    assert.equal(fundsBalance(car.system.service),900,body);
+  }
 });
 
 test("maintenance, power-supply, characters, and fight-awards Deluxe",async()=>{

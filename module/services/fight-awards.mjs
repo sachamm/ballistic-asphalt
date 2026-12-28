@@ -2,11 +2,10 @@
 // The GM records what a finished fight earned, or drops its report (issue #590). The proposal is worked out again here
 // from the saved report and the GM's corrections. Every character is written in one batch, each with a campaign entry
 // that names the fight; the report is removed after that. A repeat after a failed step skips whoever has the entry.
-import {correctedFacts,proposeAwards} from "../rules/fight-proposal.mjs";
-import {FIGHT_KINDS,JUDGED_AWARDS,TABLE_PRESTIGE_MAX,aceMilestones,awardTotals,fightAwards} from "../rules/fight-awards.mjs";
+import {proposeAwards} from "../rules/fight-proposal.mjs";
+import {FIGHT_KINDS} from "../rules/fight-awards.mjs";
 import {SKILLS} from "../rules/characters.mjs";
-import {choice,finite} from "../rules/validation.mjs";
-import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {choice} from "../rules/validation.mjs";
 import {confirmedKills} from "../rules/fight-record.mjs";
 import {changeReports} from "./fight-record.mjs";
 import {readEncounter} from "./encounter-store.mjs";
@@ -22,7 +21,7 @@ export const fightReports=()=>readEncounter().fight?.reports??[];
 /** A report with each character's confirmed kills as they are now: an earlier fight may have been recorded since. */
 export function currentReport(id) {
   const report=fightReports().find(entry=>entry.id===id);if(!report)return null;
-  return {...report,people:report.people.map(entry=>{const actor=lookup(entry.id);return actor?{...entry,kills:confirmedKills(actor.system)}:entry;})};
+  return {...report,ruleset:report.ruleset??worldRuleset(),people:report.people.map(entry=>{const actor=lookup(entry.id);return actor?{...entry,kills:confirmedKills(actor.system)}:entry;})};
 }
 function openReport(id) {
   if(typeof id!=="string"||!id)throw new Error("Choose a finished fight.");
@@ -58,35 +57,10 @@ async function removeReport(id,text) {
   try{await changeReports(reports=>reports.filter(entry=>entry.id!==id));}catch(error){throw reasonedError(error,text);}
 }
 
-function extraAwardLine(entry,counts,dead) {
-  const {key}=entry,amount=finite(entry.amount,"Award",{integer:true});if(!amount)return null;
-  if(Object.hasOwn(JUDGED_AWARDS,key)){const {label,min,max}=JUDGED_AWARDS[key];if(dead)throw new Error("Someone who died earns no skill points.");return {type:"general",amount:finite(amount,label,{min,max,integer:true}),key,label};}
-  if(key==="table"){if(!counts)throw new Error("Nobody saw this fight, so the table has no prestige to give for it.");return {type:"prestige",amount:finite(amount,"The table's vote",{min:0,max:TABLE_PRESTIGE_MAX,integer:true}),key,label:"The table's vote"};}
-  if(key!=="adjust")throw new Error("Unknown award.");
-  const type=choice(entry.type,["general","prestige","specific"],"award type");
-  return {type,amount,key,label:"GM's adjustment",...(type==="specific"?{skill:entry.skill}:{})};
-}
-function proposeForRuleset(report,corrections,ruleset) {
-  if(!isDeluxeRuleset(ruleset))return proposeAwards(report,corrections);
-  const facts=correctedFacts(report,corrections),result=fightAwards({...facts,ruleset}),{dropped=[],extra=[]}=corrections;
-  const rows=new Map(result.people.map(row=>[row.id,row])),people=new Map(facts.people.map(entry=>[entry.id,entry]));
-  for(const entry of [...dropped,...extra])if(!people.has(entry.person))throw new Error("Choose the people of this fight.");
-  return {...result,kind:facts.kind,counts:facts.counts,people:facts.people.map(entry=>{
-    const row=rows.get(entry.id)??{id:entry.id,name:entry.name,winner:false,kills:0,lines:[]},out=new Set(dropped.filter(item=>item.person===entry.id).map(item=>item.ref)),seen=new Map();
-    const lines=[...row.lines,...extra.filter(item=>item.person===entry.id).map(item=>extraAwardLine(item,facts.counts,entry.dead)).filter(Boolean)].map(line=>{
-      const name=[line.key,line.type,line.skill??"",line.label].join("|"),n=(seen.get(name)??0)+1;seen.set(name,n);
-      const ref=`${name}|${n}`;return {...line,ref,kept:!out.has(ref)};
-    });
-    const kills=row.kills-lines.filter(line=>line.key==="kill"&&!line.kept).length,reached=aceMilestones(entry.kills??0,kills).map(line=>line.key);
-    const shown=lines.filter(line=>!["ace","doubleAce"].includes(line.key)||reached.includes(line.key));
-    return {...row,lines:shown,kills,totals:awardTotals(shown.filter(line=>line.kept))};
-  })};
-}
-
 export async function recordFightAwards(payload,user) {
   if(!user.isGM)throw new Error("Only the GM records what a fight earned.");
   if(readEncounter().active)throw new Error("Record a fight's awards between encounters.");
-  const report=openReport(payload?.fight),proposal=proposeForRuleset(report,payload.corrections??{},report.ruleset??worldRuleset());
+  const report=openReport(payload?.fight),proposal=proposeAwards(report,payload.corrections??{});
   const missing=[],earlier=[],writes=[];
   for(const row of proposal.people) {
     if(!row.lines.some(line=>line.kept)&&!row.kills)continue;

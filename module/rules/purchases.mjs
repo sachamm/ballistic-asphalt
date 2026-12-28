@@ -31,7 +31,7 @@ import {SLOPE_ARMOR_COST,LIGHT_FRAME_COST} from "./body-options.mjs";
 import {boostedPlantCost,cellsPlant,highOutputPlant} from "./plant-boosters.mjs";
 import {fuelTank,gasEngine,gasEngineSize,gasEngineSource,isGasEngine,isTruckEngine,TRUCK_ENGINE_NAMES} from "./gasoline.mjs";
 import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
-import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed,deluxeCarTireAllowed,deluxeLightPlantAllowed,deluxeRetractableWheelguardSpec} from "./deluxe/construction-light.mjs";
+import {deluxeAccessoryRefusal,deluxeAeroCostWeight,deluxeAeroRefusal,deluxeArmorTypeAllowed,deluxeCarTireAllowed,deluxeLightPlantAllowed,deluxeRetractableWheelguardSpec,deluxeRocketPlatformAllowed} from "./deluxe/construction-light.mjs";
 import {HELICOPTER_PLANTS,isHelicopterBody,isHelicopterPlant} from "./helicopters.mjs";
 import {deluxeTruckTire,isDeluxeHelicopterPlant,isDeluxeTruckPlant,isDeluxeTruckTire} from "./deluxe/construction-heavy.mjs";
 
@@ -725,8 +725,15 @@ export function partPurchaseQuote(item,{design,armor={},metal=null,originalProfi
     if(kind==="ejectionSeat"){const refusal=ejectionSeatBodyRefusal(body,Boolean(data.onSidecar));if(refusal)throw new Error(refusal);}
     if(kind==="cycleBlades"&&!cycle)throw new Error("Cycle blades can only be installed on cycles.");
     if(kind==="jettisonJoining"&&(!cycle||!design.sidecar))throw new Error("A sidecar jettison joining requires a cycle with an attached sidecar.");
-    if(rocketPlatform(data)){if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");if(finite(data.capacity,"Rocket platform capacity",{min:1,integer:true})>bodyPlatformCapacity(body,{ruleset}))throw new Error("Rocket platform capacity exceeds this body profile.");}
-    else if(isLaserTurret(data)) {
+    if(rocketPlatform(data)){
+      if(data.popUp)throw new Error("A rocket platform cannot be a pop-up turret.");
+      const capacity=finite(data.capacity,"Rocket platform capacity",{min:1,integer:true});
+      if(capacity>bodyPlatformCapacity(body,{ruleset}))throw new Error("Rocket platform capacity exceeds this body profile.");
+      if(isDeluxeRuleset(ruleset)){
+        const check=deluxeRocketPlatformAllowed(body,{capacity,oversized:isOversizedBody(body)});
+        if(!check.allowed)throw new Error(check.error);
+      }
+    }else if(isLaserTurret(data)) {
       const sidecar=Boolean(data.onSidecar),refusal=sidecar&&!design?.sidecar?"Attach a sidecar before buying a turret for it.":laserTurretPlaceRefusal(body,{sidecar,turretSidecar:Boolean(turretFrame(design?.sidecar))});
       if(refusal)throw new Error(refusal);
     }

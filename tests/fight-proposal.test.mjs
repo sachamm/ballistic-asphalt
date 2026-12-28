@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {resetGameplay,driver,vehicle,token,gun,command,phases,scene,saved,setSaved,owner} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,driver,vehicle,token,gun,command,phases,scene,saved,setSaved,setRuleset,owner} from "./support/gameplay-fixture.mjs";
 import {proposeAwards,recordedCorrections,correctionsFrom} from "../module/rules/fight-proposal.mjs";
 import {confirmedKills} from "../module/rules/fight-record.mjs";
 import {fightReports,currentReport} from "../module/services/fight-awards.mjs";
@@ -145,6 +145,29 @@ async function finishedDuel({arena=false}={}) {
   const text=await command("end");
   return {ann,bob,text};
 }
+
+test("an ended fight keeps its edition when the world switches before recording",async()=>{
+  const {ann}=await finishedDuel({arena:true}),[facts]=fightReports();
+  assert.equal(facts.ruleset,"classic-2014");
+  setRuleset("deluxe-1985");
+  await command("recordFightAwards",null,{fight:facts.id});
+  assert.equal(ann.system.campaign.prestige,5);
+});
+
+test("Deluxe preview and recording use the same award references for legacy reports",async()=>{
+  const {ann,bob}=await finishedDuel({arena:true}),[facts]=fightReports();
+  const legacy=structuredClone(facts);
+  delete legacy.ruleset;
+  legacy.people.find(person=>person.id===bob.uuid).prestige=18;
+  setSaved({...saved,fight:{reports:[legacy]}});
+  setRuleset("deluxe-1985");
+  const pending=currentReport(facts.id),view=fightAwardsView(pending,{});
+  const ref=view.people[0].lines.find(line=>line.text.includes("over 15")).ref;
+  const corrections=correctionsFrom(pending,{[`keep.0.${ref}`]:false});
+  assert.match(fightAwardsView(pending,corrections).people[0].totals,/^prestige \+3,/);
+  await command("recordFightAwards",null,{fight:facts.id,corrections});
+  assert.equal(ann.system.campaign.prestige,3);
+});
 
 test("in play: the end of a fight saves its report with the crew roll, and one step records it once",async()=>{
   const ended=[];Hooks.callAll=(name,...rest)=>ended.push([name,...rest]);

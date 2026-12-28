@@ -14,6 +14,7 @@ import {fuelService} from "./fuel-supply.mjs";
 import {solarCharge} from "./solar-panel.mjs";
 import {TRUCK_STOP_SOURCE,truckStopRechargeCost} from "../rules/truck-stop.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
+import {isTruckBody} from "../rules/armor-locations.mjs";
 import {vehicleFamily} from "../rules/vehicles.mjs";
 import {isHelicopterBody} from "../rules/helicopters.mjs";
 import {worldPublications} from "./publications.mjs";
@@ -51,7 +52,7 @@ export async function powerService(actor,payload,roll) {
   const {value,max}=actor.system.power,service=foundry.utils.deepClone(actor.system.service??{minutes:0,log:[],salvaged:[]});
   service.log??=[];
   // Extra power cells (Compendium 1990 p. 51): a dearer, longer recharge, and trips worked from the plant's own units.
-  const ruleset=worldRuleset(),family=vehicleFamily(actor.system.design.body),helicopter=isHelicopterBody(actor.system.design.body)||Boolean(actor.system.design.grasshopper);
+  const ruleset=worldRuleset(),body=actor.system.design.body,family=isTruckBody(body)?"truck":vehicleFamily(body),helicopter=isHelicopterBody(body)||Boolean(actor.system.design.grasshopper);
   const cells=builtCells(actor.system.design).extraCells,highOutput=builtHighOutput(actor.system.design).highOutputCells,RECHARGE_MINUTES=rechargeMinutes(cells,highOutput),own=ownCapacity(max,actor.system.design);
   if(payload.operation==="recharge") {
     if(value>=max)throw new Error("The power unit is fully charged.");
