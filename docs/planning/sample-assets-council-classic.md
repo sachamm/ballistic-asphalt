@@ -55,11 +55,41 @@ and the lowest score was 9.937. All rules scores were 10.00.
 
 ### GM notes
 
-The 56 inventory references reserve future vehicle designs. They do not
-establish construction legality, prices or towing capacity. Import these
-drivers without creating vehicles until the corresponding builds are available.
+The driver roster reserves 56 vehicle keys. R2-2A supplies 26 of those designs.
+Keep vehicle creation off when importing a driver whose inventory includes
+a design that has yet to be built.
 
 Etta, Benjie and Nell must equip their carried life jackets before boarding.
 Nell is an untrained swimmer. With her jacket worn, the first drowning check
 falls at one hour. The sheet can still show the unaided swimming warning.
 The campaign history display omits the month labels stored with each note.
+
+## R2-2A · Classic light vehicles · #937
+
+### GM setup
+
+Use Classic 2014 with Compendium, second edition, enabled. The Scree uses a
+long-distance radio, radar and a map table. It needs no Sunday Drivers equipment.
+
+The sample import service takes resolved items, calculated stats and crew.
+Resolve each item with `resolveClassicVehicleItem` so gas tanks include fuel.
+Assign a driver and initialize the vehicle before play. Brochure figures
+include the following extra occupants. Leaving seats empty changes the load.
+
+| Vehicle | Additional occupants |
+| --- | --- |
+| Spool | Two passengers |
+| Metronome, Proof, Mantle, Burr, Cleat | One passenger each |
+| Gorge | One gunner |
+| Scree | One gunner and one passenger |
+| Larch | Three passengers |
+
+For the Metronome's night inspection lap, the driver operates the light
+while the observer calls out hazards. The Gorge and Scree assign the targeting
+computer to the driver. Reassign it between encounters if the gunner needs
+the bonus. It does not improve smoke or chaff deployment.
+
+Allow for propulsion limits when loading. With the listed occupants the
+Spool can move 15 lb more. Before extra freight, the Mantle can tow 1,359 lb
+and the Cleat 3,645 lb. Subtract each pound of extra onboard gear from the
+available towing allowance. Check the hitch and trailer separately.
