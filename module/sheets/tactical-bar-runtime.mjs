@@ -148,14 +148,18 @@ export function registerTacticalBarSceneControl(controls,{
   tool.onChange=(eventOrActive,maybeActive)=>{
     const event=typeof eventOrActive==="boolean"?null:(eventOrActive??null);
     let nextActive;
-    if(isButton) {
-      nextActive=typeof isOpen==="function"?!Boolean(isOpen()):!tool.active;
+    if(typeof isOpen==="function") {
+      // Derive desired state from authoritative live isOpen() so external opens/closes
+      // (Settings menu, keybinding, auto-open) cannot leave Foundry's cached tool.active inverted.
+      nextActive=!Boolean(isOpen());
+    } else if(isButton) {
+      nextActive=!tool.active;
     } else if(typeof maybeActive==="boolean") {
       nextActive=maybeActive;
     } else if(typeof eventOrActive==="boolean") {
       nextActive=eventOrActive;
     } else {
-      nextActive=typeof isOpen==="function"?!Boolean(isOpen()):!tool.active;
+      nextActive=!tool.active;
     }
     const result=toggleBar?.(nextActive,{active:nextActive,event,source:"scene-controls",tool});
     if(result&&typeof result.then==="function") {
@@ -175,6 +179,33 @@ export function registerTacticalBarSceneControl(controls,{
     tokenControl.tools[toolName]=tool;
   }
   return tool;
+}
+
+/**
+ * Synchronizes the registered Tactical Bar Scene Control tool's `active` state and
+ * rendered `aria-pressed` attribute when the bar opens or closes externally.
+ */
+export function syncTacticalBarSceneControl({
+  controls=null,
+  uiRef=globalThis.ui,
+  toolName=TACTICAL_BAR_TOOL_NAME,
+  active,
+  isOpen
+}={}) {
+  const nextActive=typeof active==="boolean"?active:Boolean(isOpen?.());
+  const sourceControls=controls??uiRef?.controls?.controls??null;
+  const tokenControl=findTokenControlGroup(sourceControls);
+  let tool=null;
+  if(tokenControl?.tools&&typeof tokenControl.tools==="object") {
+    tool=Array.isArray(tokenControl.tools)
+      ?tokenControl.tools.find(item=>item?.name===toolName)??null
+      :tokenControl.tools[toolName]??null;
+    if(tool)tool.active=nextActive;
+  }
+  const escapedToolName=String(toolName??"").replace(/\\/g,"\\\\").replace(/"/g,'\\"');
+  const button=uiRef?.controls?.element?.querySelector?.(`button.tool[data-tool="${escapedToolName}"]`)??null;
+  button?.setAttribute?.("aria-pressed",nextActive?"true":"false");
+  return {tool,active:nextActive,updated:Boolean(tool||button)};
 }
 
 function tokenMatchesParticipant(token,participants) {
@@ -210,6 +241,8 @@ function hasSpatialTokenChange(token,changes) {
  *
  * This guard is bypassed by `options.noHook === true` and is NOT a security boundary;
  * authoritative movement and rule validation execute inside GM-serialized services.
+ * `isAllowedMove`, when provided, must be a synchronous predicate returning strict `true`
+ * to allow movement (unresolved Promises are treated as not allowed).
  */
 export function createPreMoveTokenGuard({
   getEncounter=()=>null,
@@ -247,7 +280,7 @@ export function createPreMoveTokenGuard({
     const tokenSceneId=token?.parent?.id??token?.scene?.id??token?.sceneId??"";
     if(state.scene&&tokenSceneId&&tokenSceneId!==state.scene)return true;
     if(!tokenMatchesParticipant(token,state.participants))return true;
-    if(typeof isAllowedMove==="function"&&isAllowedMove({hook,token,movement,changes,options,user,state})) {
+    if(typeof isAllowedMove==="function"&&isAllowedMove({hook,token,movement,changes,options,user,state})===true) {
       return true;
     }
     emitThrottledNotice(hook,{token,movement,changes,options,user,state});
@@ -363,6 +396,10 @@ export function registerTacticalBarKeybindings({
   return {registered,skipped:false};
 }
 
+function defaultAutoOpenError(error,{source}={}) {
+  console.error(`ballistic-asphalt | Tactical Bar auto-open failed (${source||"unknown"})`,error);
+}
+
 /**
  * Manages Tactical Bar auto-open lifecycle across `ready`, `canvasReady`, and
  * `ballisticAsphaltEncounterChanged` hooks, including canvas-less active encounters
@@ -375,7 +412,8 @@ export function createTacticalBarAutoOpen({
   openBar=null,
   getBar=()=>null,
   hasBuiltSceneTokens=null,
-  isLauncherDismissed=null
+  isLauncherDismissed=null,
+  onError=defaultAutoOpenError
 }={}) {
   let disposed=false;
   let wasEncounterActive=false;
@@ -387,8 +425,18 @@ export function createTacticalBarAutoOpen({
 
   function openIfNeeded(source,reason) {
     if(disposed||isAlreadyRendered()||typeof openBar!=="function")return false;
-    openBar({force:true,source,reason});
-    return true;
+    try {
+      const result=openBar({force:true,source,reason});
+      if(result&&typeof result.then==="function") {
+        Promise.resolve(result).catch(error=>{
+          onError?.(error,{source,reason});
+        });
+      }
+      return true;
+    } catch(error) {
+      onError?.(error,{source,reason});
+      return false;
+    }
   }
 
   function handleReady() {

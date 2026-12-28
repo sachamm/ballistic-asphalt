@@ -15,7 +15,8 @@ import {
   createTacticalBarMenuClass,
   isForbiddenKeybindingKey,
   registerTacticalBarKeybindings,
-  registerTacticalBarSceneControl
+  registerTacticalBarSceneControl,
+  syncTacticalBarSceneControl
 } from "../module/sheets/tactical-bar-runtime.mjs";
 
 const GM={id:"gm-1",isGM:true,role:4};
@@ -189,6 +190,40 @@ test("registerTacticalBarSceneControl registers idempotent toggle tool in Foundr
   assert.equal(legacyControls[1].tools.length,2);
   assert.equal(legacyAgain,legacyTool);
   assert.equal(legacyAgain.active,true);
+
+  // External open/close regression (pre-review P2): clicking scene control after external state change
+  // inverts live isOpen() instead of repeating the stale Foundry active flag, and sync helper updates DOM.
+  let externalOpen=false;
+  const externalToggleCalls=[];
+  const attrs=new Map();
+  const mockButton={setAttribute:(name,value)=>attrs.set(name,value)};
+  const syncControls={tokens:{name:"tokens",tools:{}}};
+  const syncTool=registerTacticalBarSceneControl(syncControls,{
+    toggleBar(active){externalToggleCalls.push(active);externalOpen=active;},
+    isOpen:()=>externalOpen
+  });
+  assert.equal(syncTool.active,false);
+  // Opened externally (e.g., Settings menu, keybinding, or auto-open) while tool.active remained false.
+  externalOpen=true;
+  syncTool.onChange(fakeEvent,true);
+  assert.equal(externalOpen,false,"clicking scene control closes bar even when Foundry passed stale active=true");
+  assert.equal(syncTool.active,false);
+  assert.deepEqual(externalToggleCalls,[false]);
+  // Closed externally after tool.active was true.
+  syncTool.active=true;
+  externalOpen=false;
+  syncTool.onChange(fakeEvent,false);
+  assert.equal(externalOpen,true,"clicking scene control opens bar even when Foundry passed stale active=false");
+  assert.equal(syncTool.active,true);
+  assert.deepEqual(externalToggleCalls,[false,true]);
+  // Explicit syncTacticalBarSceneControl keeps tool.active and aria-pressed aligned.
+  const synced=syncTacticalBarSceneControl({
+    uiRef:{controls:{controls:syncControls,element:{querySelector:selector=>selector===`button.tool[data-tool="${TACTICAL_BAR_TOOL_NAME}"]`?mockButton:null}}},
+    active:false
+  });
+  assert.equal(synced.updated,true);
+  assert.equal(syncTool.active,false);
+  assert.equal(attrs.get("aria-pressed"),"false");
 });
 
 test("createPreMoveTokenGuard blocks non-GM participant movement/position/rotation with throttled notify and allows GM, noHook, inactive, bystanders, non-spatial updates, and isAllowedMove",()=>{
@@ -261,13 +296,23 @@ test("createPreMoveTokenGuard blocks non-GM participant movement/position/rotati
   assert.equal(guard.preMoveToken(otherSceneToken,{},{},PLAYER),true);
   assert.equal(guard.preUpdateToken(otherSceneToken,{rotation:90},{},PLAYER.id),true);
 
-  // isAllowedMove callback approval allows otherwise blocked move/update.
+  // isAllowedMove callback approval allows otherwise blocked move/update (strict synchronous true only).
   allowedByCallback=true;
   assert.equal(guard.preMoveToken(participantToken,{},{custom:"service"},PLAYER),true);
   assert.equal(guard.preUpdateToken(participantToken,{rotation:90},{custom:"service"},PLAYER.id),true);
   assert.equal(allowedCalls.at(-1).hook,"preUpdateToken");
   assert.equal(allowedCalls.at(-1).token,participantToken);
   allowedByCallback=false;
+
+  // An async isAllowedMove returning Promise.resolve(false) must NOT pass as truthy (pre-review P3).
+  const asyncGuard=createPreMoveTokenGuard({
+    getEncounter:()=>state,
+    getUser:()=>PLAYER,
+    isAllowedMove:async()=>false,
+    notify:()=>{}
+  });
+  assert.equal(asyncGuard.preMoveToken(participantToken,{},{},PLAYER),false);
+  assert.equal(asyncGuard.preUpdateToken(participantToken,{rotation:45},{},PLAYER.id),false);
 
   // Inactive encounter allows movement and rotation.
   state={active:false,scene:"scene-1",participants:["Actor.car-1"]};
@@ -355,7 +400,7 @@ test("registerTacticalBarKeybindings registers safe non-conflicting Foundry v14 
   }
 });
 
-test("createTacticalBarAutoOpen handles ready without canvas, encounter start transitions, GM canvasReady launcher, rendered deduplication, and clean dispose",()=>{
+test("createTacticalBarAutoOpen handles ready without canvas, encounter start transitions, GM canvasReady launcher, rendered deduplication, and clean dispose",async()=>{
   const previousCanvas=globalThis.canvas;
   globalThis.canvas={ready:false};
 
@@ -463,6 +508,29 @@ test("createTacticalBarAutoOpen handles ready without canvas, encounter start tr
     assert.equal(autoOpen.handleCanvasReady(),false);
     assert.equal(autoOpen.handleEncounterChanged({active:true,id:"enc-3"}),false);
     assert.equal(opens.length,3,"disposed controller never re-opens bar");
+
+    // 5. Async rejection and sync throw in openBar are handled cleanly via onError (pre-review P3).
+    const errors=[];
+    const rejectingAutoOpen=createTacticalBarAutoOpen({
+      hooksRef:null,
+      getEncounter:()=>({active:true,id:"enc-reject"}),
+      openBar:()=>Promise.reject(new Error("render failed")),
+      getBar:()=>({rendered:false}),
+      onError:(error,meta)=>errors.push({message:error.message,meta})
+    });
+    assert.equal(rejectingAutoOpen.handleReady(),true);
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.deepEqual(errors,[{message:"render failed",meta:{source:"ready",reason:"encounter-active"}}]);
+
+    const throwingAutoOpen=createTacticalBarAutoOpen({
+      hooksRef:null,
+      getEncounter:()=>({active:true,id:"enc-throw"}),
+      openBar(){throw new Error("sync failure");},
+      getBar:()=>({rendered:false}),
+      onError:(error,meta)=>errors.push({message:error.message,meta})
+    });
+    assert.equal(throwingAutoOpen.handleReady(),false);
+    assert.equal(errors.at(-1).message,"sync failure");
   } finally {
     globalThis.canvas=previousCanvas;
   }
