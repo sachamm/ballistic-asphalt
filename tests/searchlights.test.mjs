@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
+import {DELUXE_RULESET} from "../module/rules/ruleset.mjs";
 import assert from "node:assert/strict";
 import {construction} from "../module/rules/construction.mjs";
 import {attackModifiers,headingsApproaching} from "../module/rules/combat.mjs";
@@ -84,6 +85,14 @@ async function duel({night=true}={}) {
   await command("start");
   return {p,q,a,b,target,lamp,gunA,gunB,source:scene.tokens[0]};
 }
+
+test("Deluxe mounted searchlights include the operator's stun penalty",async()=>{
+  resetGameplay({ruleset:DELUXE_RULESET});
+  const {p,a,target,lamp}=await duel();
+  p.system.personalEffects={stunned:10};
+  const report=await command("operateSearchlight",a,{itemId:lamp.id,mode:"track",person:p.id,targetUuid:target.uuid});
+  assert.match(report,/"visibility":-3/);
+});
 
 test("tracking lights the target for attackers this turn with one write to the light",async()=>{
   const {p,q,a,b,target,lamp,gunA,gunB,source}=await duel();

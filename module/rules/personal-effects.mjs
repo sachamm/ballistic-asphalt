@@ -26,7 +26,9 @@ export function sightPenalty(system,searchlight=0,{ruleset=CLASSIC_RULESET}={}) 
   return impaired.penalty+(impaired.blind?0:searchlight);
 }
 export const conscious=system=>system.health.value>=2&&!personalImpairment(system).unconscious;
-export const controlsAvailable=(system,{ruleset=CLASSIC_RULESET}={})=>isDeluxeRuleset(ruleset)?conscious(system):conscious(system)&&!personalImpairment(system).stunned;
+export const controlsAvailable=(system,{ruleset=CLASSIC_RULESET}={})=>
+  conscious(system)&&!(system.needleDrug?.active&&system.needleDrug.actionBlocked)&&
+  (isDeluxeRuleset(ruleset)||!personalImpairment(system).stunned);
 export function concussionEffects(result,cover="open",{ruleset=CLASSIC_RULESET}={}) {
   die(result);choice(cover,["open","solid","opening","intactVehicle"],"concussion cover");
   const deluxe=isDeluxeRuleset(ruleset);

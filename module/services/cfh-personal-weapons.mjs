@@ -32,7 +32,7 @@ import {cloudSteps} from "../rules/combat.mjs";
 import {inArc} from "../rules/geometry.mjs";
 import {hazardInPhase} from "../rules/handling.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
-import {phasesPerTurn} from "../rules/ruleset.mjs";
+import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
 import {airborneFireModifier} from "../rules/airborne.mjs";
 import {vehicleFamily,counterDimensions} from "../rules/vehicles.mjs";
 import {choice, finite} from "../rules/validation.mjs";
@@ -488,6 +488,9 @@ export async function applyNeedleHit(person, hit, state) {
     active: true,
     encounter: state.id,
     drug: nextDrug,
+    // Another hit cannot cancel this turn's check or trigger a reroll.
+    ...(current?.active && current.encounter === state.id && current.lastTurn === state.turn
+      ? {actionBlocked: Boolean(current.actionBlocked), lastTurn: current.lastTurn} : {}),
     remaining,
     source: hit.cause ?? "needle weapon"
   };
@@ -524,7 +527,7 @@ export async function advanceNeedleDrugs(state, {roll}) {
       const needsSleepRoll = aff.drug === "soporific" && Math.max(0, (aff.remaining ?? 0) - 1) <= 0;
       const sleepDie = needsSleepRoll ? (await roll("1d6")).total : 3;
       const step = advanceNeedleDrug(aff, {health: person.system.health?.value ?? 3, sleepDie, ruleset});
-      const nextAffliction = {...step.affliction, lastTurn: state.turn};
+      const nextAffliction = {...step.affliction, lastTurn: state.turn, actionBlocked: false};
       const patch = {"system.needleDrug": replace(nextAffliction)};
       if (step.outcome === "dead") {
         patch["system.health.value"] = 0;
@@ -563,11 +566,15 @@ export async function advanceNeedleDrugs(state, {roll}) {
       }
       const checkRoll = await roll("2d6");
       const check = needleActCheck({dice: checkRoll.total, drug: aff.drug});
-      if (!check.canAct) {
+      const actionBlocked = !check.canAct && isDeluxeRuleset(ruleset);
+      if (actionBlocked) {
+        patch["system.needleDrug"] = replace({...nextAffliction, actionBlocked: true});
+      } else if (!check.canAct) {
         const eff = afflictionUpdate(person, effectDurations({stunned: perTurn}), {cause: `${aff.drug} needle act check failed (${check.total} vs 7)`});
         Object.assign(patch, eff.update);
       }
-      await savePerson(person, patch, () => person.system.needleDrug?.lastTurn === state.turn, `${person.name}'s needle progression`);
+      await savePerson(person, patch, () => person.system.needleDrug?.lastTurn === state.turn &&
+        Boolean(person.system.needleDrug.actionBlocked) === actionBlocked, `${person.name}'s needle progression`);
       reports.push(`${person.name}: ${aff.drug} needle (-1 DP, ${nextAffliction.remaining} left); act check 2d6 ${check.dice}${check.penalty ? ` ${check.penalty}` : ""} = ${check.total} vs 7: ${check.canAct ? "may act this turn" : "cannot act this turn"}.`);
     }
   }

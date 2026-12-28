@@ -10,7 +10,7 @@ import {fireSuitExposure,wornFireSuit} from "../rules/fire-suits.mjs";
 import {choice,finite} from "../rules/validation.mjs";
 import {medicalEquipmentBonus} from "../rules/personal-tools.mjs";
 import {wornArmoredVest,wornFlakJacket,personalInterception} from "../rules/personal-vests.mjs";
-import {rupture,swimmerTank} from "../rules/aquatic-gear.mjs";
+import {rupture,swimmerTank,tankRate} from "../rules/aquatic-gear.mjs";
 import {wornPortableKit,fieldRadioItem,packBatteryItem,backUnitStrikeOn,batteryFireChecks} from "../rules/personal-gear.mjs";
 import {activeTripodShield,tripodShieldInterception} from "../rules/personal-tripods.mjs";
 import {activeRiotShield,riotShieldInterception} from "../rules/riot-shield.mjs";
@@ -32,7 +32,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
   const step=`injury-${person.id}`;
   if(stepDone(person,progress,step)!==undefined)return `${person.name}: the injury from this hit was already applied.`;
   const gear=new Map(),change=(item,paths)=>gear.set(item.id,{...gear.get(item.id),...paths});
-  const ruleset=activeRuleset(state),phases=phasesPerTurn(ruleset);
+  const ruleset=activeRuleset(state);
   const incoming=amount,suit=!bypassArmor?wornFireSuit(person):null;let shieldReport="",riotShieldReport="",suitReport="",kitReport="",pftReport="",pftExploded=false,jacketReport="",vestReport="";
   const shield=!bypassArmor&&weaponHit&&amount>0?activeTripodShield(person,pose,state,{ruleset}):null;
   if(shield) {
@@ -110,7 +110,7 @@ export async function injurePerson(person,amount,state,{bypassArmor=false,cause=
     const result=tankDie??(await new Roll("1d6").evaluate()).total;
     const leak=rupture(tank.system,amount,result,{ruleset});
     if(leak)change(tank,{"system.leaking":true,"system.airPhases":leak.airPhases});
-    tankReport="Tank check "+result+(leak?". Leak, "+(leak.airPhases/phases).toFixed(1)+" seconds of air left. ":". No new leak. ");
+    tankReport="Tank check "+result+(leak?". Leak, "+(leak.airPhases/tankRate(tank.system,ruleset)).toFixed(1)+" seconds of air left. ":". No new leak. ");
   }
   const protectionRoll=!bypassArmor&&vehicleFire&&person.system.bodyArmorType==="improved"&&person.system.bodyArmor.value>0?(await new Roll("1d6").evaluate()).total:null;
   const protectedHit=protectedPersonalInjury(person.system,amount,{bypassArmor,physicalImpact,vehicleFire,fireRoll:protectionRoll??6});
