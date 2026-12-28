@@ -349,7 +349,7 @@ import {CLOUD_DEPTH_FT} from "../rules/cloud-lines.mjs";
 import {SHOOT_OVER_MODIFIER,vaultQuartersFlown} from "../rules/vehicle-heights.mjs";
 import {collisionDrop,saveCollisionDrop,edgeSupport,edgesBehind,landingEdges,settleEdges,settleLandingEdges,clearEdgeCorner,clearEdgeLanding,edgeHandlingCap} from "./edges.mjs";
 import {dropLanding,readEdgeSlide,slideSpeed} from "../rules/edge-drops.mjs";
-import {readEncounter,saveEncounter,mutateEncounter} from "./encounter-store.mjs";
+import {readEncounter,saveEncounter as saveSnapshot,mutateEncounter} from "./encounter-store.mjs";
 import {recordedEncounterScene,encounterScene,encounterSceneId,encounterCounters,sceneById} from "./encounter-scene.mjs";
 import {wallBlocksSight,wallsAt,arenaWallFireRefusal,lowWallShields} from "./scene-walls.mjs";
 import {breachCount,breachedBuilding} from "../rules/buildings.mjs";
@@ -380,7 +380,28 @@ const clone = value => foundry.utils.deepClone(value);
 // ObjectField updates merge by default. Transient state and new crash outcomes
 // must discard keys belonging to the previous encounter or crash type.
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
-export const encounter = readEncounter;
+// Pure timing helpers read state.rules.ruleset directly. Give them the same
+// clock as activeRuleset without freezing a guess about an older encounter.
+function gameplayClock(state) {
+  const raw=state.rules;
+  if(raw!==undefined&&(!raw||typeof raw!=="object"||Array.isArray(raw)))return state;
+  if(raw&&Object.hasOwn(raw,"toJSON"))return state; // Preserve unknown metadata for validation.
+  if(raw?.ruleset!=null&&raw.ruleset!=="")return state;
+  const ruleset=activeRuleset(state);
+  const rules=raw===undefined?encounterRules([],{ruleset}):{...raw,ruleset};
+  // The store takes JSON snapshots for both merging and persistence. Keep
+  // the original profile (including an absent one) in those snapshots.
+  Object.defineProperty(rules,"toJSON",{value:()=>raw});
+  state.rules=rules;
+  return state;
+}
+export const encounter = ()=>gameplayClock(readEncounter());
+async function saveEncounter(state,options) {
+  const saved=await saveSnapshot(state,options);
+  // A rebase can replace the caller's nested objects with saved JSON.
+  gameplayClock(state);
+  return saved;
+}
 // Between encounters a new build uses the world choice. During play the
 // encounter's saved edition wins, even if a settings update arrives late.
 function edition(state=globalThis.game?.settings?.get?encounter():null) {
