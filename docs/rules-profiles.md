@@ -68,8 +68,10 @@ New encounters save the world selection in `state.rules.ruleset` alongside
 the legacy context, empty `options` and `informationMode: public`. A stored
 edition takes precedence in `activeRuleset`. Unknown nonempty identifiers
 reject, as do private encounter contexts. For older encounters without an
-edition, the service falls back to the world, while standalone
-`validateEncounterRules` defaults the missing edition to Deluxe. Missing
+edition, gameplay supplies the world selection (Original if unset) to
+phase arithmetic and rollover on the working snapshot. Saving preserves
+the missing edition and leaves pending stamps on their existing scale.
+Standalone `validateEncounterRules` defaults the missing edition to Deluxe. Missing
 metadata cannot identify the original clock. Review pending work with the
 GM before restarting. No phase stamps are automatically converted or replayed.
 

@@ -1569,7 +1569,7 @@ test("an open sheet offers the choice at equal speeds once a better rival's driv
     return {id:`${name}Car`,uuid:`Actor.${name}Car`,documentName:"Actor",type:"vehicle",name,system:{speed:40,destroyed:false,crew:[{actorId:name,role:"driver"}],turnState:{reflexCheck:{version:1,status:"rolled",encounterId:"e",driverUuid:person.uuid,total}}}};
   });
   const bystander={id:"x",uuid:"Actor.x",type:"driver",system:{health:{value:3,max:3}}};
-  const state={active:true,id:"e",turn:1,phase:1,participants:cars.map(car=>car.uuid),pending:[]};
+  const state={active:true,id:"e",turn:1,phase:1,rules:{ruleset:"classic-2014"},participants:cars.map(car=>car.uuid),pending:[]};
   game.settings={get:(scope,key)=>key==="encounter"?state:{}};game.user={isGM:true};game.actors={get:id=>people.find(person=>person.id===id)};
   foundry.utils.fromUuidSync=uuid=>cars.find(car=>car.uuid===uuid);
   try{
@@ -1588,7 +1588,7 @@ test("the phase summary is replaced in place when another participant updates, a
   globalThis.Hooks={on:(event,callback)=>{hooks.set(++hookId,{event,callback});return hookId;},off:(_,id)=>hooks.delete(id)};
   const record=(name,speed)=>({uuid:`Actor.${name}`,documentName:"Actor",name,type:"vehicle",system:{speed,destroyed:false,turnState:{}}});
   const fast=record("Fast",50),slow=record("Slow",20),outsider=record("Outsider",40);
-  const state={active:true,id:"e",turn:1,phase:1,participants:[fast.uuid,slow.uuid],pending:[]};
+  const state={active:true,id:"e",turn:1,phase:1,rules:{ruleset:"classic-2014"},participants:[fast.uuid,slow.uuid],pending:[]};
   game.settings={get:(scope,key)=>key==="encounter"?state:{}};game.user={isGM:false};
   foundry.utils.fromUuidSync=uuid=>[fast,slow].find(actor=>actor.uuid===uuid);
   try{
