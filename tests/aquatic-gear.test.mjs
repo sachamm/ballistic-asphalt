@@ -6,9 +6,9 @@ import {personalLoad} from "../module/rules/personal-equipment.mjs";
 import {rupture,TANK_PHASES} from "../module/rules/aquatic-gear.mjs";
 import {advanceWaterGear,aquaticPanel,waterGear} from "../module/services/aquatic-gear.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
-import {resetGameplay,scene,driver,vehicle,gun,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,setRuleset,scene,driver,vehicle,gun,token,command,phases,saved,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 
-import {DELUXE_RULESET} from "../module/rules/ruleset.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET} from "../module/rules/ruleset.mjs";
 let person;
 beforeEach(()=>setup());
 function setup(options){
@@ -81,6 +81,29 @@ for(const preset of ["divingGear","armoredDivingGear"])test("Deluxe four-hour se
   await position("dry");await gear("refill",{itemId:tank.id});
   assert.equal(tank.system.airPhases,144000);
 });
+
+for(const [previous,current,rate] of [[CLASSIC_RULESET,DELUXE_RULESET,10],[DELUXE_RULESET,CLASSIC_RULESET,5]]) {
+  test("after ending "+previous+", tank setup, elapsed time and refill use "+current,async()=>{
+    setup({ruleset:previous});
+    token(person,0,0,0);canvas.scene=scene;
+    await command("start");await command("end");
+    setRuleset(current);
+    assert.equal(saved.rules.ruleset,previous);
+    const tank=await fit("divingGear");
+    assert.equal(tank.system.airPhases,14400*rate);
+    assert.equal(aquaticPanel(person,saved).rows[0].seconds,14400);
+    await position("diving");await pass(14399);
+    assert.equal(tank.system.airPhases,rate);
+    assert.match(await pass(1),/no tank air/);
+    await position("dry");await gear("refill",{itemId:tank.id});
+    assert.equal(tank.system.airPhases,14400*rate);
+
+    await command("start");
+    setRuleset(previous);
+    assert.equal(aquaticPanel(person,saved).rows[0].seconds,14400);
+    assert.equal(tank.system.airPhases,14400*rate);
+  });
+}
 
 test("four-hour tank clock pauses at the surface and exhaustion leaves a diver submerged",async()=>{
   const tank=await fit("divingGear");
