@@ -168,13 +168,18 @@ test("promote, review and fire a split pod with a map-derived primary facing",as
 test("hidden target, invalid numbers, forged geometry and unowned remote sender refuse",async()=>{
   const f=stopped(fixture());
   f.input.targetSnapshot.hidden=true;
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,0);
+  f.input.targetSnapshot.hidden=false;
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,1);
   for(const [field,value] of [["speed",""],["range","1"],["angle","bad"]])equal((await f.change(field,value)).ok,false);
   equal((await f.change("modifier","",{}, {validity:{badInput:true}})).ok,false);
   await f.click("barFireWeapon",{weaponId:"w"});
   f.car.system.guidance={senderId:"sender",operatorId:"d"};
   await f.click("barApplySpeed");
   for(const verb of ["takeControl","switchDriver","programAutopilot"])await f.click("barSelectVerb",{verb});
-  equal(f.calls.length,0);
+  equal(f.calls.length,1);
 });
 test("jump keys on the physical driver with a snapped destination and the vehicle as target",async()=>{
   const f=fixture({jumpInfo:{offered:true}});
@@ -333,4 +338,46 @@ test("a late create cannot clear the next counter's movement, preview or overrid
   reply.resolve(f.report("move",f.car.uuid));await send;
   equal(f.ui.moveDraft.kind,"bend");equal(f.ui.preview.ok,true);
   equal(f.ui.overrideLedger.getOverride("road").usedValue,2);
+});
+test("resetting invalid modifier edits restores fire without a stale modifier",async()=>{
+  const f=stopped(fixture());
+  await f.change("modifier","-2");
+  await f.change("modifier","abc");
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,0);
+  await f.click("barOverrideReset");
+  await f.click("barFireWeapon",{weaponId:"w"});
+  equal(f.calls.length,1);equal(f.calls[0][2].modifier,undefined);
+});
+test("road reset and map acceptance replace old previews and invalidate late plans",async()=>{
+  for(const action of ["barOverrideReset","barOverrideApplyMap"]) {
+    const pending=Promise.withResolvers();
+    const f=fixture({mapDefaults:{road:0}},{runViewerSafePreview:({payload})=>
+      payload.road===2?pending.promise:{road:payload.road??"map"}});
+    await f.click("barSelectMoveSlot",{moveSlot:"bend"});
+    await f.change("road","1");
+    equal(f.ui.preview.road,1);
+    f.input.mapDefaults.road=1;
+    await f.click(action);
+    equal(f.ui.preview.road,"map");
+    const late=f.change("road","2");
+    await new Promise(resolve=>setImmediate(resolve));
+    f.input.mapDefaults.road=3;
+    await f.click(action);
+    pending.resolve({road:2});await late;
+    equal(f.ui.preview.road,"map");
+    equal(f.ui.overrideLedger.hasOverrides,false);
+  }
+});
+test("discard late point preview results after nudge, cancel, confirm or picker replacement",async()=>{
+  for(const action of ["barPointNudge","barPointCancel","barPointConfirm","replace"]) {
+    const pending=Promise.withResolvers();
+    const f=fixture({},{previewPoint:()=>pending.promise});
+    f.ui.pointPicker=new KeyboardPointPicker({mode:"ground"});
+    const late=f.click("barPointPreview");
+    if(action==="replace")f.ui.pointPicker=new KeyboardPointPicker({mode:"jump"});
+    else await f.click(action,{direction:"up"});
+    pending.resolve({stale:true});await late;
+    equal(f.ui.preview,null);
+  }
 });

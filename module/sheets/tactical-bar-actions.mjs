@@ -270,23 +270,27 @@ async function salvoAction({action,target,ui,input,context,deps}) {
 async function pointAction({ui,input,target,action,event,deps}) {
   const picker=ui.pointPicker;
   check(picker);
+  const generation=invalidatePreview(ui);
   const data=target.dataset;
   switch(action) {
     case "barPointSetSide": picker.setSide(data.side);break;
     case "barPointAuto": picker.clearToAuto();break;
     case "barPointSetStep": picker.setStep(Number(data.step));break;
     case "barPointNudge": picker.nudge(data.direction??event?.key,{shift:event?.shiftKey});break;
-    case "barPointPreview":
+    case "barPointPreview": {
       check(deps.previewPoint,"Point preview unavailable.");
-      ui.preview=await deps.previewPoint(picker.toPayload(),input);break;
+      const result=await deps.previewPoint(picker.toPayload(),input);
+      if(ui.pointPicker===picker&&ui.previewGeneration===generation)ui.preview=result;
+      break;
+    }
     case "barPointConfirm": {
       const p=picker.toPayload();
       if(["jump","exit"].includes(p.mode))ui.exitDraft={side:p.side,exitSquareX:p.exitX,exitSquareY:p.exitY};
       else if(p.mode==="ground")ui.fireDraft={...ui.fireDraft,targetType:"ground",groundX:p.x,groundY:p.y};
       else ui.pointDraft=p;
-      ui.pointPicker=null;ui.preview=null;break;
+      ui.pointPicker=null;break;
     }
-    case "barPointCancel": ui.pointPicker=null;ui.preview=null;break;
+    case "barPointCancel": ui.pointPicker=null;break;
     default: check(false);
   }
 }
@@ -499,13 +503,19 @@ async function localAction(args) {
   } else if(action==="barPreviewMove")await preview(args,true);
   else if(action.startsWith("barOverride")) {
     const ledger=ui.overrideLedger;
-    if(action==="barOverrideReset")ledger.resetToMap(data.field??null);
+    const reset=action==="barOverrideReset";
+    const fields=data.field?[data.field]:reset?BLANK_ZERO_FIELDS:ledger.canSubmit().staleFields;
+    if(reset)ledger.resetToMap(data.field??null);
     else {
       check(["barOverrideKeep","barOverrideApplyMap"].includes(action));
-      for(const field of data.field?[data.field]:ledger.canSubmit().staleFields) {
-        if(action==="barOverrideApplyMap"||!ledger.keepOverride(field))ledger.applyNewMapValue(field);
+      for(const field of fields) {
+        if(action==="barOverrideApplyMap"||!ledger.keepOverride(field))ledger.resetToMap(field);
       }
     }
+    if(reset||action==="barOverrideApplyMap")for(const field of fields) {
+      if(BLANK_ZERO_FIELDS.includes(field))ui.invalidFields?.delete(field);
+    }
+    if(fields.includes("road")&&ledger.scope?.command==="move")await preview(args);
   } else if(action==="barChange"||action==="barInput"||event?.type==="change") {
     const field=data.field??data.input??data.baInput??target.name;
     const fieldKey=field==="salvoCount"?"salvoCount:"+data.groupId:field;
