@@ -354,7 +354,13 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
   const formatStat = value => typeof value === "number" && Number.isFinite(value) ? escapeHtml(value) : "—";
   const weightLine = (label, weight, limit) =>
     `<li><strong>${label}:</strong> ${formatNum(weight)}${Number.isFinite(limit) ? " / " + formatNum(limit) : ""} lb</li>`;
+  const semi = isSemiTrailer(sample.design?.body);
   const weights = () => {
+    if (semi) {
+      const occupied = sample.crew || sample.gunners || sample.passengers;
+      return weightLine(occupied ? "Weight before freight" : "Empty weight", stats.weight) +
+        "<li>The tractor power plant limits the combined weight of tractor, trailer and freight.</li>";
+    }
     if (!sample.design?.sidecar) return weightLine("Weight", stats.weight, stats.maxLoad);
     const sidecarWeight = stats.sidecarWeight ?? stats.sidecar?.weight;
     if (!Number.isFinite(stats.cycleWeight) || !Number.isFinite(sidecarWeight)) {
@@ -366,8 +372,9 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
   const specs = stats
     ? `<ul><li><strong>Price:</strong> ${typeof stats.cost === "number" && Number.isFinite(stats.cost) ? `$${formatNum(stats.cost)}` : "—"}</li>` +
       weights() +
-      `<li><strong>Top speed / Acceleration:</strong> ${formatStat(stats.topSpeed)} mph / ${formatStat(stats.acceleration)} mph per turn</li>` +
-      `<li><strong>Handling class:</strong> ${formatStat(stats.handlingClass)}</li></ul>`
+      (semi ? "<li>Speed, acceleration and handling depend on the coupled tractor and load.</li>" :
+        `<li><strong>Top speed / Acceleration:</strong> ${formatStat(stats.topSpeed)} mph / ${formatStat(stats.acceleration)} mph per turn</li>` +
+        `<li><strong>Handling class:</strong> ${formatStat(stats.handlingClass)}</li>`) + "</ul>"
     : "";
   const features = Array.isArray(m.highlights) && m.highlights.length
     ? `<ul>${m.highlights.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
