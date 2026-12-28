@@ -15,6 +15,10 @@ import { personalCarryLimit } from "../module/rules/personal-armor.mjs";
 import { grenadeItemRefusal } from "../module/rules/grenade-readiness.mjs";
 import { filterSampleDrivers, importSampleDriver } from "../module/services/sample-library.mjs";
 
+import { WATERCRAFT_FRAMES } from "../module/rules/boats.mjs";
+import { vehicleSkill } from "../module/rules/vehicles.mjs";
+import { waterEncumbranceGE, swimStatus } from "../module/rules/compendium-skills.mjs";
+
 const tiers = ["rookie", "regular", "pro", "veteran", "ace"];
 const both = [...DELUXE_DRIVERS, ...CLASSIC_DRIVERS];
 
@@ -33,8 +37,12 @@ test("Classic identities and tier filters are independent of Deluxe", () => {
       assert.ok(Object.isFrozen(d.campaign.skills) && Object.isFrozen(d.carInventory[0]));
       assert.ok(d.role.trim() && d.handle.trim() && d.backstory.trim().length >= 400, d.key);
       assert.ok(d.campaign.log.length >= 2, d.key);
+      // Log dates index past events. Only unspent downtime goes into campaign.months.
+      assert.equal(d.campaign.months, 0, d.key);
+      let previousMonth = 0;
       for (const { month, note } of d.campaign.log) {
-        assert.ok(Number.isInteger(month) && month > 0 && month <= d.campaign.months && note.trim(), d.key);
+        assert.ok(Number.isInteger(month) && month > 0 && month >= previousMonth && note.trim(), d.key);
+        previousMonth = month;
       }
     }
   }
@@ -69,6 +77,20 @@ test("Classic drivers have the skills for all 56 reserved inventory entries", ()
         nicknames.add(inv.nickname.trim().toLowerCase());
         for (const skill of vehicle.requiredSkills) assert.ok(characterSkill(d, skill) >= 0, d.key + "/" + skill);
       }
+    }
+  }
+});
+
+test("Personal watercraft assignments match the runtime skill for every frame", () => {
+  const craft = CLASSIC_VEHICLE_ROSTER.filter(v => v.family === "pwc");
+  assert.equal(craft.length, 3);
+  assert.ok(Object.keys(WATERCRAFT_FRAMES).length);
+  for (const body of Object.keys(WATERCRAFT_FRAMES)) {
+    const skill = vehicleSkill({ body });
+    for (const v of craft) {
+      assert.deepEqual(v.requiredSkills, [skill], v.key);
+      const driver = CLASSIC_DRIVERS.find(d => d.carInventory.some(i => i.vehicleKey === v.key));
+      assert.ok(characterSkill(driver, skill) >= 0, driver.key);
     }
   }
 });
@@ -142,6 +164,19 @@ test("Classic GM imports preserve campaigns, equipment, portraits and inventory 
     assert.deepEqual(system.campaign.log, d.campaign.log);
     assert.deepEqual(system.campaign.skills, d.campaign.skills);
     assert.equal(items.length, d.personalGear.length);
+    assert.equal(system.campaign.months, 0);
+    assert.deepEqual(flags.vehicleGear, d.vehicleGear ?? []);
+    for (const gear of d.vehicleGear ?? []) {
+      assert.ok(PERSONAL_PRESETS[gear.preset] && system.notes.includes(gear.notes), d.key);
+    }
+    if (d.carInventory.some(i => ["cv-awl", "cv-oar", "cv-weir"].includes(i.vehicleKey))) {
+      const ge = waterEncumbranceGE(system, items);
+      const level = characterSkill(system, "swimming");
+      assert.ok(swimStatus({ level, ge }).speed > 0, d.key);
+    }
+    if (items.some(i => i.system.kind === "personalLifeJacket")) {
+      assert.match(system.notes, /Wear the life jacket before/);
+    }
     const limit = personalCarryLimit(system);
     assert.ok(carriedGE(items, limit) <= limit, d.key);
     const armor = items.filter(item => item.system.kind === "personalArmor");

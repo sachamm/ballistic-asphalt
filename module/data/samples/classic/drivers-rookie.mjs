@@ -17,7 +17,7 @@ export const ROOKIE = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 2, funds: 645, prestige: 1, months: 4,
+      general: 2, funds: 645, prestige: 1, months: 0,
       skillPoints: [{ key: "driving", points: 3 }],
       skills: [{ key: "streetwise", level: 0 }],
       log: [
@@ -58,7 +58,7 @@ export const ROOKIE = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 1, funds: 920, prestige: 2, months: 3,
+      general: 1, funds: 920, prestige: 2, months: 0,
       skillPoints: [{ key: "driving", points: 4 }],
       skills: [{ key: "paramedic", level: 0 }],
       log: [
@@ -99,7 +99,7 @@ export const ROOKIE = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 3, funds: 710, prestige: 0, months: 5,
+      general: 3, funds: 710, prestige: 0, months: 0,
       skillPoints: [{ key: "cyclist", points: 2 }],
       skills: [{ key: "cyclist", level: 0 }, { key: "science", level: 0 }, { key: "handgunner", level: 0 }],
       log: [
@@ -133,16 +133,16 @@ export const ROOKIE = [
     primarySkill: "boatPilot",
     driving: -1,
     gunnery: -1,
-    mechanic: 0,
+    mechanic: -1,
     portrait: "systems/ballistic-asphalt/assets/samples/classic/drivers/c-rookie-etta-kwan.jpg",
     health: { value: 3, max: 3 },
     onFoot: true,
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 2, funds: 1280, prestige: 1, months: 6,
+      general: 2, funds: 1280, prestige: 1, months: 0,
       skillPoints: [{ key: "boatPilot", points: 5 }],
-      skills: [{ key: "boatPilot", level: 0 }, { key: "swimming", level: 0 }],
+      skills: [{ key: "boatPilot", level: 0 }, { key: "cyclist", level: 0 }, { key: "swimming", level: 0 }],
       log: [
         { month: 1, note: "Turned in the bench keys after twenty-eight years in the bell shop." },
         { month: 4, note: "Passed the launch trial. Bought the whole night watch breakfast, including the examiner." },
@@ -155,7 +155,7 @@ export const ROOKIE = [
     carInventory: [
       {
         vehicleKey: "cv-teal", role: "driver", nickname: "Earwig", condition: "Salt-streaked",
-        notes: "Etta takes the Sounding Teal right up to each buoy and shuts down to hear the swing of the bell."
+        notes: "Wear the life jacket before leaving the dock on either craft. Etta takes the Sounding Teal right up to each buoy and shuts down to hear the swing of the bell."
       },
       {
         vehicleKey: "cv-plover", role: "driver", nickname: "Potluck", condition: "Deck resealed",
@@ -181,7 +181,7 @@ export const ROOKIE = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 1, funds: 865, prestige: 1, months: 4,
+      general: 1, funds: 865, prestige: 1, months: 0,
       skillPoints: [{ key: "trucker", points: 3 }],
       skills: [{ key: "trucker", level: 0 }, { key: "fastTalk", level: 0 }],
       log: [

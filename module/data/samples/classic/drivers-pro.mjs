@@ -3,7 +3,7 @@ export const PRO = [
   {
     key: "c-pro-mireya-vela",
     name: "Mireya Vela",
-    handle: "Selvedge",
+    handle: "Shears",
     role: "Mill Road Pursuit Officer",
     tier: "pro",
     ruleset: "classic-2014",
@@ -17,7 +17,7 @@ export const PRO = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 4, funds: 5350, prestige: 11, months: 34,
+      general: 4, funds: 5350, prestige: 11, months: 0,
       skillPoints: [{ key: "security", points: 6 }],
       skills: [
         { key: "areaKnowledge", level: 1 },
@@ -45,7 +45,7 @@ export const PRO = [
         notes: "The Reel Seam makes the gate rounds. A square of bright primer covers the scrape from the narrow south arch."
       }
     ],
-    backstory: "Mireya Vela spent sixteen years cutting cloth on the night shift. She can still tell which mill made a bolt by the weave along its edge. The workers who pay for the Mill Road patrol call her Selvedge, and half of them still bring her trousers to hem.\n\nShe drives the Seam slowly enough to hear the gate tenders gossip. When a thief runs, she leaves the chase to whoever raised the alarm and takes the Ravel across the yards to meet them coming out.\n\nOn the first wet night of 2034 a van tore through the west gate carrying a load of violet cloth. Only one loom makes it. Mireya's sister runs that loom, and she left a swatch wrapped around a key in Mireya's locker. The key fits a freight lift at the dye works. Mireya needs someone to ride it down while she keeps the van from making a second trip."
+    backstory: "Mireya Vela spent sixteen years cutting cloth on the night shift. She can still tell which mill made a bolt by the weave along its edge. The workers who pay for the Mill Road patrol call her Shears, and half of them still bring her trousers to hem.\n\nShe drives the Seam slowly enough to hear the gate tenders gossip. When a thief runs, she leaves the chase to whoever raised the alarm and takes the Ravel across the yards to meet them coming out.\n\nOn the first wet night of 2034 a van tore through the west gate carrying a load of violet cloth. Only one loom makes it. Mireya's sister runs that loom, and she left a swatch wrapped around a key in Mireya's locker. The key fits a freight lift at the dye works. Mireya needs someone to ride it down while she keeps the van from making a second trip."
   },
   {
     key: "c-pro-pavel-dima",
@@ -64,7 +64,7 @@ export const PRO = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 7, funds: 8750, prestige: 10, months: 48,
+      general: 7, funds: 8750, prestige: 10, months: 0,
       skillPoints: [{ key: "trucker", points: 4 }],
       skills: [
         { key: "trucker", level: 2 },
@@ -114,7 +114,7 @@ export const PRO = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 3, funds: 7150, prestige: 14, months: 29,
+      general: 3, funds: 7150, prestige: 14, months: 0,
       skillPoints: [{ key: "cyclist", points: 7 }, { key: "gunnery", points: 2 }],
       skills: [
         { key: "cyclist", level: 2 },
@@ -161,10 +161,10 @@ export const PRO = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 5, funds: 6100, prestige: 12, months: 39,
+      general: 5, funds: 6100, prestige: 12, months: 0,
       skillPoints: [{ key: "paramedic", points: 5 }],
       skills: [
-        { key: "boatPilot", level: 2 },
+        { key: "boatPilot", level: 2 }, { key: "cyclist", level: 2 },
         { key: "swimming", level: 1 },
         { key: "paramedic", level: 1 },
         { key: "areaKnowledge", level: 1 }
@@ -176,10 +176,11 @@ export const PRO = [
       ]
     },
     personalGear: [
-      { preset: "bodyArmor" }, { preset: "portableMedikit" }, { preset: "radio" }
+      { preset: "bodyArmor" }, { preset: "radio" }
     ],
     vehicleGear: [
-      { preset: "tools", quantity: 1, notes: "In a dry box behind the seat of the Sounding Cleat." }
+      { preset: "tools", quantity: 1, notes: "In a dry box behind the seat of the Sounding Cleat." },
+      { preset: "portableMedikit", quantity: 1, notes: "Clip the kit to the Awl seat for pickup from the water. Leave it aboard when swimming." }
     ],
     carInventory: [
       {
@@ -214,7 +215,7 @@ export const PRO = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 6, funds: 9600, prestige: 13, months: 44,
+      general: 6, funds: 9600, prestige: 13, months: 0,
       skillPoints: [{ key: "driving", points: 3 }, { key: "gunnery", points: 4 }],
       skills: [
         { key: "handgunner", level: 0 },
@@ -225,7 +226,7 @@ export const PRO = [
       log: [
         { month: 11, note: "Drove the graveyard stint at Lantern Circuit. Nursed a single set of tires through to breakfast." },
         { month: 27, note: "Took second in the gas invitational. Paid the pit crew first and bought a proper bunk for the garage." },
-        { month: 44, note: "Signed the Haze over as security for the Arc's entry fee. Kit broke her wrist at practice an hour later." }
+        { month: 44, note: "Signed the Haze over as security for the Arc's entry fee. Kit caught a four-degree rise in left rear tire temperature on every long run." }
       ]
     },
     personalGear: [
@@ -242,6 +243,6 @@ export const PRO = [
         notes: "Alden's gas-powered Arclight Haze earns its keep in the luxury duels. The track cashier holds the title until Sunday."
       }
     ],
-    backstory: "Alden Rook used to tune pianos in hotel bars. His old customers still recognize the four descending notes he hums over the radio when he has a corner just right. One night a tired mechanic fell asleep listening and the crew started calling him Lullaby.\n\nIn the Arc he can spend an hour shaving a breath off one bend. Put him in the Haze for a gas duel and he spends the opening lap making a show of how wide the big car turns. The first rival to cut inside gets a close look at his good flank.\n\nThe 2034 Lantern Twelve starts at sunset. His relief driver Kit can still call splits with a broken wrist, but the stewards want a second qualified driver in the Arc before the grid closes. The fastest applicant is the woman who beat him in the Haze last spring. She wants the Haze if they win. If they scratch, the cashier gets it."
+    backstory: "Alden Rook used to tune pianos in hotel bars. His old customers still recognize the four descending notes he hums over the radio when he has a corner just right. One night a tired mechanic fell asleep listening and the crew started calling him Lullaby.\n\nIn the Arc he can spend an hour shaving a breath off one bend. Put him in the Haze for a gas duel and he spends the opening lap making a show of how wide the big car turns. The first rival to cut inside gets a close look at his good flank.\n\nThe 2034 Lantern Twelve starts at sunset. Each time Kit brings the Arc in, the left rear tire is hotter than the pit display says. Alden hears a fifth note on the banking. He wants someone to ride the service road with a thermal scope and call the true reading before he commits to a double stint. A long stop to strip the hub could cost them the Haze. A short one could put Kit into the wall."
   }
 ];

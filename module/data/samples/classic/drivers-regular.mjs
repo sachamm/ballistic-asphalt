@@ -17,7 +17,7 @@ export const REGULAR = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 3, funds: 3650, prestige: 6, months: 18,
+      general: 3, funds: 3650, prestige: 6, months: 0,
       skillPoints: [{ key: "driving", points: 4 }],
       skills: [
         { key: "security", level: 1 },
@@ -63,7 +63,7 @@ export const REGULAR = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 2, funds: 2475, prestige: 7, months: 15,
+      general: 2, funds: 2475, prestige: 7, months: 0,
       skillPoints: [{ key: "driving", points: 6 }],
       skills: [
         { key: "fastTalk", level: 1 },
@@ -109,7 +109,7 @@ export const REGULAR = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 4, funds: 4120, prestige: 5, months: 21,
+      general: 4, funds: 4120, prestige: 5, months: 0,
       skillPoints: [{ key: "trucker", points: 3 }],
       skills: [
         { key: "trucker", level: 1 },
@@ -159,7 +159,7 @@ export const REGULAR = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 3, funds: 3860, prestige: 4, months: 17,
+      general: 3, funds: 3860, prestige: 4, months: 0,
       skillPoints: [{ key: "helicopterPilot", points: 5 }],
       skills: [
         { key: "helicopterPilot", level: 1 },
@@ -206,7 +206,7 @@ export const REGULAR = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 2, funds: 2940, prestige: 6, months: 16,
+      general: 2, funds: 2940, prestige: 6, months: 0,
       skillPoints: [{ key: "hoverPilot", points: 4 }],
       skills: [
         { key: "hoverPilot", level: 1 },
@@ -227,7 +227,7 @@ export const REGULAR = [
     carInventory: [
       {
         vehicleKey: "cv-skim", role: "driver", nickname: "Good China", condition: "Freshly painted",
-        notes: "Benjie keeps a cup and saucer on the Fen Skim's dash. If they rattle on the approach to a dock, the passenger rides free."
+        notes: "Wear the life jacket before boarding either hovercraft. Benjie keeps a cup and saucer on the Fen Skim's dash. If they rattle on the approach to a dock, the passenger rides free."
       },
       {
         vehicleKey: "cv-shoe", role: "driver", nickname: "Yellow Hem", condition: "Skirt patched",

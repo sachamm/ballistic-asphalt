@@ -17,7 +17,7 @@ export const ACE = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 12, funds: 48700, prestige: 43, months: 91,
+      general: 12, funds: 48700, prestige: 43, months: 0,
       skillPoints: [{ key: "driving", points: 9 }, { key: "gunnery", points: 4 }],
       skills: [
         { key: "handgunner", level: 1 },
@@ -65,10 +65,10 @@ export const ACE = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 8, funds: 36250, prestige: 36, months: 104,
+      general: 8, funds: 36250, prestige: 36, months: 0,
       skillPoints: [{ key: "boatPilot", points: 7 }, { key: "paramedic", points: 3 }],
       skills: [
-        { key: "boatPilot", level: 5 },
+        { key: "boatPilot", level: 5 }, { key: "cyclist", level: 4 },
         { key: "swimming", level: 3 },
         { key: "navigation", level: 2 },
         { key: "paramedic", level: 2 },
@@ -83,7 +83,10 @@ export const ACE = [
       ]
     },
     personalGear: [
-      { preset: "bodyArmor" }, { preset: "radio" }, { preset: "portableMedikit" }
+      { preset: "bodyArmor" }, { preset: "radio" }
+    ],
+    vehicleGear: [
+      { preset: "portableMedikit", quantity: 1, notes: "Keep the rescue kit aboard the Oar under the yellow rail. Oren swims with only his armor and radio." }
     ],
     carInventory: [
       {
@@ -114,7 +117,7 @@ export const ACE = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 14, funds: 61700, prestige: 39, months: 86,
+      general: 14, funds: 61700, prestige: 39, months: 0,
       skillPoints: [{ key: "helicopterPilot", points: 6 }, { key: "communications", points: 2 }],
       skills: [
         { key: "helicopterPilot", level: 5 },
@@ -164,7 +167,7 @@ export const ACE = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 11, funds: 52900, prestige: 35, months: 138,
+      general: 11, funds: 52900, prestige: 35, months: 0,
       skillPoints: [{ key: "trucker", points: 12 }, { key: "engineering", points: 4 }],
       skills: [
         { key: "trucker", level: 6 },
@@ -200,7 +203,7 @@ export const ACE = [
         notes: "The Ledger Atlas hauls survey equipment in padded cases. A bubble level at each corner tells the crew when to unpack."
       }
     ],
-    backstory: "Levon Darak keeps a tobacco tin of little brass shims in his pocket. He once spent a whole afternoon leveling a survey table while an armed escort billed him by the minute. The well they sank that night still supplies half the basin. The escort captain married him the next spring.\n\nOn a hard climb he puts the quickest escort behind the load, where the driver can see a chain work loose. When trouble starts he talks the convoy through the next bend in the same mild voice he uses to read a recipe.\n\nRed Pan has paid him in advance for its first public well. The spring floods of 2034 left one crossing over the salt wash, and the toll crew will let his tractor through just once. He can haul the drill and gamble on an old bore map, or take the survey gear and pay a second crew to find a way across with the rig. His husband knows the toll captain and won't say why."
+    backstory: "Levon Darak keeps a tobacco tin of little brass shims in his pocket. He once spent a whole afternoon leveling a survey table while an armed escort billed him by the minute. The well they sank that night still supplies half the basin. The escort captain married him the next spring.\n\nOn a hard climb he puts the quickest escort behind the load, where the driver can see a chain work loose. When trouble starts he talks the convoy through the next bend in the same mild voice he uses to read a recipe.\n\nRed Pan has paid him in advance for its first public well. The survey array on Tea Tray has found a buried pipe beneath the schoolyard. Every night at two it warms up for nine minutes. The water board says the line was cut in 2034. Levon needs a crew to follow the heat uphill before the drill comes off Long Tooth in the morning. His husband recognizes the pipe markers from a field hospital he helped evacuate."
   },
   {
     key: "c-ace-tamsin-reed",
@@ -219,7 +222,7 @@ export const ACE = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 7, funds: 28750, prestige: 31, months: 67,
+      general: 7, funds: 28750, prestige: 31, months: 0,
       skillPoints: [{ key: "hoverPilot", points: 8 }, { key: "boatPilot", points: 5 }],
       skills: [
         { key: "hoverPilot", level: 4 },

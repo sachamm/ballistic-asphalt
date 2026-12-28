@@ -17,7 +17,7 @@ export const VETERAN = [
     bodyArmorType: "improved",
     bodyArmor: { value: 6, max: 6 },
     campaign: {
-      general: 4, funds: 18950, prestige: 22, months: 71,
+      general: 4, funds: 18950, prestige: 22, months: 0,
       skillPoints: [{ key: "driving", points: 8 }, { key: "gunnery", points: 3 }],
       skills: [
         { key: "areaKnowledge", level: 2 },
@@ -29,7 +29,7 @@ export const VETERAN = [
         { month: 8, note: "Walked the old ore road with Dad. Added three turnouts to the county sheet in red pencil." },
         { month: 34, note: "Reversed the last fuel truck into the middle turnout under fire. Got a standing escort contract out of it." },
         { month: 66, note: "Ran a night exercise from the Scree. Lost radio contact below the lime kilns for eleven minutes." },
-        { month: 71, note: "Accepted six empty tankers for the return trip. Found seven waiting at the gate." }
+        { month: 71, note: "Marked a fresh crack across the middle turnout. The convoy routing service still shows it green." }
       ]
     },
     personalGear: [
@@ -46,7 +46,7 @@ export const VETERAN = [
         notes: "The Talus Scree camper serves as field headquarters. Each driver moves a magnet across the map table on arrival."
       }
     ],
-    backstory: "Pilar Varela can fold a county map one-handed. Her father printed them for the mines and paid her a penny a sheet to crease the switchbacks on the outside. The army bought the last of his stock in 2028 and hired Pilar to show its fuel crews where a rig could turn around.\n\nShe puts the least experienced driver directly behind her pickup. When the shooting starts she gives that driver one job, usually to keep her left tail light in sight. She has a terrible habit of going back for anyone who loses it.\n\nOn the first downhill run of 2034 a seventh tanker has turned up carrying the same number as the third. Both drivers know the password. One is her former trainee Lupe, who swears the other truck is full of people. Pilar has eleven minutes in the radio shadow below the kilns to stop the convoy, inspect both tanks and decide what to tell the gun crews at the gate."
+    backstory: "Pilar Varela can fold a county map one-handed. Her father printed them for the mines and paid her a penny a sheet to crease the switchbacks on the outside. The army bought the last of his stock in 2028 and hired Pilar to show its fuel crews where a rig could turn around.\n\nShe puts the least experienced driver directly behind her pickup. When the shooting starts she gives that driver one job, usually to keep her left tail light in sight. She has a terrible habit of going back for anyone who loses it.\n\nOn the first downhill run of 2034 the convoy route locks onto a turnout that slid into the canyon overnight. The lead tanker is already below the last radio mast. Pilar needs a rider to carry her paper correction down the ore track while she holds six rigs on a grade. The only safe place to turn them is a schoolyard. The first bus is due in eleven minutes."
   },
   {
     key: "c-veteran-amos-dube",
@@ -65,7 +65,7 @@ export const VETERAN = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 6, funds: 12500, prestige: 18, months: 64,
+      general: 6, funds: 12500, prestige: 18, months: 0,
       skillPoints: [{ key: "boatPilot", points: 7 }, { key: "driving", points: 2 }],
       skills: [
         { key: "boatPilot", level: 3 },
@@ -81,8 +81,11 @@ export const VETERAN = [
       ]
     },
     personalGear: [
-      { preset: "bodyArmor" }, { preset: "radio" }, { preset: "miniTools" },
-      { preset: "blade" }, { preset: "portableExtinguisher" }
+      { preset: "bodyArmor" }, { preset: "radio" }
+    ],
+    vehicleGear: [
+      { preset: "miniTools", quantity: 1, notes: "Stowed by the Weir hatch so Amos can swim a line ashore without the tool roll." },
+      { preset: "portableExtinguisher", quantity: 1, notes: "Clipped beside the Weir controls." }
     ],
     carInventory: [
       {
@@ -113,7 +116,7 @@ export const VETERAN = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 3, funds: 16080, prestige: 21, months: 60,
+      general: 3, funds: 16080, prestige: 21, months: 0,
       skillPoints: [{ key: "helicopterPilot", points: 5 }, { key: "paramedic", points: 6 }],
       skills: [
         { key: "helicopterPilot", level: 3 },
@@ -161,7 +164,7 @@ export const VETERAN = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 5, funds: 21750, prestige: 20, months: 78,
+      general: 5, funds: 21750, prestige: 20, months: 0,
       skillPoints: [{ key: "trucker", points: 9 }, { key: "engineering", points: 4 }],
       skills: [
         { key: "trucker", level: 3 },
@@ -196,7 +199,7 @@ export const VETERAN = [
         notes: "The Ledger Binding flatbed carries the replacement pylon. Zofia tows it behind Pie Money with a spotter watching the far end from the roadside."
       }
     ],
-    backstory: "Zofia Król bets a pie that she can put the back corner of a flatbed on a chalk cross. She collects even from apprentices. Every Friday she sets the winnings out on the longest piece of decking in the yard and invites the whole shift to lunch.\n\nAfter the county folded its bridge department, Zofia and the crew bought what they could and set up shop at Pearl Mill. She teaches turns with toy trucks on the lunch table. Anyone can call a stop on a job, and once a spotter does, even gunfire won't get her moving until she knows why.\n\nFor the 2034 market opening the crew promised a free crossing at Pearl Mill. The ferry company has to admit one load through its gate. Both the pylon and the deck are still outside. Zofia wants a second driver to lead a noisy parade up to the gate while she tries the old towpath. Her best spotter just took a job with the ferry."
+    backstory: "Zofia Król bets a pie that she can put the back corner of a flatbed on a chalk cross. She collects even from apprentices. Every Friday she sets the winnings out on the longest piece of decking in the yard and invites the whole shift to lunch.\n\nAfter the county folded its bridge department, Zofia and the crew bought what they could and set up shop at Pearl Mill. She teaches turns with toy trucks on the lunch table. Anyone can call a stop on a job, and once a spotter does, even gunfire won't get her moving until she knows why.\n\nFor the 2034 market opening the crew promised a free crossing at Pearl Mill. The ferry company has to admit one load through its gate. Both the pylon and the deck are still outside. Zofia needs a driver with a spare tractor to take the deck through the gate. She will back the heavier pylon along the old towpath herself. Her best spotter just took a job with the ferry."
   },
   {
     key: "c-veteran-nell-akiyama",
@@ -215,7 +218,7 @@ export const VETERAN = [
     bodyArmorType: "standard",
     bodyArmor: { value: 3, max: 3 },
     campaign: {
-      general: 7, funds: 14360, prestige: 19, months: 68,
+      general: 7, funds: 14360, prestige: 19, months: 0,
       skillPoints: [{ key: "hoverPilot", points: 6 }, { key: "navigation", points: 3 }],
       skills: [
         { key: "hoverPilot", level: 3 },
