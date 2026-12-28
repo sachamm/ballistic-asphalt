@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import {test,beforeEach} from "node:test";
+import assert from "node:assert/strict";
+import {resetGameplay,driver,vehicle,gm,token} from "./support/gameplay-fixture.mjs";
+import {personalAttack} from "../module/services/personal-combat.mjs";
+import {tripodEquipment,reloadTripod,finishTripodReload,fireTripod} from "../module/services/personal-tripods.mjs";
+import {personalEquipment} from "../module/services/personal-equipment.mjs";
+import {throwGrenade,pickUpGrenade,setGrenadeTimer,finishGrenadeSetting,fireGrenadeLauncher} from "../module/services/grenades.mjs";
+import {takeGrenadeFromBox} from "../module/services/grenade-box.mjs";
+import {blastFixedObstacles} from "../module/services/grenade-obstacles.mjs";
+import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
+import {legacyRules} from "../module/rules/profiles.mjs";
+
+const mk=(ruleset,id,e={})=>({active:true,id,turn:1,phase:1,participants:[],pending:[],grenades:[],missiles:[],rules:{...legacyRules(),options:{},informationMode:"public",ruleset},...e});
+const dx=(e={})=>mk("deluxe-1985","dx1",e),cl=(e={})=>mk("classic-2014","cl1",e);
+const rolls=vs=>{let i=0;return async f=>{const v=vs[i++]??vs.at(-1),d=Array.isArray(v)?v:[v];return {total:d.reduce((a,b)=>a+b,0),dice:d,formula:f};};};
+const poseOf=t=>({scale:100,width:t.width??0.5,length:t.height??1,pose:{x:(t.x??0)/100+(t.width??0.5)/2,y:(t.y??0)/100+(t.height??1)/2,rotation:t.rotation??0}});
+
+beforeEach(()=>{resetGameplay({ruleset:"deluxe-1985"});});
+
+test("personal-combat Deluxe braced, cloudLinePenalty, LAW/VLAW bursts, PFT flame smoke, and targetMissileId",async()=>{
+  const sh=driver("Shooter"),tg=driver("Bystander"),car=vehicle("Van",sh);
+  car.system.speed=0;car.system.crew=[{actorId:sh.id,role:"passenger"}];sh.system.onFoot=false;sh.system.seatedVehicle=car.uuid;
+  await sh.createEmbeddedDocuments("Item",[
+    {...structuredClone(PERSONAL_PRESETS.lightAntiTank),system:{...structuredClone(PERSONAL_PRESETS.lightAntiTank.system),personalProfile:"lightAntiTank",ge:1}},
+    {...structuredClone(PERSONAL_PRESETS.compactAntiTank),system:{...structuredClone(PERSONAL_PRESETS.compactAntiTank.system),personalProfile:"compactAntiTank",ge:1}},
+    {...structuredClone(PERSONAL_PRESETS.portableFlamethrower),system:{...structuredClone(PERSONAL_PRESETS.portableFlamethrower.system),personalProfile:"portableFlamethrower",ge:1}},
+    {...structuredClone(PERSONAL_PRESETS.rifle),system:{...structuredClone(PERSONAL_PRESETS.rifle.system),personalProfile:"rifle",ge:1}}
+  ]);
+  const law=sh.items.contents.find(i=>i.system.personalProfile==="lightAntiTank");
+  const vlaw=sh.items.contents.find(i=>i.system.personalProfile==="compactAntiTank");
+  const pft=sh.items.contents.find(i=>i.system.personalProfile==="portableFlamethrower");
+  const rifle=sh.items.contents.find(i=>i.system.personalProfile==="rifle");
+  game.actors.push(sh,tg,car);
+  const cTok=token(car,100,100,0),gTok=token(tg,300,100,0),s=dx({participants:[car.uuid,tg.uuid],missiles:[{id:"m1",name:"Missile",pose:{x:3,y:1.5},target:car.uuid}]});
+  let burst=null,smokeCalled=0;
+  const smokeCloud=[{data:{kind:"smoke"},pose:{x:2.1,y:1.5,rotation:0},width:0.5,length:0.5,levels:new Set()}];
+  const deps={
+    structuralDeps:()=>({tokenPose:poseOf,state:s}),
+    tokenFor:async()=>cTok,
+    tokenPose:poseOf,
+    assertMovementComplete:async()=>{},
+    roadZones:()=>[],
+    localState:()=>({maneuver:2}),
+    roll:rolls([[6,6],[4,4],[6,6],[4,4],[6,6],[4,4],[6,6],[4,4]]),
+    saveEncounter:async()=>{},
+    encounter:()=>s,
+    occupants:()=>[],
+    layFlameSmoke:async()=>{smokeCalled++;return " Flame smoke laid.";},
+    burstHits:async(_sc,pt,rad,_st,opts)=>{burst={rad,opts};return {hits:[{actorUuid:tg.uuid,amount:3,personalBurst:true}],reports:["burst 3"]};}
+  };
+  const fire=(p,st=s,d=deps)=>{
+    sh.system.lastFired="";rifle.system.lastFired="";law.system.lastFired="";vlaw.system.lastFired="";pft.system.lastFired="";
+    return personalAttack(sh,{firingSide:"right",phase:`${st.id}:1:1`,carrierTokenUuid:cTok.uuid,...p},st,gm,d);
+  };
+
+  // Stationary-vehicle braced +1, Deluxe LAW 2" full burst, no firer maneuver penalty in Deluxe
+  const lawRep=await fire({itemId:law.id,targetUuid:gTok.uuid});
+  assert.match(lawRep,/"braced":1/);
+  assert.match(lawRep,/"maneuver":0/);
+  assert.equal(burst?.rad,2);
+  assert.equal(burst?.opts?.half,false);
+
+  // Deluxe VLAW 2" half burst
+  burst=null;
+  await fire({itemId:vlaw.id,targetUuid:gTok.uuid});
+  assert.equal(burst?.rad,2);
+  assert.equal(burst?.opts?.half,true);
+
+  // Deluxe PFT triggers layFlameSmoke
+  const pftRep=await fire({itemId:pft.id,targetUuid:gTok.uuid});
+  assert.equal(smokeCalled,1);
+  assert.match(pftRep,/Flame smoke laid/);
+
+  // Deluxe cloudLinePenalty (-2 per smoke counter vs Classic -1 per inch)
+  const cloudRep=await fire({itemId:rifle.id,targetUuid:gTok.uuid},s,{...deps,roadZones:()=>smokeCloud});
+  assert.match(cloudRep,/"visibility":-2/);
+
+  // targetMissileId hit/destroy, unnamed miss/hit, blocked line of fire, and Classic refusal
+  assert.match(await fire({itemId:rifle.id,targetMissileId:"m1"},s,{...deps,roll:rolls([[6,6],3])}),/guided missile destroyed/);
+  assert.equal(s.missiles.length,0);
+  s.missiles=[{id:"m2",pose:{x:3,y:1.5},target:car.uuid}];
+  assert.match(await fire({itemId:rifle.id,targetMissileId:"m2"},s,{...deps,roll:rolls([[1,1]])}),/Guided missile/);
+  assert.match(await fire({itemId:rifle.id,targetMissileId:"m2"},s,{...deps,roll:rolls([[6,6],3])}),/Guided missile.*guided missile destroyed/);
+  const blk=vehicle("Blocker",driver("B"));game.actors.push(blk);token(blk,200,100,0);
+  s.missiles=[{id:"m3",name:"Blocked",pose:{x:3,y:1.5},target:car.uuid}];s.participants.push(blk.uuid);
+  await assert.rejects(fire({itemId:rifle.id,targetMissileId:"m3"}),/blocks the firing line/);
+  await assert.rejects(fire({itemId:rifle.id,targetMissileId:"m1"},cl({participants:[car.uuid],missiles:[{id:"m1",name:"M",pose:{x:3,y:1.5},target:car.uuid}]})),/Original \(Deluxe 1985\)/);
+});
+
+test("personal-tripods Deluxe setup, 20-phase reload, finishTripodReload, and fireTripod cloud/attackModifiers",async()=>{
+  const p=driver("Gunner"),tgt=driver("Target");p.system.onFoot=true;tgt.system.onFoot=true;
+  game.actors.push(p,tgt);
+  const tok=token(p,100,100,0),tTok=token(tgt,300,100,0);
+  await tripodEquipment(p,"setupTripod",{preset:"recoilless"},dx({active:false}),gm);
+  const tr=p.items.contents.find(i=>i.system.kind==="tripodWeapon");
+  assert.equal(tr.system.durability.max,2);
+  await tr.update({"system.wearMode":"laidDown","system.ge":0,"system.ammunition.value":9,"system.storagePose":{scene:tok.parent.id,level:tok.level,x:1.25,y:1.5,scale:100}});
+  await tripodEquipment(p,"setupTripodMagazine",{itemId:tr.id},dx({active:false}),gm);
+  const mag=p.items.contents.find(i=>i.system.kind==="tripodMagazine");
+  assert.equal(mag.system.cost,155);
+
+  const s=dx({participants:[p.uuid,tgt.uuid]});
+  game.scenes={get:id=>id===tok.parent.id?tok.parent:null};
+  assert.match(await reloadTripod(p,{itemId:tr.id,magazineId:mag.id,phase:"dx1:1:1",tokenUuid:tok.uuid},s,gm,{tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{}}),/20 phases/);
+  assert.equal(p.system.personalOperation.at,20);
+  assert.match(await finishTripodReload(p,p.system.personalOperation,s),/loaded 1 round/);
+  assert.equal(tr.system.ammunition.value,10);
+
+  // Launcher magazine reload in firing order
+  await p.createEmbeddedDocuments("Item",[
+    {name:"GL",type:"weapon",system:{personal:true,kind:"tripodWeapon",personalProfile:"grenadeLauncher",wearMode:"laidDown",durability:{value:2,max:2},ammunition:{value:1,max:3},grenadeRounds:["fragmentation"]}},
+    {name:"GLMag",type:"component",system:{personal:true,kind:"tripodMagazine",personalProfile:"grenadeLauncher",wearMode:"carried",durability:{value:1,max:1},ammunition:{value:3,max:3},grenadeRounds:["smoke","flash","fragmentation"],cost:100,weight:10}}
+  ]);
+  const gl=p.items.contents.find(i=>i.name==="GL"),glMag=p.items.contents.find(i=>i.name==="GLMag");
+  await p.update({"system.personalOperation":{kind:"tripodReload",owner:p.uuid,encounter:s.id,weapon:gl.id,magazine:glMag.id,member:0,at:20}});
+  assert.match(await finishTripodReload(p,p.system.personalOperation,s),/loaded 2 rounds/);
+  assert.deepEqual(gl.system.grenadeRounds,["fragmentation","smoke","flash"]);
+  assert.equal(glMag.system.grenadeRounds.length,1);
+
+  // fireTripod Deluxe cloudLinePenalty (-2 per cloud)
+  p.system.lastFired="";tr.system.lastFired="";
+  const smokeCloud=[{data:{kind:"smoke"},pose:{x:2.1,y:1.5,rotation:0},width:0.5,length:0.5,levels:new Set()}];
+  const rep=await fireTripod(p,{itemId:tr.id,targetUuid:tTok.uuid,phase:"dx1:1:1",tokenUuid:tok.uuid},s,gm,{
+    structuralDeps:()=>({tokenPose:poseOf,state:s}),
+    tokenFor:async()=>tok,
+    tokenPose:poseOf,
+    assertMovementComplete:async()=>{},
+    roadZones:()=>smokeCloud,
+    localState:()=>({}),
+    roll:rolls([[6,6],[3,3]]),
+    saveEncounter:async()=>{},
+    encounter:()=>s,
+    occupants:()=>[]
+  });
+  assert.match(rep,/"visibility":-2/);
+});
+
+test("grenades and grenade-box Deluxe delay 0, 10-phase flight, timer setting, launcher, and cargo take",async()=>{
+  const p=driver("Thrower");p.system.onFoot=true;game.actors.push(p);
+  await personalEquipment(p,"setupPersonal",{preset:"blastGrenade",grenadeDelay:0},dx({active:false}),gm);
+  const frag=p.items.contents.find(i=>i.system.kind==="personalGrenade");
+  assert.equal(frag.system.grenadeDelay,0);
+
+  const tok=token(p,100,100,0),gs=dx({participants:[p.uuid]});
+  game.scenes={get:id=>id===tok.parent.id?tok.parent:null};
+  const throwRep=await throwGrenade(p,{itemId:frag.id,x:3,y:1.5,phase:"dx1:1:1",tokenUuid:tok.uuid},gs,gm,{
+    tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],roll:rolls([[4,4]]),saveEncounter:async()=>{}
+  });
+  assert.equal(gs.grenades[0].landsAt,10);
+  assert.match(throwRep,/10 phases/);
+
+  // pickUpGrenade 10-phase flight
+  p.system.lastFired="";
+  gs.grenades=[{id:"g-live",actor:p.uuid,scene:tok.parent.id,level:tok.level,type:"fragmentation",fuse:"timer",status:"landed",position:{x:1.25,y:1.5},activatedAt:0,landsAt:0,detonatesAt:30}];
+  const pickRep=await pickUpGrenade(p,{grenadeId:"g-live",x:3,y:1.5,phase:"dx1:1:1",tokenUuid:tok.uuid},gs,gm,{
+    tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],roll:rolls([[4,4]]),saveEncounter:async()=>{}
+  });
+  assert.equal(gs.grenades[0].landsAt,10);
+  assert.match(pickRep,/10 phases/);
+
+  // setGrenadeTimer allows delay 0 in Deluxe and takes 10 phases
+  await personalEquipment(p,"setupPersonal",{preset:"blastGrenade",grenadeDelay:2},dx({active:false}),gm);
+  const frag2=p.items.contents.find(i=>i.id!==frag.id&&i.system.kind==="personalGrenade");
+  p.system.lastFired="";
+  const setRep=await setGrenadeTimer(p,{itemId:frag2.id,delay:0,phase:"dx1:1:1",tokenUuid:tok.uuid},gs,gm,{
+    tokenFor:async()=>tok,tokenPose:poseOf,assertMovementComplete:async()=>{}
+  });
+  assert.match(setRep,/10 phases/);
+  assert.equal(p.system.personalOperation.at,10);
+  assert.match(await finishGrenadeSetting(p,p.system.personalOperation,gs),/timer now 0 seconds/);
+  assert.equal(frag2.system.grenadeDelay,0);
+
+  // fireGrenadeLauncher uses 10-phase flight in Deluxe and accepts delay 0
+  const gunner=driver("Gunner"),van=vehicle("Van",gunner);
+  gunner.system.onFoot=false;gunner.system.seatedVehicle=van.uuid;van.system.crew=[{actorId:gunner.id,role:"gunner"}];
+  await van.createEmbeddedDocuments("Item",[
+    {name:"GL",type:"weapon",system:{kind:"grenadeLauncher",mount:"front",toHit:7,maxRange:20,ammunition:{value:2,max:2},grenadeRounds:["fragmentation","fragmentation:impact"],durability:{value:2,max:2}}},
+    {name:"Box",type:"component",system:{kind:"grenadeBox",location:"cargo",grenadeRounds:["fragmentation"],weight:12,spaces:1,cost:300,durability:{value:1,max:1}}}
+  ]);
+  const gl=van.items.contents.find(i=>i.system.kind==="grenadeLauncher"),box=van.items.contents.find(i=>i.system.kind==="grenadeBox");
+  game.actors.push(gunner,van);
+  const vTok=token(van,100,100,0),vs=dx({participants:[van.uuid]});
+  const glDeps={tokenFor:async()=>vTok,tokenPose:poseOf,assertMovementComplete:async()=>{},roadZones:()=>[],localState:()=>({}),crewActor:()=>gunner,vehicleArc:()=>true,requireWeaponMount:()=>{},aimingBonus:()=>0,saveEncounter:async()=>{}};
+  const glRep=await fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:1,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps);
+  assert.equal(vs.grenades[0].landsAt,10);
+  assert.equal(vs.grenades[0].detonatesAt,19);
+  assert.match(glRep,/10 phases/);
+  gunner.system.lastFired="";gl.system.lastFired="";
+  const glImpactRep=await fireGrenadeLauncher(van,{itemId:gl.id,person:gunner.id,x:1.25,y:0.2,delay:0,phase:"dx1:1:1",tokenUuid:vTok.uuid},vs,gm,glDeps);
+  assert.equal(vs.grenades[1].landsAt,10);
+  assert.equal(vs.grenades[1].detonatesAt,10);
+  assert.match(glImpactRep,/10 phases.*impact fuse/);
+
+  // takeGrenadeFromBox uses 10 phases in Deluxe
+  gunner.system.lastFired="";
+  assert.match(await takeGrenadeFromBox(gunner,{vehicleUuid:van.uuid,itemId:box.id,round:"fragmentation",phase:"dx1:1:1"},vs,gm,{assertMovementComplete:async()=>{}}),/10 phases/);
+  assert.equal(gunner.system.personalOperation.at,10);
+});
+
+test("grenade-obstacles structural blast resolves cleanly for Deluxe grenade records",async()=>{
+  const scene=token(driver("Obs"),100,100,0).parent;
+  const region={
+    id:"obs1",
+    documentName:"Region",
+    name:"Barrier",
+    levels:new Set(["base"]),
+    flags:{"ballistic-asphalt":{terrain:{kind:"fixedObstacle",dp:10},grenadeBlasts:[]}},
+    shapes:[{type:"rectangle",x:100,y:100,width:100,height:100}],
+    toObject(){return structuredClone({id:this.id,name:this.name,flags:this.flags,shapes:this.shapes});},
+    async update(patch){
+      for(const [k,v] of Object.entries(patch)){
+        const val=v?.constructor?.name==="ForcedReplacement"?v.value:v;
+        const parts=k.split(".");let cur=this;
+        for(let i=0;i<parts.length-1;i++)cur=cur[parts[i]]??={};
+        cur[parts.at(-1)]=structuredClone(val);
+      }
+      return this;
+    }
+  };
+  scene.regions={contents:[region],get:id=>id===region.id?region:null};
+  const reports=await blastFixedObstacles({id:"dx1:g1",type:"fragmentation",position:{x:1.5,y:1.5},level:"base"},scene,6,{scale:100,user:gm});
+  assert.equal(reports.length,1);
+  assert.match(reports[0],/Barrier: 6 structural damage, DP 10 to 4/);
+  assert.equal(region.flags["ballistic-asphalt"].terrain.dp,4);
+});
