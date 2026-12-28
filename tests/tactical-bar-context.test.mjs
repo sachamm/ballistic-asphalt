@@ -337,6 +337,80 @@ test("an actor pin cannot choose between visible and hidden linked counters",asy
   assert.equal((await get({ui})).actingToken.uuid,source.document.uuid);
 });
 
+test("actor-only pins reject hidden, secret and ambiguous counters before and after the canvas is ready (#920)",async()=>{
+  for(const ready of [false,true]) {
+    for(const field of ["hidden","isSecret"]) {
+      const {get,canvas,car,source}=setup();
+      canvas.ready=ready;
+      source.document[field]=true;
+      const input=await get({ui:{actingActorUuid:car.uuid}});
+      assert.equal(input.actor,null,`${field}, ready=${ready}`);
+      assert.equal(input.actingToken,null);
+    }
+    for(const isGM of [false,true]) {
+      const {get,canvas,car,source,scene}=setup(isGM);
+      canvas.ready=ready;
+      const duplicate={...source.document,id:"duplicate",uuid:"Scene.s.Token.duplicate"};
+      scene.tokens.set(duplicate.id,duplicate);
+      assert.equal((await get({ui:{actingActorUuid:car.uuid}})).actor,null,`ambiguous, GM=${isGM}, ready=${ready}`);
+    }
+    // The GM may use a hidden counter; a single visible counter stays usable.
+    const gm=setup(true);
+    gm.canvas.ready=ready;
+    gm.source.document.hidden=true;
+    assert.equal((await gm.get({ui:{actingActorUuid:gm.car.uuid}})).actor.uuid,gm.car.uuid);
+    const visible=setup();
+    visible.canvas.ready=ready;
+    const input=await visible.get({ui:{actingActorUuid:visible.car.uuid}});
+    assert.equal(input.actor.uuid,visible.car.uuid);
+    assert.equal(input.actingToken?.uuid??null,ready?visible.source.document.uuid:null);
+  }
+});
+
+test("actor-only pins check the bound scene while the canvas is missing or shows another scene (#920)",async()=>{
+  for(const view of [null,{ready:false,scene:null},{ready:true,scene:{id:"other",tokens:new Map()},tokens:{placeables:[],controlled:[]}}]) {
+    const {deps,car,source,scene}=setup();
+    deps.game.scenes=new Map([[scene.id,scene]]);
+    const get=createTacticalBarInput({...deps,getCanvas:()=>view});
+    const ui={actingActorUuid:car.uuid};
+    const single=await get({ui});
+    assert.equal(single.actor.uuid,car.uuid);
+    assert.equal(single.actingToken,null);
+    source.document.hidden=true;
+    assert.equal((await get({ui})).actor,null);
+    source.document.hidden=false;
+    const duplicate={...source.document,id:"duplicate",uuid:"Scene.s.Token.duplicate"};
+    scene.tokens.set(duplicate.id,duplicate);
+    assert.equal((await get({ui})).actor,null);
+    // A stale explicit counter never falls back to the actor pin.
+    scene.tokens.clear();
+    assert.equal((await get({ui})).actor.uuid,car.uuid);
+    assert.equal((await get({ui:{...ui,actingTokenUuid:source.document.uuid}})).actor,null);
+  }
+});
+
+test("an ended encounter's old scene and a deleted scene do not affect actor pins (#920)",async()=>{
+  for(const isGM of [false,true]) {
+    const {deps,state,car,source,scene}=setup(isGM);
+    const other={id:"other",tokens:new Map()};
+    deps.game.scenes=new Map([[scene.id,scene]]);
+    const get=createTacticalBarInput({...deps,getCanvas:()=>({ready:true,scene:other,tokens:{placeables:[],controlled:[]}})});
+    const ui={actingActorUuid:car.uuid};
+    source.document.hidden=true;
+    state.active=false;
+    // No pin is read without an encounter, whatever scene the last one used.
+    const ended=await get({ui});
+    assert.equal(ended.state.active,false);
+    assert.equal(ended.actor,null);
+    assert.equal(ended.scene.id,"other");
+    state.active=true;
+    deps.game.scenes=new Map();
+    const input=await get({ui});
+    assert.equal(input.actor.uuid,car.uuid);
+    assert.equal(input.actingToken,null);
+  }
+});
+
 test("missing participant resolution keeps firing closed without exposing the missing reference",async()=>{
   const {get,state,car,enemy}=setup();
   car.system.speed=enemy.system.speed=0;
