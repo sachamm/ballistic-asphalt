@@ -240,20 +240,31 @@ test("Rimehook can score six without interference and avoid the first blast via 
   const map = maps["cm-stop-rimehook"];
   const sockets = [9.5, 18, 26.5];
   const socket = p => sockets.find(x => Math.hypot(p.x - x, p.y - 21) <= 1.7);
-  for (const spawn of map.spawns) for (const side of [-1, 1]) {
-    const bends = [0, ...repeat(16), 45, 45, ...repeat(6), 45, 45, 45, 45, 30, 0, 0, 0, -30];
-    const {ends} = drive(map, spawn, repeat(15, 30), bends.map(a => a * side));
+  // Model the GM's solo tally. A direct hit at the middle socket suppresses that turn only.
+  function score(ends, directHits = [], firstTurn = 1) {
     let last, points = 0;
     const scores = [];
-    for (const [turn, p] of ends.entries()) {
+    for (const [index, p] of ends.entries()) {
+      const turn = firstTurn + index;
+      if (directHits.includes(turn) && Math.hypot(p.x - 18, p.y - 21) <= 3) continue;
       const x = socket(p);
       if (!x || x === last) continue;
       last = x;
       points += x === 18 ? 2 : 1;
-      scores.push([turn + 1, points]);
+      scores.push([turn, points]);
     }
-    assert.deepEqual(scores, [[6, 2], [8, 3], [12, 5], [15, 6]]);
-    assert(Math.hypot(ends[5].x - 18, ends[5].y - 21) <= 3);
+    return scores;
+  }
+  // The interrupted middle visit cannot unlock the last scored socket.
+  const visits = [9.5, 18, 9.5].map(x => ({x, y: 21}));
+  assert.deepEqual(score(visits, [16], 15), [[15, 1]]);
+  assert.deepEqual(score(visits, [], 15), [[15, 1], [16, 3], [17, 4]]);
+
+  for (const spawn of map.spawns) for (const side of [-1, 1]) {
+    const bends = [0, ...repeat(16), 45, 45, ...repeat(6), 45, 45, 45, 45, 30, 0, 0, 0, -30];
+    const {ends} = drive(map, spawn, repeat(15, 30), bends.map(a => a * side));
+    assert.deepEqual(score(ends), [[6, 2], [8, 3], [12, 5], [15, 6]]);
+    assert.deepEqual(score(ends, [6]), [[8, 1], [12, 3], [15, 4]]);
     const outer = [0, 45, 30, ...repeat(6), -30, -45].map(a => a * side);
     const alternate = drive(map, spawn, repeat(7, 30), outer);
     assert(Math.hypot(alternate.ends[5].x - 18, alternate.ends[5].y - 21) > 3.7);
