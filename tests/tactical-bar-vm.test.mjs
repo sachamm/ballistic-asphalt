@@ -507,7 +507,7 @@ test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
 test("Fire cards, salvo and override revalidation",()=>{
 	const d1=driverOf("d1","Gunner",{seatedVehicle:"Actor.v1"});
 	const car=carOf("v1","Rocket Car",{speed:30,spent:1,crew:[seat()]});
-	const items=[{id:"w1",type:"weapon",name:"Variable Rocket Pod",system:{mount:"front",ammunition:{value:6,max:6},variablePod:true,kind:"projectile"}}];
+	const items=[{id:"w1",type:"weapon",name:"Variable Rocket Pod",system:{mount:"front",durability:{value:1},ammunition:{value:6,max:6},variablePod:true,kind:"projectile"}}];
 	const salvo=new SalvoComposer({initialPrimary:{targetUuid:"Actor.t1",targetType:"body",side:"front",salvo:2}});
 	salvo.addGroup({targetUuid:"Actor.t2",count:2});
 	const ledger=new OverrideLedger();
@@ -527,7 +527,14 @@ test("Fire cards, salvo and override revalidation",()=>{
 	ok(ctx.tray.fire.weapons[0].disabled);
 	const ready=opts=>fire(opts).tray.fire.weapons[0].available;
 	equal(ctx.tray.fire.weapons[0].ammoLabel,"6/6");
-	ok(!ready({items:[{type:"weapon",system:{ammunition:{value:0,max:6}}}]}));
+	const gun=patch=>fire({items:[{type:"weapon",system:{...items[0].system,...patch}}]}).tray.fire.weapons[0];
+	const ammunition={value:0,max:6};
+	for(const patch of [{ammunition},{location:"cargo"},{durability:{value:0}}])ok(gun(patch).disabledReason);
+	const loaded=gun({ammunition,magazines:[{id:"m",ammunition:{value:4,max:6}}]});
+	ok(loaded.available);
+	equal(loaded.ammoLabel,"4/6");
+	const groups=[3,2,1].map(count=>({count}));
+	equal(fire({salvo:{enabled:true,groups}}).tray.fire.salvo.groups.map(g=>g.penaltyLabel).join(),"0,-3,-5");
 	ok(ready({salvoComposer:salvo}));
 	ok(!ready({salvo:{enabled:true,valid:false}}));
 	ok(!ready({targetSnapshot:{inArc:false}}));
@@ -541,6 +548,7 @@ test("Fire cards, salvo and override revalidation",()=>{
 	ok(html.includes('data-action="barJumpFromVehicle"'));
 	equal(ctx.tray.fire.salvo.enabled,true);
 	equal(ctx.tray.fire.salvo.groups.length,2);
+	equal(ctx.tray.fire.salvo.groups[1].offset,2);
 	equal(ctx.tray.fire.salvo.totalRockets,4);
 	equal(ctx.tray.fire.overrides.dirtyRevalidationRequired,true);
 	equal(ctx.tray.fire.overrides.notice,MAP_CHANGED_REVALIDATING_NOTICE);
@@ -609,25 +617,17 @@ test("Phase-end recovery matrix and phase 5 warning",()=>{
 	equal(reversed[1].key,"enc1:5");
 	equal(reversed[1].label,"Queued hit 1");
 	equal(hits({pendingHits:[pending[1]]})[0].key,"");
-	const matrix=[
-		{status:"fresh",confirm:false,discard:false,warn:false},
-		{status:"use",confirm:false,discard:false,warn:false},
-		{status:"debrisStarted",confirm:false,discard:false,warn:false},
-		{status:"fireDone",confirm:false,discard:false,warn:false},
-		{status:"discarded",confirm:false,discard:false,warn:false},
-		{status:"fireStarted",confirm:true,discard:true,warn:true},
-		{status:"damaged",confirm:false,discard:true,warn:true},
-		{status:"discarding",confirm:false,discard:true,warn:true}
-	];
-	for(const row of matrix) {
+	for(const status of ["fresh","use","debrisStarted","fireDone","discarded","fireStarted","damaged","discarding"]) {
+		const blocked=["fireStarted","damaged","discarding"].includes(status);
 		const ctx=bar({
 			state:baseState,user:gm,actor:car,participants:[car],
-			phaseDebrisStatusValue:row.status,activeTraySection:"gm-queue",trayOpen:true
+			phaseDebrisStatusValue:status,activeTraySection:"gm-queue",trayOpen:true
 		});
-		equal(ctx.tray.gmQueue.showConfirmPhaseEnd,row.confirm,`confirm for ${row.status}`);
-		equal(ctx.tray.gmQueue.showDiscardAndRerun,row.discard,`discard for ${row.status}`);
-		equal(ctx.tray.gmQueue.hasPhase5Warning,row.warn,`phase5 warning for ${row.status}`);
-		if(row.warn)equal(ctx.tray.gmQueue.phase5Warning,PHASE5_DISCARD_WARNING);
+		equal(ctx.tray.gmQueue.showConfirmPhaseEnd,status==="fireStarted",`confirm for ${status}`);
+		equal(ctx.tray.gmQueue.showDiscardAndRerun,blocked,`discard for ${status}`);
+		equal(ctx.tray.gmQueue.hasPhase5Warning,blocked,`phase5 warning for ${status}`);
+		if(blocked)equal(ctx.tray.gmQueue.phase5Warning,PHASE5_DISCARD_WARNING);
+		equal(ctx.tray.gmQueue.canAdvance,!blocked,status);
 		equal(ctx.tray.gmQueue.autoAdvance,false);
 	}
 

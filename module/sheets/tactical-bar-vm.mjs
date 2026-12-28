@@ -3,9 +3,11 @@
 // contextual Action Tray, docked panel/drawer slot, and space-recovery controls
 // (UI/UX Workbench Spec v10.1 §§2.1-2.5, 3.1-3.4, 4.2, 7.2; #888).
 import {computeTacticalBarLayout,computeRow1Folding,computeRow2Folding,computeExpandedDockPanel,resolveSpaceRecoveryControls} from "./tactical-bar-layout.mjs";
-import {ACTIVE_GATE_STATUSES,COMMAND_GATE_TIMEOUT_MS,ENCOUNTER_GATE_KEY,MAP_CHANGED_REVALIDATING_NOTICE,MODE_PRIORITY_ORDER,PHASE5_DISCARD_WARNING,REMOTE_GUIDANCE_CONTROL_REFUSAL,REMOTE_OPERATOR_PHYSICAL_REFUSAL,commandGateKey,isPhaseEndBlockingAction,phaseEndRecoveryControls,projectOccupantsAndOperator,remoteReceiverControlRefusal,resolveTacticalMode,serializeCollisionOverridePayload} from "./tactical-bar-state.mjs";
+import {ACTIVE_GATE_STATUSES,COMMAND_GATE_TIMEOUT_MS,ENCOUNTER_GATE_KEY,MAP_CHANGED_REVALIDATING_NOTICE,MODE_PRIORITY_ORDER,PHASE5_DISCARD_WARNING,REMOTE_GUIDANCE_CONTROL_REFUSAL,REMOTE_OPERATOR_PHYSICAL_REFUSAL,commandGateKey,phaseEndRecoveryControls,projectOccupantsAndOperator,remoteReceiverControlRefusal,resolveTacticalMode,serializeCollisionOverridePayload} from "./tactical-bar-state.mjs";
 import {actionFeedbackText,actionStatusLabel} from "./action-feedback.mjs";
 import {CONTROLLED_SKID_COSTS,HIDDEN_MOVER_NOTICE,brakeLadderFor,encounterActionDescriptors,movementWarnings,projectParticipantMovement,projectPhaseObligations} from "./view-models/encounter-actions.mjs";
+import {ammunitionSupply} from "../rules/ammunition.mjs";
+import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {refitStock} from "../rules/armor-type-change.mjs";
 import {installedWorking} from "../rules/equipment.mjs";
 import {pendingHitKey} from "../services/component-hits.mjs";
@@ -330,12 +332,17 @@ function buildMoveSection({actor,state,obligations,moveDraft={},descriptors=[],p
 function normalizeSalvoContext(salvoComposer,salvoInput,weapons=[]) {
   const composer=typeof salvoComposer?.toPayload==="function";
   const rows=composer?salvoComposer.groups:salvoInput?.groups;
-  const groups=(Array.isArray(rows)?rows:[]).map((g,idx,arr)=>({
-    index:idx+1,groupId:String(g.groupId??`salvo-${idx+1}`),isPrimary:idx===0||Boolean(g.isPrimary),
-    targetUuid:String(g.targetUuid??""),targetType:String(g.targetType??"body"),side:g.side??"",
-    count:Number(g.count??g.salvo??1),offset:Number(g.offset??idx),penaltyLabel:idx===0?"0":`-${idx}`,
-    canMoveUp:idx>1,canMoveDown:idx>0&&idx<arr.length-1
-  }));
+  let total=0;
+  const groups=(Array.isArray(rows)?rows:[]).map((g,idx,arr)=>{
+    const offset=total,count=Number(g.count??g.salvo??1);
+    total+=count;
+    return {
+      index:idx+1,groupId:String(g.groupId??`salvo-${idx+1}`),isPrimary:idx===0||Boolean(g.isPrimary),
+      targetUuid:String(g.targetUuid??""),targetType:String(g.targetType??"body"),side:g.side??"",
+      count,offset,penaltyLabel:String(-offset),
+      canMoveUp:idx>1,canMoveDown:idx>0&&idx<arr.length-1
+    };
+  });
   if(composer) {
     const v=typeof salvoComposer.validate==="function"?salvoComposer.validate(salvoInput?.validationOptions??{}):{valid:true,errors:[],invalidGroupIds:[],laserGuidanceEnabled:false};
     return {
@@ -347,7 +354,7 @@ function normalizeSalvoContext(salvoComposer,salvoInput,weapons=[]) {
   }
   if(salvoInput?.enabled) {
     return {
-      enabled:true,groups,totalRockets:Number(salvoInput.totalRockets??groups.reduce((s,g)=>s+g.count,0)),
+      enabled:true,groups,totalRockets:Number(salvoInput.totalRockets??total),
       maxRockets:Number(salvoInput.maxRockets??6),armedPick:salvoInput.armedPick??null,
       needsAimReview:Boolean(salvoInput.needsAimReview),valid:salvoInput.valid!==false&&!(salvoInput.errors?.length),
       errors:Array.isArray(salvoInput.errors)?salvoInput.errors:[],invalidGroupIds:Array.isArray(salvoInput.invalidGroupIds)?salvoInput.invalidGroupIds:[],
@@ -365,11 +372,16 @@ function normalizeOverrideContext(overrideLedger,overrideState) {
   return {hasOverrides:overrides.length>0,dirtyRevalidationRequired:dirty,notice:dirty?(snap.notice||MAP_CHANGED_REVALIDATING_NOTICE):"",overrides,staleFields};
 }
 
-function buildFireSection({items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false}) {
+function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false}) {
   const attackDesc=descriptors.find(d=>d.id==="attack"||d.id==="personalAttack")??null;
   const sourceWeapons=Array.isArray(weaponsInput)?weaponsInput:items.filter(item=>item?.type==="weapon").map((item,idx)=>{
-    const sys=item.system??{},ammo=Number(sys.ammunition?.value??0),maxAmmo=Number(sys.ammunition?.max??ammo);
-    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo,maxAmmo,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.variablePod),inArc:targetSnapshot?.inArc!==false,disabledReason:""};
+    const sys=item.system??{};
+    let feed,disabledReason="";
+    try{
+      if(sys.kind!=="laser")feed=ammunitionSupply(sys).ammunition;
+      if(actor?.type==="vehicle")disabledReason=vehicleWeaponFireBlocker({weapon:item,items,vehicle:actor.system,state})?.reason??"";
+    }catch(e){disabledReason=e.message;}
+    return {id:String(item.id??item._id??`weapon-${idx+1}`),name:String(item.name??`Weapon ${idx+1}`),mount:String(sys.mount??"front"),ammo:feed?.value,maxAmmo:feed?.max,toHit:sys.toHit??null,damage:String(sys.damage??""),isSalvoCapable:Boolean(sys.variablePod),inArc:targetSnapshot?.inArc!==false,disabledReason};
   });
   const overrides=normalizeOverrideContext(overrideLedger,overrideState);
   const volley=normalizeSalvoContext(salvoComposer,salvo,sourceWeapons);
@@ -475,7 +487,7 @@ function buildGmQueueSection({state=null,user={isGM:false},participants=[],phase
   }):[];
   const reconcileNotes=isGM?(Array.isArray(gmQueue.reconcileNotes)?gmQueue.reconcileNotes:(state?.reconcile??[])).map((r,i)=>({id:String(r.id??`reconcile-${i+1}`),label:String(r.summary??r.label??"Unreconciled action / hit")})):[];
   const activeLegacyConflicts=isGM?normalizeTextList(gmQueue.activeLegacyConflicts):[];
-  const canAdvance=Boolean(isGM&&active&&!nextBlock&&!isPhaseEndBlockingAction(phaseDebrisStatusValue,"next")&&!recovery.showConfirmPhaseEnd&&!recovery.showDiscardAndRerun);
+  const canAdvance=Boolean(isGM&&active&&!nextBlock&&!recovery.showDiscardAndRerun);
   const advanceNotice=canAdvance?"Ready to advance — Resolve damage & next phase":(nextBlock?.reason??(recovery.showConfirmPhaseEnd||recovery.showDiscardAndRerun?`Phase end paused at ${recovery.storedStep||recovery.status}.`:""));
   return {
     visible:isGM,recovery,showConfirmPhaseEnd:recovery.showConfirmPhaseEnd,showDiscardAndRerun:recovery.showDiscardAndRerun,
@@ -515,6 +527,7 @@ function buildRow2Verbs({jump,modeResult,descriptors=[],gmQueue,row2Folding,acto
   const pushVerb=(id,label,traySection,action="barOpenTraySection",{available=true,disabledReason="",primary=true,badge=""}={})=>{
     verbs.push({id,label,traySection,action,available,disabled:!available,disabledReason:sanitizeHiddenRepeat(disabledReason,hiddenBlocking),primary,badge});
   };
+  const offer=(id,label,sec=id,key=id)=>{const d=byId.get(key);pushVerb(id,label,sec,"barOpenTraySection",{available:Boolean(d?.available),disabledReason:d?.availability?.reason??""});};
   if(mode==="gm-recovery") {
     if(gmQueue.showConfirmPhaseEnd)pushVerb("confirmPhaseEnd","Confirm phase end","gm-queue","barConfirmPhaseEnd");
     if(gmQueue.showDiscardAndRerun)pushVerb("discardPhaseDebris","Discard & re-run","gm-queue","barDiscardPhaseDebris");
@@ -525,20 +538,19 @@ function buildRow2Verbs({jump,modeResult,descriptors=[],gmQueue,row2Folding,acto
     pushVerb("forcedResolve","Resolve forced state","forced");pushVerb("collision","Collision","collision");
   } else if(mode==="pending-push") {
     pushVerb("choosePushPivot",pendingPush?.pivotSaved?"Pivot saved":"Choose push pivot","collision");
-    pushVerb("move","Move","move","barOpenTraySection",{available:Boolean(byId.get("move")?.available),disabledReason:byId.get("move")?.availability?.reason??""});
+    offer("move","Move");
   } else if(mode==="on-foot") {
     for(const [id,label,sec,dId] of [["step","Step","on-foot","movePedestrian"],["fire","Fire","fire","personalAttack"],["grenade","Grenade","collision","throwGrenade"],["walkCycle","Walk cycle","on-foot","walkCycle"]]) {
-      const d=byId.get(dId);pushVerb(id,label,sec,"barOpenTraySection",{available:Boolean(d?.available),disabledReason:d?.availability?.reason??""});
+      offer(id,label,sec,dId);
     }
   } else if(mode==="fire") {
-    const fire=byId.get("attack"),speed=byId.get("speed");
-    pushVerb("fire","Fire","fire","barOpenTraySection",{available:Boolean(fire?.available),disabledReason:fire?.availability?.reason??""});
+    offer("fire","Fire","fire","attack");
     pushVerb("collision","Collision","collision");
-    pushVerb("speed","Speed","speed","barOpenTraySection",{available:Boolean(speed?.available),disabledReason:speed?.availability?.reason??""});
+    offer("speed","Speed");
     if(viewerIsGM)pushVerb("gmQueue","GM Queue","gm-queue");
   } else {
     for(const [id,label,sec,dId] of [["speed","Speed","speed","speed"],["move","Move","move","move"],["pivot","Pivot","move","pivot"],["fire","Fire","fire","attack"]]) {
-      const d=byId.get(dId);pushVerb(id,label,sec,"barOpenTraySection",{available:Boolean(d?.available),disabledReason:d?.availability?.reason??""});
+      offer(id,label,sec,dId);
     }
     pushVerb("collision","Collision","collision","barOpenTraySection",{primary:false});
   }
@@ -682,7 +694,7 @@ export function buildTacticalBarContext(input={}) {
       isOnFoot:defaultTraySection==="on-foot",isCollision:defaultTraySection==="collision",isGmQueue:defaultTraySection==="gm-queue",isForced:defaultTraySection==="forced",
       speed:buildSpeedSection({actor,items,state,speedDraft,descriptors:actionSummary.actions}),
       move:buildMoveSection({actor,state,obligations,moveDraft,descriptors:actionSummary.actions,phaseEndWaiting:Boolean(gmQueueContext.showConfirmPhaseEnd||gmQueueContext.showDiscardAndRerun),viewerIsGM:isGM,hiddenBlocking}),
-      fire:buildFireSection({items,weaponsInput:weapons,targetSnapshot,descriptors:actionSummary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(actionSummary.movementComplete)}),
+      fire:buildFireSection({actor,state,items,weaponsInput:weapons,targetSnapshot,descriptors:actionSummary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(actionSummary.movementComplete)}),
       onFoot,
       collision:buildCollisionSection({collision,pendingPush,pointPicker,viewerIsGM:isGM}),
       gmQueue:gmQueueContext,
