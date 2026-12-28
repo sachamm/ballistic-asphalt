@@ -488,9 +488,9 @@ export async function applyNeedleHit(person, hit, state) {
     active: true,
     encounter: state.id,
     drug: nextDrug,
-    // Another hit cannot cancel this turn's failed check or trigger a reroll.
-    ...(current?.active && current.encounter === state.id && current.actionBlocked
-      ? {actionBlocked: true, lastTurn: current.lastTurn} : {}),
+    // Another hit cannot cancel this turn's check or trigger a reroll.
+    ...(current?.active && current.encounter === state.id && current.lastTurn === state.turn
+      ? {actionBlocked: Boolean(current.actionBlocked), lastTurn: current.lastTurn} : {}),
     remaining,
     source: hit.cause ?? "needle weapon"
   };

@@ -83,6 +83,23 @@ for(const preset of ["divingGear","armoredDivingGear"])test("Deluxe four-hour se
 });
 
 for(const [previous,current,rate] of [[CLASSIC_RULESET,DELUXE_RULESET,10],[DELUXE_RULESET,CLASSIC_RULESET,5]]) {
+  test("partly used "+previous+" air retains its duration in "+current,async()=>{
+    setup({ruleset:previous});
+    const tank=await fit("divingGear");
+    await position("diving");await pass(3600);
+    const balance=tank.system.airPhases;
+    setRuleset(current);
+    assert.equal(aquaticPanel(person,saved).rows[0].seconds,10800);
+    assert.equal(tank.system.airPhases,balance);
+    assert.equal(rupture(tank.system,2,1,{ruleset:current}).airPhases,10*tank.system.airPhasesPerSecond);
+    await pass(10799);
+    assert.equal(aquaticPanel(person,saved).rows[0].seconds,1);
+    assert.match(await pass(1),/no tank air/);
+    await position("dry");await gear("refill",{itemId:tank.id});
+    assert.equal(tank.system.airPhasesPerSecond,rate);
+    assert.equal(aquaticPanel(person,saved).rows[0].seconds,14400);
+  });
+
   test("after ending "+previous+", tank setup, elapsed time and refill use "+current,async()=>{
     setup({ruleset:previous});
     token(person,0,0,0);canvas.scene=scene;
@@ -100,6 +117,8 @@ for(const [previous,current,rate] of [[CLASSIC_RULESET,DELUXE_RULESET,10],[DELUX
 
     await command("start");
     setRuleset(previous);
+    // An untagged legacy tank still follows the frozen encounter edition.
+    delete tank.system.airPhasesPerSecond;
     assert.equal(aquaticPanel(person,saved).rows[0].seconds,14400);
     assert.equal(tank.system.airPhases,14400*rate);
   });

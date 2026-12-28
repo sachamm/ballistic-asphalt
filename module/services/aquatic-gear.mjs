@@ -2,7 +2,7 @@
 import {sledItem} from "../rules/personal-storage.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {personalLoad} from "../rules/personal-equipment.mjs";
-import {deployedSled,sledThrottle,aquaticItem,gearWorn,divingGear,lifeJacket,wornTank,wornJacket,jacketInterval,waterTime,tankPhases} from "../rules/aquatic-gear.mjs";
+import {deployedSled,sledThrottle,aquaticItem,gearWorn,divingGear,lifeJacket,wornTank,wornJacket,jacketInterval,waterTime,fullTank,tankRate} from "../rules/aquatic-gear.mjs";
 import {characterSkill} from "../rules/characters.mjs";
 import {COMPENDIUM_PUBLICATION,breathHoldStatus,characterBodyWeight,compendiumSkillSource,swimStatus,waterEncumbranceGE} from "../rules/compendium-skills.mjs";
 import {requireAllowedSource} from "../rules/publications.mjs";
@@ -46,7 +46,7 @@ export function characterSwimProfile(actor,ruleset=worldRuleset()) {
 
 export function aquaticPanel(actor,state) {
   const system=actor.system,items=actor.items.contents,gear=items.filter(aquaticItem);
-  const ruleset=waterRuleset(state),perTurn=phasesPerTurn(ruleset);
+  const ruleset=waterRuleset(state);
   const compendium=compendiumSwimming(),trained=swimmer(actor);
   const mode=system.waterExposure?.mode??"dry";
   if(!gear.length&&mode==="dry"&&!(compendium&&trained))return null;
@@ -65,7 +65,7 @@ export function aquaticPanel(actor,state) {
     breathEmpty:Boolean(system.waterExposure?.breathEmpty),
     protection:jacket?(interval?trained?"Roll every minute. Drowning on 2.":"Hourly drowning check for the GM.":"No drowning check in these conditions."):"",
     rows:gear.map(item=>({id:item.id,name:item.name,worn:gearWorn(item,system),armor:item.system.kind==="personalArmor",
-      tank:divingGear(item),leaking:item.system.leaking,seconds:Number(((item.system.airPhases??0)/perTurn).toFixed(2))}))};
+      tank:divingGear(item),leaking:item.system.leaking,seconds:Number(((item.system.airPhases??0)/tankRate(item.system,ruleset)).toFixed(2))}))};
 }
 
 export async function waterGear(actor,payload,state,user,{roll,requireEncounter,phaseKey}) {
@@ -131,9 +131,9 @@ export async function waterGear(actor,payload,state,user,{roll,requireEncounter,
   if(!user.isGM||state.active)throw new Error("The GM advances water time and services tanks between encounters.");
   if(payload.job==="refill"&&divingGear(unit)) {
     if(gearWorn(unit,system)&&system.waterExposure?.mode!=="dry"&&system.waterExposure?.mode)throw new Error("Service the tank ashore.");
-    const capacity=tankPhases({ruleset:waterRuleset(state)});
-    await savePerson(actor,{items:[itemPatch(unit,{"system.airPhases":capacity,"system.leaking":false})]},
-      ()=>unit.system.airPhases===capacity&&!unit.system.leaking,"restored tank");
+    const {airPhases,airPhasesPerSecond}=fullTank(waterRuleset(state));
+    await savePerson(actor,{items:[itemPatch(unit,{"system.airPhases":airPhases,"system.airPhasesPerSecond":airPhasesPerSecond,"system.leaking":false})]},
+      ()=>unit.system.airPhases===airPhases&&unit.system.airPhasesPerSecond===airPhasesPerSecond&&!unit.system.leaking,"restored tank");
     return actor.name+": serviced tank recorded.";
   }
   if(payload.job!=="time")throw new Error("Choose a water action.");

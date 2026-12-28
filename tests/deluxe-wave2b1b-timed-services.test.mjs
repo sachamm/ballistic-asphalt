@@ -208,6 +208,8 @@ test("Deluxe needle failure blocks equipment independently of concussion until t
   state.turn++;
   assert.match((await check(12))[0],/may act this turn/);
   assert.equal(controlsAvailable(person.system,{ruleset}),true);
+  await applyNeedleHit(person,hit,state);
+  assert.deepEqual(await check(7),[]);
   state.turn++;
   await check(7);
   assert.equal(controlsAvailable(person.system,{ruleset}),false);

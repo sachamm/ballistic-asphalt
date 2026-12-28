@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {gearWorn,divingGear,tankPhases} from "../rules/aquatic-gear.mjs";
+import {gearWorn,divingGear,fullTank} from "../rules/aquatic-gear.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {isAvCrossbow,isFireBomb} from "../rules/dueltrack-weapons.mjs";
 import {requireAllowedPreset,requireAllowedSource} from "../rules/publications.mjs";
@@ -75,7 +75,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     await removePersonItem(actor,item);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
   const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
-  if(divingGear(preset))preset.system.airPhases=tankPhases({ruleset:worldRuleset()});
+  if(divingGear(preset))Object.assign(preset.system,fullTank(worldRuleset()));
   if(preset.system.kind==="personalGrenade"&&!isFireBomb(preset)) {
     const wantImpact=payload.impactFuse===true||payload.grenadeFuse==="impact";
     const wantRadio=payload.radioTrigger===true||payload.grenadeFuse==="radio";
