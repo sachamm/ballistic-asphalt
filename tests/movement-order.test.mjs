@@ -101,7 +101,7 @@ test("a skid that slows a holding vehicle gives it the choice again at its new s
   await quick.hold();await slow.go();await slow.go();
   quick.actor.system.turnState.crash={kind:"skid",total:5,distance:0.75,deceleration:10,tireDamage:"0",firePenalty:-6,followup:0,travelHeading:0,notBefore:0};
   await command("crash",quick.actor,{tokenUuid:quick.counter.uuid});assert.equal(quick.actor.system.speed,60);
-  await assert.rejects(third.go(),/Bravo is at the same speed/);assert.equal(status(quick).hold,true);
+  await assert.rejects(third.go(),/Bravo is at the same speed/);assert.match(status(quick).own,/moves now or lets them go first\.$/);
   await quick.hold();await third.go();
 });
 
@@ -142,11 +142,11 @@ test("only someone who controls the vehicle can hold it",async()=>{
 
 test("the phase panel names the choice and offers it only to the driver who has it",async()=>{
   const [slow,quick]=await fight(["Alpha",40,2],["Bravo",40,6]);
-  assert.match(status(slow).own,/still has 1″ to move, after Bravo\.$/);assert.equal(status(slow).hold,false);
-  assert.match(status(quick).own,/better reflexes than Alpha at this speed, so it moves now or lets them go first\.$/);assert.equal(status(quick).hold,true);
+  assert.match(status(slow).own,/still has 1″ to move, after Bravo\.$/);
+  assert.match(status(quick).own,/better reflexes than Alpha at this speed, so it moves now or lets them go first\.$/);
   assert.deepEqual(status(quick).lines.slice(0,2),["Next to move: Bravo (1″ left).","Then: Alpha (1″ left)."]);
   await quick.hold();
-  assert.equal(status(quick).hold,false);assert.match(status(quick).own,/let the others at its speed go first, and may still move at any time\.$/);
+  assert.match(status(quick).own,/let the others at its speed go first, and may still move at any time\.$/);
   assert.match(status(slow).own,/^This vehicle is next to move/);
 });
 

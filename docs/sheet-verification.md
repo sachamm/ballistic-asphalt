@@ -620,6 +620,10 @@ open. The rules profile and existing conformance limitations remain unchanged.
 
 ## Movement and hazard command explanations
 
+The speed, movement and crash controls described here moved to the Tactical Bar
+(#951). The bar shows the same reasons from the same rule modules; Resolve hazard
+and Continue special maneuver stay on the vehicle sheet.
+
 A #36 slice explains why a vehicle's movement or hazard command would be
 refused. During an encounter, the record sheet shows a sentence beside the
 control when a vehicle-, driver- or phase-level rule blocks it. The sentence
@@ -850,6 +854,9 @@ explained refusal. No live Foundry render, screen-reader announcement or
 human/AT check was done.
 
 ## GM encounter-control explanations
+
+The vehicle sheet's copies of these buttons moved to the Tactical Bar (#951); the
+character sheet keeps its own until Slice 2 of the redesign.
 
 For the GM, the character and vehicle sheets explain a refused **Start scene
 encounter**, **Resolve damage & next phase** or **End encounter** before the

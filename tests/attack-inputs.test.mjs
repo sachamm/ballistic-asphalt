@@ -16,8 +16,7 @@ for(const [action,options,expected]of [
   ["personalAttack",{targetType:"tire"},["personalModifier","personalTire"]],
   ["personalAttack",{targetType:"searchlight"},["personalModifier","personalSearchlight"]],
   ["personalAttack",{targetType:"turret"},["personalModifier"]],
-  ["automatic",{targetType:"ground"},[]],
-  ["move",{targetType:"tire"},["distance"]]
+  ["automatic",{targetType:"ground"},[]]
 ])test(`numeric input scope for ${action} ${JSON.stringify(options)}`,()=>assert.deepEqual(attackNumberKeys(action,options),expected));
 
 const input=(value,validity={valid:true,badInput:false})=>({value,validity,validationMessage:"Value is outside the allowed range.",matches:()=>false});
@@ -49,11 +48,6 @@ for(const key of ["pedestrianSpeed","exitSquareX","exitSquareY"])test(`${key} ne
   assert.match(attackNumberError(input("0",{valid:false,badInput:false}),key),/outside/);
 });
 
-test("speed has its own required numeric group without attack/aiming dependence",()=>{
-  assert.deepEqual(attackNumberGroup("speed"),["speed"]);assert.deepEqual(attackNumberKeys("speed",{hasAim:false,targetType:"ground"}),["speed"]);assert.match(attackNumberError(input(""),"speed"),/enter a value/);assert.match(attackNumberError(input(""),"speed",{incomplete:true}),/previous entry was incomplete/);
-  for(const value of ["0","2.5","-2.5","300","-300"])assert.equal(attackNumberError(input(value),"speed"),null);
-  for(const value of ["302.5","-302.5","1"])assert.match(attackNumberError(input(value,{valid:false,badInput:false}),"speed"),/Value is outside/);
-});
 test("an intentionally empty modifier remains zero while native badInput is rejected",()=>{
   for(const key of ["modifier","personalModifier"]) {
     assert.equal(attackNumberError(input(""),key),null);

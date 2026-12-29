@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // UI admission for existing consumed numeric controls, not combat eligibility.
-import {MOVEMENT_NUMBERS,movementNumberKeys} from "./movement-inputs.mjs";
 export const PERSONAL_INJURY_DEFAULT="ordinary";
 export const PERSONAL_INJURY_KINDS=Object.freeze([
   {value:"ordinary",label:"Ordinary injury"},
@@ -14,7 +13,6 @@ export function personalInjuryKindView(value=PERSONAL_INJURY_DEFAULT){
   return {options:[...(chosen?[]:[{value:"",label:"Choose an injury kind",selected:true}]),...PERSONAL_INJURY_KINDS.map(option=>({...option,selected:option===chosen}))],summary:chosen?`Selected injury kind: ${chosen.label}`:"Choose an injury kind."};
 }
 export const ATTACK_NUMBERS={
-  ...MOVEMENT_NUMBERS,
   modifier:{label:"Additional attack modifier",blankZero:true},
   tire:{label:"Target tire number"},
   searchlightNumber:{label:"Target searchlight number"},
@@ -28,7 +26,6 @@ export const ATTACK_NUMBERS={
   throwOffset:{label:"Throw target height (feet)",blankZero:true},
   grenadeModifier:{label:"Grenade modifier",blankZero:true},
   grenadeDelay:{label:"Grenade timer (seconds)"},
-  speed:{label:"New speed (mph)"},
   difficulty:{label:"Hazard difficulty"},
   injuryAmount:{label:"Incoming damage before protection"},
   pedestrianSpeed:{label:"Running speed (mph)"},
@@ -36,16 +33,15 @@ export const ATTACK_NUMBERS={
   exitSquareY:{label:"Exit square Y (tabletop inches)"}
 };
 
-const GROUPS={attack:["modifier","tire","searchlightNumber","groundX","groundY"],areaSweep:["modifier"],fireGrenadeLauncher:["groundX","groundY","modifier","grenadeDelay"],personalAttack:["personalModifier","personalTire","personalSearchlight"],fireTripod:["personalModifier","personalTire"],operateSearchlight:["modifier"],throwGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],throwOutGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],pickUpGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],firePersonalGrenadeLauncher:["grenadeX","grenadeY","grenadeModifier","grenadeDelay"],setGrenadeTimer:["grenadeDelay"],speed:["speed"],hazard:["difficulty"],injurePerson:["injuryAmount"],move:Object.keys(MOVEMENT_NUMBERS),pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"],jumpFromVehicle:["exitSquareX","exitSquareY"]};
+const GROUPS={attack:["modifier","tire","searchlightNumber","groundX","groundY"],areaSweep:["modifier"],fireGrenadeLauncher:["groundX","groundY","modifier","grenadeDelay"],personalAttack:["personalModifier","personalTire","personalSearchlight"],fireTripod:["personalModifier","personalTire"],operateSearchlight:["modifier"],throwGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],throwOutGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],pickUpGrenade:["grenadeX","grenadeY","throwOffset","grenadeModifier"],firePersonalGrenadeLauncher:["grenadeX","grenadeY","grenadeModifier","grenadeDelay"],setGrenadeTimer:["grenadeDelay"],hazard:["difficulty"],injurePerson:["injuryAmount"],pedestrianPace:["pedestrianSpeed"],disembark:["exitSquareX","exitSquareY"],jumpFromVehicle:["exitSquareX","exitSquareY"]};
 export function attackNumberGroup(action) {return [...(GROUPS[action]??[])];}
 
-export function attackNumberKeys(action,{targetType,hasAim=true,kind,pace,exitAutomatic=false,fuse}={}) {
+export function attackNumberKeys(action,{targetType,hasAim=true,pace,exitAutomatic=false,fuse}={}) {
   // An impact-fused launcher round ignores the timer, so its input is not validated.
   if(["firePersonalGrenadeLauncher","fireGrenadeLauncher"].includes(action)&&fuse==="impact")return attackNumberGroup(action).filter(key=>key!=="grenadeDelay");
   if(action==="pedestrianPace")return pace==="run"?["pedestrianSpeed"]:[];
   if(action==="disembark"||action==="jumpFromVehicle")return exitAutomatic?[]:attackNumberGroup(action);
-  if(action==="move")return movementNumberKeys(kind);
-  if(["throwGrenade","throwOutGrenade","pickUpGrenade","firePersonalGrenadeLauncher","setGrenadeTimer","speed","hazard","injurePerson","operateSearchlight","areaSweep","fireGrenadeLauncher"].includes(action))return attackNumberGroup(action);
+  if(["throwGrenade","throwOutGrenade","pickUpGrenade","firePersonalGrenadeLauncher","setGrenadeTimer","hazard","injurePerson","operateSearchlight","areaSweep","fireGrenadeLauncher"].includes(action))return attackNumberGroup(action);
   if(["personalAttack","fireTripod"].includes(action)&&["ground","building","lamppost"].includes(targetType))return ["personalModifier","grenadeX","grenadeY"];
   if(action==="fireTripod")return ["personalModifier",...(targetType==="tire"?["personalTire"]:[])];
   if(action==="personalAttack")return ["personalModifier",...(targetType==="tire"?["personalTire"]:targetType==="searchlight"?["personalSearchlight"]:[])];

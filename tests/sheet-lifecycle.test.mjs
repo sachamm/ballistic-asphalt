@@ -256,7 +256,7 @@ test("token-targeted sheet commands reject ambiguous selection before submitting
   const {sheet,input}=namedFixture();await sheet._onRender({},{});input.value="Local";input.dispatchEvent(new Event("input"));const {state,a,b}=targetFixture();state.targeted=[a,b];sheet._sceneTargetState=()=>state;
   const query=sheet.element.querySelector;sheet.element.querySelector=selector=>['[data-input="exitSquareX"]','[data-input="exitSquareY"]'].includes(selector)?{value:"",validity:{badInput:false,valid:true},matches:()=>false}:query(selector);
   const errors=[],prior=globalThis.ui;globalThis.ui={notifications:{error:message=>errors.push(message)}};
-  try{for(const action of ["personalAttack","meleeAttack","usePortableExtinguisher","collision","door","board","disembark","startVehicle","stopVehicle"])await sheet._command(action);assert.equal(errors.length,9);assert(errors.every(message=>message.includes("Choose one visible")));assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local");}
+  try{for(const action of ["personalAttack","meleeAttack","usePortableExtinguisher","door","board","disembark","startVehicle","stopVehicle"])await sheet._command(action);assert.equal(errors.length,8);assert(errors.every(message=>message.includes("Choose one visible")));assert.deepEqual(sheet.events,[]);assert.equal(sheet.document.name,"Original");assert.equal(sheet._recordDrafts.entries.get("name").value,"Local");}
   finally{globalThis.ui=prior;}
 });
 
@@ -909,76 +909,6 @@ for(const edit of ["typing","selection only"])test(`unnamed text ${edit} during 
 });
 for(const userFocus of [false,true,"same"])test(`deferred unnamed selection ${userFocus?"yields to newer focus "+userFocus:"restores after late BODY focus recovery"}`,async()=>{
   const {sheet,input,details}=renderFixture(),body={isConnected:true},dom={body,activeElement:body};let value="fresh";Object.assign(input,{dataset:{input:"equipmentSearch"},type:"text",id:"late-equipment-search",isConnected:true,parentElement:details,selectionStart:0,selectionEnd:0,focus(){dom.activeElement=input;},setSelectionRange(start,end,direction){this.selectionStart=start;this.selectionEnd=end;this.selectionDirection=direction;}});details.parentElement=sheet.element;Object.defineProperty(input,"value",{get:()=>value,set:next=>{value=String(next);input.selectionStart=input.selectionEnd=value.length;}});sheet.element.ownerDocument=dom;sheet.element.querySelector=selector=>selector==="#late-equipment-search"?input:null;sheet._controlValues=new Map([["equipmentSearch","Cached query"]]);sheet._detailsState=new Map([["Movement",true]]);sheet._recordSelection={selector:"#late-equipment-search",start:2,end:6,direction:"backward"};sheet._recordFocus={selector:"#late-equipment-search",expected:body};let release;sheet.waitForRender=new Promise(resolve=>{release=resolve;});const rendering=sheet._onRender({},{});assert.equal(details.open,true);assert(sheet._recordSelection);const other={isConnected:true};if(userFocus)dom.activeElement=other;if(userFocus==="same"){dom.activeElement=input;input.setSelectionRange(4,9,"forward");}release();await rendering;assert.equal(sheet._recordSelection,null);if(userFocus==="same"){assert.equal(dom.activeElement,input);assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[4,9,"forward"]);}else if(userFocus){assert.equal(dom.activeElement,other);assert.deepEqual([input.selectionStart,input.selectionEnd],[12,12]);}else{assert.equal(dom.activeElement,input);assert.deepEqual([input.selectionStart,input.selectionEnd,input.selectionDirection],[2,6,"backward"]);}
-});
-
-test("the collision control maps sideswipe direction and the rammer confirmation to the command payload",()=>{
-  const previousUser=game.user;game.user={targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
-  try {
-    for(const [direction,opposite]of [["auto","auto"],["same",false],["opposite",true],["","auto"]]) for(const checked of [false,true]) {
-      const values={collision:"auto",collisionSideA:"auto",collisionSideB:"left",collisionDirection:direction},boxes={collisionRammerConfirmed:{checked}};
-      const sheet=new BallisticActorSheet(),calls=[];sheet._controlValues=new Map([["collisionRammerConfirmed",checked]]);
-      sheet.element={querySelector:selector=>{const key=/data-input="([^"]+)"/.exec(selector)?.[1];return boxes[key]??(key in values?{value:values[key]}:null);}};
-      sheet._command=(...args)=>calls.push(args);
-      sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet);
-      // No new-impact override exists; the rammer confirmation applies to one submission.
-      assert.deepEqual(calls,[["collision",{targetUuid:"Scene.s.Token.target",type:"auto",sideA:"auto",sideB:"left",opposite,rammerConfirmed:checked}]]);
-      assert.equal(boxes.collisionRammerConfirmed.checked,false);assert.equal(sheet._controlValues.get("collisionRammerConfirmed"),false,"a cached render cannot re-tick it");
-      assert.equal(typeof calls[0][1].opposite==="boolean",direction==="same"||direction==="opposite");
-    }
-  } finally {game.user=previousUser;}
-});
-
-test("the collision preview shows the command's plan or refusal for the current selection and follows its changes",async()=>{
-  const {collisionPreview}=await import("../module/services/gameplay.mjs");
-  const previousUser=game.user;game.user={...previousUser,targets:{first:()=>({document:{uuid:"Scene.s.Token.target"}})}};
-  try {
-    const values={collision:"t-bone",collisionSideA:"front",collisionSideB:"left",collisionDirection:"same"},box={checked:true},preview={textContent:""},listeners=[];
-    const group={addEventListener:(type,listener,options)=>listeners.push([type,listener,options])};
-    const sheet=new BallisticActorSheet();sheet.document={name:"Preview car",type:"vehicle",uuid:"Actor.preview",items:{contents:[]},system:{speed:0}};sheet._tokenUuid=()=>"Scene.s.Token.source";
-    sheet.element={querySelector:selector=>selector==="[data-collision-preview]"?preview:selector==="[data-collision-group]"?group:selector==='[data-input="collisionRammerConfirmed"]'?box:(key=>key in values?{value:values[key]}:null)(/data-input="([^"]+)"/.exec(selector)?.[1])};
-    assert.deepEqual(sheet._collisionSelection(),{targetUuid:"Scene.s.Token.target",type:"t-bone",sideA:"front",sideB:"left",opposite:false});
-    const signal=new AbortController().signal;sheet._bindCollisionPreview({signal});
-    const expected=()=>collisionPreview(sheet.document,{tokenUuid:"Scene.s.Token.source",...sheet._collisionSelection(),rammerConfirmed:box.checked}).text;
-    assert.ok(preview.textContent);assert.equal(preview.textContent,expected());
-    // A change anywhere in the collision group refreshes it; previewing never ticks the rammer box off.
-    assert.deepEqual(listeners.map(([type,,options])=>[type,options.signal]),[["change",signal]]);
-    preview.textContent="stale";values.collisionDirection="opposite";listeners[0][1]();
-    assert.equal(preview.textContent,expected());assert.equal(box.checked,true);
-    // Target, source and counter changes reach it through the scene refreshes; resolving clears the rammer box and refreshes it even if refused.
-    const refreshed=[];sheet._refreshCollisionPreview=()=>refreshed.push(box.checked);
-    sheet.element.querySelector=(base=>selector=>selector==="[data-scene-target]"||selector==="[data-scene-source]"?null:base(selector))(sheet.element.querySelector);
-    for(const method of ["_refreshSceneTargets","_refreshSceneSources"]){const body=BallisticActorSheet.prototype[method].toString();assert.match(body,/this\._refreshCollisionPreview\(\);\s*\}$/,`${method} refreshes the preview`);}
-    sheet._controlValues=new Map();sheet._command=async()=>{throw new Error("refused");};
-    await assert.rejects(sheet.constructor.DEFAULT_OPTIONS.actions.collision.call(sheet),/refused/);
-    assert.deepEqual(refreshed,[false],"refreshed once, after the rammer box was cleared");
-  } finally {game.user=previousUser;}
-});
-
-test("a planned collision is drawn on the canvas while the GM panel is open and removed when it closes or the sheet closes",async()=>{
-  const {clearCollisionOverlay}=await import("../module/sheets/collision-overlay.mjs");
-  const previous={canvas:globalThis.canvas,PIXI:globalThis.PIXI,Hooks:globalThis.Hooks,user:game.user};game.user={targets:{first:()=>undefined}};
-  const graphics=[],controls={children:[],addChild(child){child.parent=this;this.children.push(child);}};
-  globalThis.PIXI={Graphics:class{constructor(){this.destroyed=false;this.children=[];graphics.push(this);}lineStyle(){}moveTo(){}lineTo(){}beginFill(){}drawCircle(){}endFill(){}addChild(child){this.children.push(child);}destroy(){this.destroyed=true;controls.children.splice(controls.children.indexOf(this),1);this.parent=null;}},Text:class{constructor(text){this.text=text;this.position={set(){}};}}};
-  globalThis.canvas={ready:true,scene:{id:"s"},controls};globalThis.Hooks={on:()=>0,off(){}};
-  try {
-    const overlay={sceneId:"s",faces:[{vehicle:"A",side:"front",closed:false,points:[{x:0,y:0},{x:50,y:0}]},{vehicle:"B",side:"right",closed:false,points:[{x:0,y:0},{x:50,y:0}]}],contact:{x:25,y:0},label:"t-bone"};
-    const details={open:true,listeners:[],addEventListener(type,listener){this.listeners.push([type,listener]);}},preview={textContent:"",closest:selector=>selector==="details"?details:null};
-    const group={closest:selector=>selector==="details"?details:null,addEventListener(){}};
-    const sheet=new BallisticActorSheet();sheet.document={name:"Preview car",type:"vehicle",uuid:"Actor.preview"};sheet._tokenUuid=()=>"Scene.s.Token.source";
-    let plan={ready:true,text:"Planned t-bone.",overlay};sheet._collisionPreview=()=>plan;
-    sheet.element={querySelector:selector=>selector==="[data-collision-preview]"?preview:selector==="[data-collision-group]"?group:null,querySelectorAll:()=>[]};
-    sheet._bindCollisionPreview({});
-    assert.equal(preview.textContent,"Planned t-bone.");assert.equal(controls.children.length,1,"drawn while the panel is open");
-    assert.deepEqual(details.listeners.map(([type])=>type),["toggle"]);
-    // Closing the panel removes it; opening it again draws it.
-    details.open=false;details.listeners[0][1]();assert.equal(controls.children.length,0);
-    details.open=true;details.listeners[0][1]();assert.equal(controls.children.length,1);
-    // A refusal (the selection or target changed) removes it.
-    plan={ready:false,text:"Position the counters at actual contact."};sheet._refreshCollisionPreview();assert.equal(controls.children.length,0);
-    plan={ready:true,text:"Planned t-bone.",overlay};sheet._refreshCollisionPreview();assert.equal(controls.children.length,1);
-    // Closing the sheet removes it.
-    sheet.isEditable=false;await sheet.close();assert.equal(controls.children.length,0);assert.ok(graphics.every(graphic=>graphic.destroyed));
-  } finally {clearCollisionOverlay();globalThis.canvas=previous.canvas;globalThis.PIXI=previous.PIXI;globalThis.Hooks=previous.Hooks;game.user=previous.user;}
 });
 
 test("the fixed-obstacle control maps its inputs and explains an unavailable obstacle with the command's refusal",async()=>{
