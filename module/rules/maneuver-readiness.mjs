@@ -27,7 +27,7 @@ export function specialContinuationBlocker({vehicle,state,ruleset=state?.rules?.
   const wrecked=destroyed(vehicle);if(wrecked)return wrecked;
   const local=phaseTurnState(vehicle.turnState,state),operation=local.special;
   if(!operation)return blocker("No special maneuver is pending.");
-  if(local.crash)return blocker("Resolve the pending crash instead.","Use Resolve next crash movement; resolving a crash ends the special maneuver.");
+  if(local.crash)return blocker("Resolve the pending crash instead.","Use Resolve forced state in the Tactical Bar; resolving a crash ends the special maneuver.");
   if(operation.notBefore>phaseStamp(state,ruleset))return blocker("Continue in the next phase with movement.","A special maneuver continues at most once per phase, and not in the phase where it began.");
   if(remaining(vehicle,state,local,ruleset)<=0)return blocker("Continue in the next phase with movement.",CHART_REMEDY);
   return null;

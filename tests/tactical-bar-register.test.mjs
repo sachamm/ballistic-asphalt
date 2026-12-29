@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afterEach,test} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {registerTacticalBar} from "../module/sheets/tactical-bar-register.mjs";
 
 const before={game:globalThis.game,ui:globalThis.ui};
@@ -85,10 +86,16 @@ test("a player's drag of an encounter counter is refused and a saved change drop
   assert.equal(f.bar.ui.preview,null);
 });
 
-test("opening the bar from a sheet or a macro never closes one that is open",async()=>{
+test("the vehicle sheet's button opens the bar, and never closes one that is open",async()=>{
   const f=setup({active:true});
   await f.api.showBar();assert.equal(f.api.isOpen(),true);
   await f.api.showBar();assert.equal(f.api.isOpen(),true);
   const early=setup({isGM:false});
   assert.equal(await early.api.showBar(),null);assert.match(early.notes[0],/when the GM starts an encounter/);
+
+  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const pointer=/<div[^>]*data-tactical-bar-pointer>.*?<\/div>/s.exec(template)[0];
+  assert.match(pointer,/<button type="button" data-action="openTacticalBar">/);
+  for(const action of ["speed","move","preview","clearPreview","crash","skipMovement","holdMovement","takeControl"])
+    assert(!template.includes(`data-action="${action}"`),`${action} is played from the bar`);
 });

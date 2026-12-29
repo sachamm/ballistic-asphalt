@@ -9,7 +9,7 @@ import {characterUsesWeightEncumbrance,characterWeightLoadout,weightSpeedPenalty
 import {SUNDAY_DRIVERS_PUBLICATION} from "../rules/sunday-drivers-gm.mjs";
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
-const LOCAL_INPUT_CODES={__proto__:null,move:"movement-input",speed:"speed-input",hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
+const LOCAL_INPUT_CODES={__proto__:null,hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {surgeHeld} from "../rules/surge-protector.mjs";
 import {powerSupplyRefusal,rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
 import {TRUCK_STOP_SOURCE,luxurySeatSources,truckStopRechargeCost} from "../rules/truck-stop.mjs";
@@ -19,7 +19,7 @@ import {gasEngineOf,LASER_BATTERY} from "../rules/gasoline.mjs";
 import {plantPrice} from "../rules/construction.mjs";
 import {METAL_FINISHES} from "../rules/metal-finish.mjs";
 import {showCollisionOverlay,clearCollisionOverlay} from "./collision-overlay.mjs";
-import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, previewMove, clearPreview, movementPreviewFeedback, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, vehicleWaterNames, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview, tokenPose } from "../services/gameplay.mjs";
+import { requestAction, requestGmQueryReport, usesGmQuery, encounter, phaseKey, designFor, obstacleChoices, openCoverHere, pedestrianTerrainHere, liveGrenadeChoices, takeoffMarkerAngle, collisionPreview, fixedObstaclePreview, tokenPose } from "../services/gameplay.mjs";
 import {obstacleCarryContext} from "./obstacle-availability.mjs";
 import {stopDetails} from "../services/hit-store.mjs";
 import {mayAddEquipment,mayRemoveEquipment} from "../services/wheelguards.mjs";
@@ -35,16 +35,13 @@ function recordFieldLocked(document,path,user) {
 }
 const partStatsLocked=(document,user)=>document.documentName==="Item"&&!user?.isGM&&builtVehicle(document.parent);
 import {carriedStatus,obstacleCorrections,locatedChoices,locatedCorrections,offEncounterScene,NO_OBSTACLE_IN_REACH} from "../services/obstacle-carrying.mjs";
-import {movementPreviewText} from "./movement-preview.mjs";
-import {movementAvailabilityContext} from "./movement-availability.mjs";
-import {controllerId,substituteOf,takeControlView} from "../rules/substitute-driver.mjs";
+import {controllerId,substituteOf} from "../rules/substitute-driver.mjs";
 import {driverSwitch,secondDriver,secondDriverId} from "../rules/second-driver.mjs";
 import {bodyFreezerPanel} from "../services/body-freezer.mjs";
 import {secondPlantPanel} from "../services/second-plant.mjs";
 import {maneuverCommandContext} from "./maneuver-availability.mjs";
 import {actionReportView,actionFeedbackText} from "./action-feedback.mjs";
 import {ATTACK_NUMBERS,attackNumberGroup,attackNumberKeys,attackNumberError,grenadeActionLabels,PERSONAL_INJURY_DEFAULT,PERSONAL_INJURY_KINDS,personalInjuryKindView} from "./attack-inputs.mjs";
-import {MOVEMENT_NUMBERS,movementNumberKeys,movementValueError,movementInputPayload,movementInputView} from "./movement-inputs.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
 import {itemActionLabels} from "./item-labels.mjs";
 import {deploymentLinkContext} from "./deployment-links.mjs";
@@ -156,7 +153,6 @@ import {turretElevationText} from "./turret-elevation.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {BURNED_WRECK} from "../rules/burned-wreck.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
-import {OVERSPEED_SOURCE} from "../rules/plant-overspeed.mjs";
 import {alarmCharge,antiTheft,motorRunning} from "../rules/anti-theft.mjs";
 import {responseWeapon,laserWeb,webChoice,webMechanism,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
 import {worldPublications} from "../services/publications.mjs";
@@ -721,7 +717,6 @@ function recordSheet(Base) {
         startVehicle: function() {return this._command("startVehicle",this._boardingInput());},
         stopVehicle: function() {return this._command("stopVehicle",this._boardingInput());},
         campaignTransaction: function() {return this._command("campaignTransaction",{kind:this._input("transactionKind"),amount:this._input("transactionAmount",true),personalUse:this.element.querySelector('[data-input="personalUse"]').checked});},
-        speed: function() {return this._command("speed",{speed:this._input("speed",true),...(this._checked("pushPlant")?{pushPlant:true}:{})});},
         jettisonSidecar: function() {return this._command("jettisonSidecar",{person:this._input("firer")});},
         cycleBladePass: function() {return this._command("cycleBladePass",{targetUuid:game.user.targets.first()?.document.uuid});},
         switchDriver: function(event,target) {return this._command("switchDriver",{person:target.dataset.person});},
@@ -730,7 +725,7 @@ function recordSheet(Base) {
         freezeBody: function(event,target) {return this._command("freezeBody",{itemId:target.dataset.itemId,person:target.closest("li").querySelector("[data-body]")?.value??""});},
         thawBody: function(event,target) {return this._command("thawBody",{itemId:target.dataset.itemId});},
         assignSecondDriver: function(event,target) {return this._command("assignSecondDriver",{itemId:target.dataset.itemId,person:target.closest("section").querySelector("[data-second-driver]")?.value??""});},
-        takeControl: function() {return this._command("takeControl",{person:this._input("substitute")});},
+        openTacticalBar: function() {return game.ballisticAsphalt.openTacticalBar();},
         hazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true)});},
         jumpTakeoff: function() {return this._command("jumpTakeoff",{angle:jumpAngleValue(this.element.querySelector(`[data-input="jumpAngle"]`)),...(input=>input?{drop:input.value}:{})(this.element.querySelector(`[data-input="jumpDrop"]`)),tokenUuid:this._tokenUuid()||undefined});},
         smallTreeHazard: function() {return this._command("hazard",{difficulty:this._input("difficulty",true),smallTree:true});},
@@ -746,24 +741,11 @@ function recordSheet(Base) {
         edgeCornerClear: function() {return this._command("edgeCornerClear",{});},
         edgeLandingClear: function() {return this._command("edgeLandingClear",{});},
         cycleFallMark: function() {return this._command("cycleFallMark",{});},
-        evenOut: function() {return this._command("evenOut",{dx:this._input("evenOutX",true),dy:this._input("evenOutY",true)});},
         conditions: function() {return this._command("conditions",{surface:this._input("conditionSurface"),weather:this._input("conditionWeather"),bank:this._input("conditionBank")});},
-        move: function() {return this._command("move",this._moveInput());},
         turnIntoSkid: function() {return this._command("move",{kind:"turnIntoSkid",distance:1});},
-        crash: function() {return this._command("crash");},
         recoverSpin: function() {return this._command("recoverSpin");},
         continueSpecial: function() {return this._command("continueSpecial");},
         conformPivot: function(event,target) {return this._command("conformPivot",{contact:target.dataset.contact,pivot:target.closest("[data-push-pivot]").querySelector("select").value});},
-        holdMovement: function() {return this._command("holdMovement");},
-        skip: function() {return this._command("skipMovement");},
-        preview: async function() {
-          if(this._closing||!this.rendered)return;
-          const attempt=this._movementPreviewAttempt={};this._movementInputPreviewError=undefined;
-          if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Preview choices replaced. Preview again.",{origin:this.id});
-          try{const payload=this._moveInput();this._validateAttackInputs("move",payload);const tokenUuid=this.document.type==="vehicle"?this._requireSourceCounter():this._tokenUuid();await previewMove(this.document,{...payload,tokenUuid,phase:phaseKey(encounter())},game.user,{origin:this.id,isCurrent:()=>this._movementPreviewAttempt===attempt&&this.rendered&&!this._closing&&this.isEditable&&this._rulesSupported!==false&&this._tokenUuid()===tokenUuid});}
-          catch(error){if(error.code==="movement-input"&&this._movementPreviewAttempt===attempt&&this.rendered&&!this._closing){clearPreview(error.message,{origin:this.id,status:"rejected"});this._movementInputPreviewError={attempt,message:error.message};this._refreshMovementPreview();const status=this.element?.querySelector("[data-movement-preview]");if(!(error.fieldPresented&&this._actionControlsWritable())&&!(status?.textContent.includes(error.message)&&this._focusErrorControl(status)))ui.notifications.error(error.message);}/* Other rejections supply shared preview/source feedback. */}
-        },
-        clearPreview: function() {this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;clearPreview("Preview cleared. No movement committed.",{status:"cleared"});this._refreshMovementPreview();},
         install: function() {return this._command("preset",{preset:this._input("preset")});},
         loadStockDesign: function() {return this._command("stockDesign",{design:this._input("stockDesign")});},
         addBeamBattery: function() {return this._command("beamBattery");},
@@ -1045,12 +1027,9 @@ function recordSheet(Base) {
         for(const input of this.element?.querySelectorAll("input[name],select[name],textarea[name]")??[])if(permitted.has(input.name)&&this._recordDrafts?.entries.has(input.name)&&input.checkValidity&&!input.checkValidity()){this._recordInvalidFields??=new Set();this._recordInvalidFields.add(input.name);this._markRecordSaveFailure({});input.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
       }
       this._closing=true;
-      this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;
       this._recordFocus=null;this._recordSelection=null;
       this._renderGeneration=(this._renderGeneration??0)+1;
       this._controlListeners?.abort();this._recordEarlyListeners?.abort();
-      if(this._movementPreviewHook!==undefined){Hooks.off("ballisticAsphaltMovementPreview",this._movementPreviewHook);this._movementPreviewHook=undefined;}
-      if(this.document?.uuid&&movementPreviewFeedback(this.document.uuid,{origin:this.id}))clearPreview("Preview closed. Preview again before committing.",{origin:this.id});
       clearCollisionOverlay({origin:this.id});
       for(const [event,id]of this._sceneTargetHooks??[])Hooks.off(event,id);
       this._sceneTargetHooks=undefined;
@@ -1058,8 +1037,6 @@ function recordSheet(Base) {
       this._sceneSourceHooks=undefined;
       for(const [event,id]of this._actionFeedbackHooks??[])Hooks.off(event,id);
       this._actionFeedbackHooks=undefined;
-      for(const [event,id]of this._movementAvailabilityHooks??[])Hooks.off(event,id);
-      this._movementAvailabilityHooks=undefined;
       for(const [event,id]of this._utilityHelpHooks??[])Hooks.off(event,id);
       this._utilityHelpHooks=undefined;
       for(const [event,id]of this._phaseStatusHooks??[])Hooks.off(event,id);
@@ -1445,7 +1422,7 @@ function recordSheet(Base) {
       return {...this._sceneTargetState(),actorUuid:this.document?.uuid,boundUuid:this.document?.token?.uuid,choice:this._sourceChoice,grid:globalThis.canvas?.scene?.grid,
         permitted:Boolean(this.isEditable&&supported&&this.document?.testUserPermission?.(game.user,"OWNER"))};
     }
-    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","ejectPods","obstacleCollision","ditchFall","rubbleCollision","evenOut","crash","continueSpecial","operateSearchlight","detonateMines","detonateBomb","areaSweep","fireGrenadeLauncher"].includes(action);}
+    _usesSceneSource(action) {return this.document?.type==="vehicle"&&["move","attack","collision","cycleBladePass","ejectPods","obstacleCollision","ditchFall","rubbleCollision","continueSpecial","operateSearchlight","detonateMines","detonateBomb","areaSweep","fireGrenadeLauncher"].includes(action);}
     // Fixed obstacles on the selected source counter's scene and level. When
     // none is listed the control is disabled with the command's own refusal;
     // the help repeats the refusals the command gives before any dice.
@@ -1498,19 +1475,9 @@ function recordSheet(Base) {
       if(request&&this._lastActionRequest!==request)return requireSceneSource(this._sceneSourceState(),expectedUuid);
       this._sourceError=undefined;this._sourceErrorKind=undefined;
       try{const uuid=requireSceneSource(this._sceneSourceState(),expectedUuid);this._refreshSceneSources();return uuid;}
-      catch(error){this._sourceError=error.message;this._sourceErrorKind=error.code;this._refreshSceneSources();if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter unavailable. Choose a counter and preview again.",{origin:this.id});this._refreshMovementPreview();if(!request){const select=this.element?.querySelector("[data-scene-source]");this._focusErrorControl(select&&!select.disabled?select:this.element?.querySelector("[data-scene-source-status]"));}throw error;}
+      catch(error){this._sourceError=error.message;this._sourceErrorKind=error.code;this._refreshSceneSources();if(!request){const select=this.element?.querySelector("[data-scene-source]");this._focusErrorControl(select&&!select.disabled?select:this.element?.querySelector("[data-scene-source-status]"));}throw error;}
     }
 
-    _movementPreviewText() {
-      const permitted=this.isEditable&&this._rulesSupported!==false&&this.document?.testUserPermission?.(game.user,"OWNER")!==false;
-      if(!permitted)return "Movement preview is unavailable for this record.";
-      try{validateRulesContext(this.document?.system?.rules);}catch{return "Movement preview is unavailable for this record.";}
-      if(this._movementInputPreviewError?.attempt===this._movementPreviewAttempt&&this._movementInputPreviewError)return movementPreviewText({status:"rejected",message:this._movementInputPreviewError.message});
-      if(this.document?.type==="vehicle"&&!this._tokenUuid())return `${sceneSourceView(this._sceneSourceState()).status} No movement preview available.`;
-      const feedback=this.document?.uuid?movementPreviewFeedback(this.document.uuid,{tokenUuid:this._tokenUuid(),origin:this.id}):null;
-      if(feedback?.status==="ready"&&(!globalThis.canvas?.ready||canvas.scene?.id!==feedback.sceneId))return "Open the vehicle's scene and preview again.";
-      return movementPreviewText(feedback);
-    }
     _tripMassInput() {
       const input=this.element?.querySelector('[data-input="tripMass"]');if(!input||input.matches(":disabled"))return;
       const mass=Number(input.value);
@@ -1529,20 +1496,6 @@ function recordSheet(Base) {
       const input=this.element?.querySelector('[data-input="tripMass"]');if(!input)return;
       this._refreshTripMassError();input.addEventListener("input",()=>{this._tripMassError="";this._refreshTripMassError();this._controlValues??=new Map();this._controlValues.set("tripMass",input.value);},options);
     }
-    _refreshMovementPreview() {
-      const status=this.element?.querySelector("[data-movement-preview]");if(!status)return;
-      const text=this._movementPreviewText();if(status.textContent!==text)status.textContent=text;
-    }
-    _bindMovementPreview(options) {
-      if(!this.element?.querySelector("[data-movement-preview]"))return;
-      this._refreshMovementPreview();
-      this.element.addEventListener("input",event=>{
-        const key=event.target?.dataset?.input;
-        if(event.target?.name||["maneuver","distance","angle","drift","skid","road"].includes(key)){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Movement choices changed. Preview again.",{origin:this.id});this._refreshMovementPreview();}
-      },options);
-      if(this._movementPreviewHook===undefined)this._movementPreviewHook=Hooks.on("ballisticAsphaltMovementPreview",()=>{if(!this._closing&&this.rendered)this._refreshMovementPreview();});
-    }
-
     _refreshSceneTargets() {
       const select=this.element?.querySelector("[data-scene-target]");if(!select)return;
       const focused=select.ownerDocument.activeElement===select;
@@ -1639,7 +1592,6 @@ function recordSheet(Base) {
       if(status&&status.textContent!==view.status)status.textContent=view.status;
       // Another source counter: the takeoff angle follows its marker again.
       if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._jumpAngleEdited=false;this._controlValues?.delete("jumpAngle");}
-      if(this._sourceKnown&&this._lastSourceUuid!==view.uuid){this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});}
       this._sourceKnown=true;this._lastSourceUuid=view.uuid;
       if(focused&&select.disabled)status?.focus();
       this._refreshFixedObstacles();
@@ -1735,14 +1687,12 @@ function recordSheet(Base) {
       const select=this.element?.querySelector("[data-scene-source]");if(!select)return;
       this._refreshSceneSources();
       select.addEventListener("change",()=>{
-        this._movementPreviewAttempt=undefined;this._movementInputPreviewError=undefined;
         try{this._sourceChoice=chooseSceneSource(select.value,this._sceneSourceState());this._sourceError=undefined;this._sourceErrorKind=undefined;}
         catch(error){this._sourceError=error.message;this._sourceErrorKind="source-choice";}
-        if(movementPreviewFeedback(this.document?.uuid,{origin:this.id}))clearPreview("Source counter changed. Preview again.",{origin:this.id});
-        this._refreshSceneSources();this._refreshMovementPreview();
+        this._refreshSceneSources();
       },options);
       if(this._sceneSourceHooks)return;
-      const schedule=()=>{if(this._sceneSourceRefreshQueued)return;this._sceneSourceRefreshQueued=true;queueMicrotask(()=>{this._sceneSourceRefreshQueued=false;if(!this._closing&&this.rendered){this._refreshSceneSources();this._refreshMovementPreview();}});};
+      const schedule=()=>{if(this._sceneSourceRefreshQueued)return;this._sceneSourceRefreshQueued=true;queueMicrotask(()=>{this._sceneSourceRefreshQueued=false;if(!this._closing&&this.rendered){this._refreshSceneSources();}});};
       this._sceneSourceHooks=["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken","updateActor","updateUser","updateScene","createRegion","updateRegion","deleteRegion"].map(event=>[event,Hooks.on(event,schedule)]);
     }
 
@@ -1772,8 +1722,8 @@ function recordSheet(Base) {
           if(event.target.validity.badInput)this._attackBadInputs.add(key);else this._attackBadInputs.delete(key);
           if(["exitSquareX","exitSquareY"].includes(key))for(const field of attackNumberGroup("disembark"))this._attackInputErrors?.delete(field);
         }
-        else if(["targetType","personalTarget","maneuver","pedestrianPace"].includes(key)) {
-          for(const field of attackNumberGroup(key==="pedestrianPace"?"pedestrianPace":key==="maneuver"?"move":key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
+        else if(["targetType","personalTarget","pedestrianPace"].includes(key)) {
+          for(const field of attackNumberGroup(key==="pedestrianPace"?"pedestrianPace":key==="personalTarget"?"personalAttack":"attack"))this._attackInputErrors?.delete(field);
         } else return;
         this._controlValues??=new Map();this._controlValues.set(key,event.target.value);
         this._recordSelection=null;
@@ -1787,13 +1737,13 @@ function recordSheet(Base) {
       for(const key of group)this._attackInputErrors.delete(key);
       const hasAim=["personalAttack","fireTripod"].includes(action)||action==="attack"&&this._usesSceneTarget("attack",{...payload,targetType:"body"});
       const exitAutomatic=["disembark","jumpFromVehicle"].includes(action)&&group.every(key=>{const input=this.element?.querySelector(`[data-input="${key}"]`);return input&&!input.matches(":disabled")&&input.value.trim()===""&&!input.validity.badInput&&!this._attackBadInputs.has(key);});
-      const keys=attackNumberKeys(action,{targetType:payload.targetType,hasAim,kind:payload.kind,pace:payload.pace,exitAutomatic,fuse:payload.fuse});
+      const keys=attackNumberKeys(action,{targetType:payload.targetType,hasAim,pace:payload.pace,exitAutomatic,fuse:payload.fuse});
       let first;
       for(const key of keys) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
         const missing=["driver-input","hazard-input","injury-input"].includes(LOCAL_INPUT_CODES[action])&&(!input||input.matches(":disabled"));
-        const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)}))||(action==="move"&&input&&!input.matches(":disabled")?movementValueError(payload.kind,key,Number(input.value)):null);
+        const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)}));
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
       if(first&&["disembark","jumpFromVehicle"].includes(action))for(const key of group)if(!this._attackInputErrors.has(key))this._attackInputErrors.set(key,"Exit square: complete both coordinates, or clear both to use automatic placement.");
@@ -1840,26 +1790,6 @@ function recordSheet(Base) {
       return true;
     }
 
-    _bindMovementInputs(options) {
-      const select=this.element?.querySelector('[data-input="maneuver"]');if(!select)return;
-      const refresh=()=>{
-        const writable=this._actionControlsWritable(),view=movementInputView(select.value,{writable}),active=this.element.ownerDocument?.activeElement;
-        let displaced=false;
-        for(const key of Object.keys(MOVEMENT_NUMBERS)){
-          const input=this.element.querySelector(`[data-input="${key}"]`);if(!input)continue;
-          for(const attribute of ["min","max","step"]){const value=view.fields[key][attribute];if(value===undefined)input.removeAttribute(attribute);else input.setAttribute(attribute,String(value));}
-          const reenabled=input.disabled&&!view.fields[key].disabled;input.disabled=view.fields[key].disabled;
-          if(input===active&&input.matches(":disabled"))displaced=true;
-          const cached=this._controlValues?.get(key);if(reenabled&&!input.matches(":disabled")&&cached!==undefined&&input.value!==String(cached))input.value=cached;
-        }
-        const hint=this.element.querySelector("[data-movement-input-help]");if(hint&&hint.textContent!==view.hint)hint.textContent=view.hint;
-        const label=this.element.querySelector("[data-movement-angle-label]");if(label&&label.textContent!==view.angleLabel)label.textContent=view.angleLabel;
-        this._refreshAttackErrors();
-        if(displaced)this._focusErrorControl(writable&&!select.matches(":disabled")?select:hint);
-      };
-      refresh();select.addEventListener("input",refresh,options);
-    }
-
     _refreshActionFeedback() {
       const status=this.element?.querySelector("[data-action-status]");if(!status)return;
       const view=this._actionFeedbackView(),button=this.element.querySelector('[data-action="viewActionReport"]');
@@ -1867,25 +1797,6 @@ function recordSheet(Base) {
       if(status.textContent!==view.text)status.textContent=view.text;
       this._actionFeedbackAnnounced=view.text;
       if(button){const focused=this.element.ownerDocument?.activeElement===button;button.disabled=!view.canOpen;if(focused&&button.disabled)status.focus();}
-    }
-    // The assigned driver is a separate Actor. Its health and effects feed the
-    // movement explanations, so re-render when an update changes them.
-    // Malformed crew data yields no driver; the service reports it when a command is sent.
-    _assignedDriver() {
-      if(this.document?.system?.guidance?.senderId)return guidanceOperator(this.document,encounter());
-      try{const id=controllerId(this.document?.system);return id?game.actors?.get(id)??null:null;}
-      catch{return null;}
-    }
-    // Water Regions under this vehicle's counter, for the water-maneuver note.
-    _waterNames() {
-      try{const uuid=this._tokenUuid();return uuid?vehicleWaterNames(foundry.utils.fromUuidSync(uuid)):[];}
-      catch{return [];}
-    }
-    _movementAvailabilityView(state=encounter()) {
-      const document=this.document;
-      const view=document?.documentName==="Actor"&&document.type==="vehicle"&&this._rulesSupported!==false&&state?.active&&state.participants?.includes(document.uuid)?movementAvailabilityContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,items:document.items.contents,driver:this._assignedDriver(),state,water:this._waterNames()}):{};
-      this._movementAvailabilitySignature=JSON.stringify(view);
-      return view;
     }
     // The "This phase" panel: who moves next, what is still due and what
     // blocks the phase. Other participants' records change without rendering
@@ -1922,7 +1833,6 @@ function recordSheet(Base) {
       const set=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
       set(panel.querySelector("[data-phase-title]"),view.title);
       const own=panel.querySelector("[data-phase-own]");set(own,view.own);if(own)own.hidden=!view.own;
-      const hold=panel.querySelector("[data-phase-hold]");if(hold)hold.hidden=!view.hold;
       const list=panel.querySelector("[data-phase-lines]");
       if(list)list.replaceChildren(...view.lines.map(text=>{const item=list.ownerDocument.createElement("li");item.textContent=text;return item;}));
     }
@@ -1939,19 +1849,6 @@ function recordSheet(Base) {
       this._phaseStatusHooks=[["updateActor",Hooks.on("updateActor",actor=>{if(actor&&concerns(actor))refresh();})]];
       // The names a player sees follow the tokens they can see.
       if(!game.user.isGM)for(const event of ["canvasReady","canvasTearDown","visibilityRefresh","sightRefresh","createToken","updateToken","deleteToken","controlToken"])this._phaseStatusHooks.push([event,Hooks.on(event,refresh)]);
-    }
-    _bindMovementAvailability() {
-      if(this._movementAvailabilityHooks||this.document?.type!=="vehicle")return;
-      const refresh=actor=>{
-        if(this._closing||!this.rendered||!actor||actor.id!==this._assignedDriver()?.id||this._movementAvailabilityQueued)return;
-        this._movementAvailabilityQueued=true;
-        queueMicrotask(()=>{
-          this._movementAvailabilityQueued=false;if(this._closing||!this.rendered)return;
-          const before=this._movementAvailabilitySignature;
-          if(JSON.stringify(this._movementAvailabilityView())!==before)this.render();
-        });
-      };
-      this._movementAvailabilityHooks=[["updateActor",Hooks.on("updateActor",refresh)]];
     }
     // A character sheet's ignition explanations describe the vehicle the
     // character occupies; ignition commands update only that vehicle, so
@@ -2047,13 +1944,10 @@ function recordSheet(Base) {
       this._bindSweepCandidates({signal:early.signal});
       this._bindSceneSources({signal:early.signal});
       this._bindCollisionPreview({signal:early.signal});
-      this._bindMovementPreview({signal:early.signal});
       this._bindTripMass({signal:early.signal});
       this._bindActionFeedback();
-      this._bindMovementAvailability();
       this._bindPhaseStatus();
       this._bindUtilityHelp();
-      this._bindMovementInputs({signal:early.signal});
       this._bindAttackInputs({signal:early.signal});
       this._bindReloadInputs({signal:early.signal});
       this._restoreRecordSelection({deferIfInactive:true});
@@ -2068,14 +1962,11 @@ function recordSheet(Base) {
       this._bindSweepCandidates(listenerOptions);
       this._bindSceneSources(listenerOptions);
       this._bindCollisionPreview(listenerOptions);
-      this._bindMovementPreview(listenerOptions);
       this._bindTripMass(listenerOptions);
       this._bindArmorPurchase(listenerOptions);
       this._bindActionFeedback();
-      this._bindMovementAvailability();
       this._bindPhaseStatus();
       this._bindUtilityHelp();
-      this._bindMovementInputs(listenerOptions);
       this._bindAttackInputs(listenerOptions);
       this._bindReloadInputs(listenerOptions);
       this._bindActionControlDrafts(listenerOptions);
@@ -2289,7 +2180,7 @@ function recordSheet(Base) {
       if(!["vehicle","driver"].includes(this.document?.type)||this._rulesSupported===false||!this.isEditable)return [];
       return sweepCasualtyViews({state,actorUuid:this.document.uuid,user:game.user,owns:uuid=>foundry.utils.fromUuidSync(uuid)?.testUserPermission?.(game.user,"OWNER")===true,nameOf:uuid=>foundry.utils.fromUuidSync(uuid)?.name,prefix:`${this.id}-sweep`});
     }
-    _moveInput() {const kind=this._input("maneuver");return movementInputPayload(kind,Object.fromEntries(movementNumberKeys(kind).map(key=>[key,this._input(key,true)])));}
+
     _boardingInput() {return {targetUuid:game.user.targets.first()?.document.uuid,side:this._input("boardingSide"),harness:this.element.querySelector('[data-input="boardingHarness"]').checked};}
     _usesSceneTarget(action,payload) {
       if(action==="attack"&&payload.targetType==="ground")return Boolean(payload.burstReference);
@@ -2477,8 +2368,6 @@ function recordSheet(Base) {
         actionStatusHeadingId:`${this.id}-action-status-heading`,
         actionStatusText:this._actionFeedbackView().text,
         sweepCasualties:this._sweepCasualtyViews(state),maxFallInches:MAX_FALL_INCHES,attackErrorPrefix:`${this.id}-attack-error`,attackInputErrors:this._attackErrorView(),
-        movementInputs:movementInputView(this._controlValues?.get("maneuver"),{writable:this._actionControlsWritable()}),
-        ...this._movementAvailabilityView(state),
         sceneTargetHelpId: `${this.id}-scene-target-help`,sceneTargetStatusId: `${this.id}-scene-target-status`,
         salvoOptions:vehicle&&active&&inspector?sceneTokenCandidates(this._sceneTargetState()):[],
         sceneTargets:vehicle||document.type==="driver"?sceneTargetView(this._sceneTargetState()):null,
@@ -2492,7 +2381,6 @@ function recordSheet(Base) {
         tripWritable:this.isEditable&&this._rulesSupported&&!tripError&&!state.active&&!tripPending,
         tripBlocked:state.active?"Record a new departure between encounters.":tripPending?"Resolve or review the pending maneuver/crash before recording a new departure.":"",
         editable: this.isEditable&&this._rulesSupported,
-        movementPreviewStatusId:`${this.id}-movement-preview`,movementPreviewHelpId:`${this.id}-movement-preview-help`,movementPreviewText:this._movementPreviewText(),
         name: document.name,
         notes: document.system.notes,
         waterChoices,
@@ -2751,7 +2639,7 @@ function recordSheet(Base) {
         falling:vehicle?fallingSummary(document.system.turnState.falling):null,
         spinStop:vehicle&&document.system.turnState.special?.kind==="tStop"&&document.system.turnState.special.fromSpin===true,
         specialManeuver:vehicle?(document.system.turnState.special?.kind==="bootlegger"?"Bootlegger reversal":document.system.turnState.special?.kind==="tStop"?"Sideways stop":null):null,
-        maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state,gm:game.user.isGM}):null,
+        maneuverCommandHelp:vehicle&&this._rulesSupported!==false?maneuverCommandContext({sheetId:this.id,vehicle:document.system,vehicleUuid:document.uuid,state}):null,
         // While another vehicle may push this one, its driver picks the corner it turns about (Classic pp. 19-20).
         pushPivots:vehicle&&active&&this.isEditable?pushesAgainst(state.collisionContacts,document.uuid,state).filter(entry=>entry.choices.length>1).map(entry=>({key:entry.key,rammer:foundry.utils.fromUuidSync(entry.rammer)?.name??"another vehicle",options:entry.choices.map(value=>({value,label:PIVOT_LABELS[value],selected:value===entry.pivot}))})):[],
         tiresBurning:vehicle&&burningTires(document.system).length>0,
@@ -2765,7 +2653,6 @@ function recordSheet(Base) {
           return {index,label:tire.label,type:[tireLabel(spec.tire),...options].join(", "),value:tire.value,max:tire.max,
             burning:tire.burning===true,burningTitle:tire.burning?"Put out":"Set alight",fireButton:tire.burning===true||(!tire.missing&&!tire.wheelLost&&tire.value>0),missing:tire.missing,wheelLost:tire.wheelLost,stripped:spec.tire==="plasticCore"&&!tire.wheelLost&&tireStripped(tire)};
         }):[],
-        takeControl:vehicle?takeControlView(document.system,id=>game.actors.get(id),{gm:game.user.isGM,uuid:document.uuid}):null,
         crew:vehicle?document.system.crew.map((member,index)=>({position:index+1,id:member.actorId,name:game.actors.get(member.actorId)?.name??"Missing crew record",role:member.role})):[],
         // Players run refit on their own cars (Sacha, 2026-12-24): the owner sees the service and purchase controls, with
         // their own characters as mechanics; the GM sees every character and the GM-only corrections.
@@ -2862,8 +2749,6 @@ function recordSheet(Base) {
                 return mechanism?(raised?"Raise":mechanism.lowerLabel)+" "+mechanism.name:"unavailable mechanism";
               })].join(", ")};
         }):[],
-        canPushPlant:vehicle&&inspector&&state.active&&worldPublications().has(OVERSPEED_SOURCE.publication),
-        pushingPlant:vehicle&&state.active&&document.system.turnState?.overwork?.encounter===state.id,
         stealth:vehicle&&inspector&&state.active&&stealthFitted(document)?stealthView(document,state):null,
         gasDesign:vehicle&&isGasEngine(document.system.design.plant)?{locked:Boolean(document.system.initialized),mods:engineModOptions(document.system.design.engineMods??[],document.system.design.plant),bottle:gasAllowed&&!isTruckEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)}:null,boostBottles:vehicle&&document.system.initialized?boostBottleView(document,state):null,overdrive:vehicle&&document.system.initialized?overdriveView(document,state):null,guided:vehicle&&document.system.initialized?guidedView(document,state):null,capacitors:vehicle&&document.system.initialized?capacitorView(document,state):null,pit:vehicle&&document.system.initialized?pitView(document.system,document.items.contents,{allowed:worldPublications().has(PIT_SOURCE.publication),state}):null,
         fuelTankTypes:vehicle&&gasAllowed&&isGasEngine(document.system.design.plant)&&mayAddEquipment(document,game.user)?Object.keys(FUEL_TANKS).map(value=>({value,label:FUEL_TANK_NAMES[value]})):null,
