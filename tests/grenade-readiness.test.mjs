@@ -3,9 +3,9 @@
 // grenade services' own refusals for the same saved state.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {grenadeRowHelp} from "../module/sheets/grenade-availability.mjs";
 import {saved,scene,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
@@ -104,7 +104,7 @@ test("outside an encounter nothing is explained, and other items get no grenade 
 });
 
 test("the template describes each grenade control by its explanation and escapes it",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   for(const [action,text,id,key,label] of [["setGrenadeTimer","timerUnavailable","timerHelpId","timer","Set grenade timer"],["throwGrenade","throwUnavailable","throwHelpId","throw","Throw / place grenade"],["firePersonalGrenadeLauncher","launcherFireUnavailable","launcherFireHelpId","launcher","Fire grenade launcher"]]) {
     assert.match(template,new RegExp(`data-action="${action}"[^>]*\\{\\{#if ${text}\\}\\} aria-describedby="\\{\\{${id}\\}\\}"\\{\\{/if\\}\\}>`));
     assert.ok(template.includes(`<p id="{{${id}}}" class="ba-action-unavailable" data-grenade-unavailable="${key}">${label} unavailable now: {{${text}}}</p>`));

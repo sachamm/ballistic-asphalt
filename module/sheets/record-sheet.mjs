@@ -73,7 +73,6 @@ import {fusedRound} from "../services/fuse-arming.mjs";
 import {purchaseAvailabilityText,PURCHASE_INPUTS,PURCHASE_ACTIONS} from "./purchase-availability.mjs";
 import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from "./melee-aid-availability.mjs";
 import {confirmedKills} from "../rules/fight-record.mjs";
-import {gmEncounterHelpContext,gmEncounterControlText} from "./gm-encounter-availability.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {personalFiringVehicles} from "../rules/personal-readiness.mjs";
 import {deploymentMechanism} from "../rules/linked-deployments.mjs";
@@ -143,13 +142,12 @@ import {autopilotRefusal,pilotPenalty,pilotPackage,PILOT_SOFTWARE} from "../rule
 import {operationalItems} from "../services/equipment.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {guidanceOperator} from "../services/remote-guidance.mjs";
-import {carriedRadio,guidanceSet,operatorCounter,RADIO_SOURCE} from "../rules/radio-control.mjs";
+import {carriedRadio,guidanceSet,operatorCounter} from "../rules/radio-control.mjs";
 import {GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
 import {remoteMineFields} from "./remote-mine-fields.mjs";
 
 import {burstSpecification} from "../rules/weapon-effects.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
-import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {BURNED_WRECK} from "../rules/burned-wreck.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {alarmCharge,antiTheft,motorRunning} from "../rules/anti-theft.mjs";
@@ -175,9 +173,9 @@ import {conscious,personalImpairment,effectDurations} from "../rules/personal-ef
 import {personalVision} from "../rules/personal-vision.mjs";
 import {vestSlot,containerItem,containerBulk} from "../rules/personal-storage.mjs";
 import {baseProfile} from "../rules/personal-rounds.mjs";
-import {carriedGE,personalLoadedPrice,personalPresetAmmoNote,NO_SPARE_LOAD,spareForProfile} from "../rules/personal-equipment.mjs";
+import {NO_SPARE_LOAD,spareForProfile} from "../rules/personal-equipment.mjs";
 import {tripodLauncherItem,tripodLauncherMagazineItem} from "../rules/personal-tripods.mjs";
-import {launcherSpare,personalLauncherClip,personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse,personalLauncherHasRoom} from "../rules/personal-grenade-launcher.mjs";
+import {launcherSpare,personalLauncherClip,personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse} from "../rules/personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 import {reflexEvidence} from "./reflex-evidence.mjs";
@@ -222,7 +220,7 @@ import {solarPanelView} from "../rules/solar-panel.mjs";
 import {ammoBoxView,magazineBoxTakeRows} from "../rules/ammo-box.mjs";
 import {FOLDING_STOCK_SOURCE,foldingStockClass,foldingStockSummary,hasFoldingStock} from "../rules/folding-stock.mjs";
 import {LASER_SCOPE_SOURCE,canFitLaserScope,hasLaserScope,canGuidePersonalLaser,canBePersonallyGuided} from "../rules/laser-scope.mjs";
-import {SILENCER_SOURCE,canFitSilencer,hasSilencer,silencerCost,silencerSummary} from "../rules/silencer.mjs";
+import {SILENCER_SOURCE,canFitSilencer,hasSilencer,silencerSummary} from "../rules/silencer.mjs";
 import {RIFLE_GRENADE_SOURCE,canFitRifleGrenadeAdapter,hasRifleGrenadeAdapter,attachedRifleGrenade,isStunGun,isNeedleWeapon,needleDrugType} from "../rules/cfh-personal-weapons.mjs";
 import {PERSONAL_SEARCHLIGHT_KIND} from "../rules/searchlights.mjs";
 import {RIOT_SHIELD_KIND} from "../rules/riot-shield.mjs";
@@ -376,8 +374,8 @@ function launcherLimits(launcher,data) {
   if(!launcher)return {};
   const launcherUsable=!data.storedIn&&(data.quantity??1)===1&&data.durability?.value>0;
   // A spare clip is loaded like the launcher but has no firing values.
-  if(launcherSpare({system:data}))return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherCapacity:data.ammunition?.max,launcherFireable:false};
-  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherPurchasable:launcherUsable&&personalLauncherHasRoom(data),launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
+  if(launcherSpare({system:data}))return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};
+  try{const {toHit,maxRange}=personalLauncherLimits(data);return {launcherUsable,launcherToHit:toHit,launcherRange:maxRange,launcherCapacity:data.ammunition?.max,launcherFireable:launcherUsable&&personalLauncherFireable(data),launcherNextFuse:personalLauncherNextFuse(data)};}catch{return {launcherUsable,launcherCapacity:data.ammunition?.max,launcherFireable:false};}
 }
 
 // The GM's paid magazine hardware for a weapon (Classic p. 57): each available kind with its quote total.
@@ -437,7 +435,7 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
     const rgChoices=hasRifleGrenadeAdapter(item)&&!attachedRg?document.items.filter(g=>g.system.kind==="personalGrenade"&&!g.system.storedIn&&(g.system.charges?.value??0)===1&&(g.system.durability?.value??0)>0&&(g.system.quantity??1)===1).map(g=>({value:g.id,label:g.name})):[];
     const limpetMine=data.kind===LIMPET_MINE_KIND,limpetThrow=limpetMine&&limpetThrowable(item),plastique=data.kind===PLASTIQUE_KIND,plastiqueQuarterCount=plastique?plastiqueQuarters(item):0;
     const gyroSpares=gyroslugger?document.items.filter(entry=>entry.system.kind===GYRO_SHELL_KIND&&!entry.system.storedIn&&entry.system.durability.value>0&&entry.system.ammunition.value>0).map(entry=>({value:entry.id,label:`${entry.name} ($${entry.system.cost})`})):[];
-    const row={id:item.id,name:item.name,flareLight:item.type==="weapon"&&data.flare===true&&!tripodGear,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade"||limpetThrow,limpetMine,plastique,swimFins,gyroslugger,gyroShell,underRifle,gyroSpares,gyroNextShell:gyroslugger?(data.rounds?.[0]??""):"",urHosts:underRifle?document.items.filter(host=>underRifleHostEligible(host)&&host.id!==item.id).map(host=>({value:host.id,label:host.name})):[],canCutHalves:plastique&&plastiqueQuarterCount===4,canCutQuarters:plastique&&(plastiqueQuarterCount===4||plastiqueQuarterCount===2),launcher,launcherLoad,launcherNoun:tripodLauncherMagazineItem(item)?"magazine":launcherClip?"clip":"launcher",launcherLoadLabel:(launcherClip?clipLabels:data.kind==="tripodMagazine"?magazineLabels:weaponLabels).get(item.id)?.label,...launcherLimits(launcherLoad,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:limpetThrow?`${item.name} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,hasFoldingStock:hasFoldingStock(item),stockFolded:Boolean(data.stockFolded),foldingStockLabel:foldingStockSummary(item),foldingStockOffered:!hasFoldingStock(item)&&Boolean(foldingStockClass(item))&&worldPublications().has(FOLDING_STOCK_SOURCE.publication),hasLaserScope:hasLaserScope(item),laserScopeOffered:!hasLaserScope(item)&&canFitLaserScope(item)&&compendiumOn,hasSilencer:hasSilencer(item),silencerLabel:silencerSummary(item),silencerOffered:!hasSilencer(item)&&canFitSilencer(item)&&silencerOn&&(data.quantity??1)===1&&!data.storedIn&&(data.durability?.value??0)>0,silencerCost:canFitSilencer(item)?(()=>{const c=silencerCost(item);return Number.isInteger(c)?String(c):c.toFixed(2);})():"0",hasRifleGrenadeAdapter:hasRifleGrenadeAdapter(item),rifleGrenadeAdapterOffered:!hasRifleGrenadeAdapter(item)&&canFitRifleGrenadeAdapter(item)&&cfhOn&&(data.quantity??1)===1&&!data.storedIn&&(data.durability?.value??0)>0,attachedRifleGrenade:attachedRg,rifleGrenadeChoices:rgChoices,personalGuidanceLaser:Boolean(data.guidanceLink),personalGuidanceRocket:Boolean(data.laserGuided),personalGuideTuneOffered:!data.guidanceLink&&canGuidePersonalLaser(item)&&compendiumOn,personalGuidedAmmoOffered:!data.laserGuided&&canBePersonallyGuided(item)&&compendiumOn,portableSearchlight:data.kind===PERSONAL_SEARCHLIGHT_KIND,portableSearchlightStatus:data.kind===PERSONAL_SEARCHLIGHT_KIND?searchlightStatus(data.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`}):"",rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(baseProfile(rifle.system.personalProfile))&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||(pack.system.kind==="personalVest"||pack.system.kind==="diverSled"&&pack.system.ge===2)&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,flakJacket,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher&&!gyroslugger&&!tripodGear,rechargeable:(data.personalBeam&&!data.disposable)||["personalPowerPack","tripodBattery"].includes(data.kind),refillable:!launcher&&!launcherClip&&!gyroslugger&&!gyroShell&&!tripodGear&&!data.disposable&&!data.personalBeam&&!isStunGun(item)&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!gyroslugger&&!tripodGear&&!data.disposable&&!data.personalBeam&&!isStunGun(item)&&data.personalProfile!=="underRifleGrenadeLauncher",clipsOffered:item.type==="weapon"&&!blade&&!gyroslugger&&!tripodGear&&!data.disposable&&!data.personalBeam&&!isStunGun(item)&&!NO_SPARE_LOAD.includes(data.personalProfile)&&data.personalProfile!=="underRifleGrenadeLauncher"&&(!launcher||launcherLimits(launcher,data).launcherUsable),ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(!["personalGrenade",LIMPET_MINE_KIND,PLASTIQUE_KIND,DETONATOR_KIND,CONTACT_WIRE_KIND].includes(data.kind)||data.charges.value>0),doubleBarrel:data.doubleBarrel,
+    const row={id:item.id,name:item.name,flareLight:item.type==="weapon"&&data.flare===true&&!tripodGear,weaponOrdinal:weaponLabels.get(item.id)?.ordinal,weaponDisplayName:weaponLabels.get(item.id)?.name,weaponActionLabel:weaponLabels.get(item.id)?.label,grenade:data.kind==="personalGrenade"||limpetThrow,limpetMine,plastique,swimFins,gyroslugger,gyroShell,underRifle,gyroSpares,gyroNextShell:gyroslugger?(data.rounds?.[0]??""):"",urHosts:underRifle?document.items.filter(host=>underRifleHostEligible(host)&&host.id!==item.id).map(host=>({value:host.id,label:host.name})):[],canCutHalves:plastique&&plastiqueQuarterCount===4,canCutQuarters:plastique&&(plastiqueQuarterCount===4||plastiqueQuarterCount===2),launcher,launcherLoad,launcherNoun:tripodLauncherMagazineItem(item)?"magazine":launcherClip?"clip":"launcher",launcherLoadLabel:(launcherClip?clipLabels:data.kind==="tripodMagazine"?magazineLabels:weaponLabels).get(item.id)?.label,...launcherLimits(launcherLoad,data),grenadeOrdinal:grenadeLabels.get(item.id)?.ordinal,grenadeActionLabel:grenadeLabels.has(item.id)?`${grenadeLabels.get(item.id).label} · ${resource}`:limpetThrow?`${item.name} · ${resource}`:undefined,visionGear:Boolean(data.personalVision),facePainted:data.painted,visionCleanable:Boolean(data.personalVision)||data.armorProtection==="improved",vest,blade,attachment,spiked:data.armorSpikes,hasFoldingStock:hasFoldingStock(item),stockFolded:Boolean(data.stockFolded),foldingStockLabel:foldingStockSummary(item),foldingStockOffered:!hasFoldingStock(item)&&Boolean(foldingStockClass(item))&&worldPublications().has(FOLDING_STOCK_SOURCE.publication),hasLaserScope:hasLaserScope(item),laserScopeOffered:!hasLaserScope(item)&&canFitLaserScope(item)&&compendiumOn,hasSilencer:hasSilencer(item),silencerLabel:silencerSummary(item),silencerOffered:!hasSilencer(item)&&canFitSilencer(item)&&silencerOn&&(data.quantity??1)===1&&!data.storedIn&&(data.durability?.value??0)>0,hasRifleGrenadeAdapter:hasRifleGrenadeAdapter(item),rifleGrenadeAdapterOffered:!hasRifleGrenadeAdapter(item)&&canFitRifleGrenadeAdapter(item)&&cfhOn&&(data.quantity??1)===1&&!data.storedIn&&(data.durability?.value??0)>0,attachedRifleGrenade:attachedRg,rifleGrenadeChoices:rgChoices,personalGuidanceLaser:Boolean(data.guidanceLink),personalGuidanceRocket:Boolean(data.laserGuided),personalGuideTuneOffered:!data.guidanceLink&&canGuidePersonalLaser(item)&&compendiumOn,personalGuidedAmmoOffered:!data.laserGuided&&canBePersonallyGuided(item)&&compendiumOn,portableSearchlight:data.kind===PERSONAL_SEARCHLIGHT_KIND,portableSearchlightStatus:data.kind===PERSONAL_SEARCHLIGHT_KIND?searchlightStatus(data.searchlightState,{active:state.active,turn:`${state.id}:${state.turn}`}):"",rifles:document.items.filter(rifle=>["rifle","antiVehicleRifle","heavyAntiVehicleRifle","assaultRifle","laserRifle","gaussRifle"].includes(baseProfile(rifle.system.personalProfile))&&!rifle.system.storedIn).map(rifle=>({value:rifle.id,label:rifle.name})),backpack,stored,packPosition:data.wearMode==="laidDown"?"laid down":data.wearMode,packable:item.type==="weapon"||Boolean(vestSlot(item)),packs:document.items.filter(pack=>pack.system.kind==="personalBackpack"&&pack.system.wearMode==="laidDown"||(pack.system.kind==="personalVest"||pack.system.kind==="diverSled"&&pack.system.ge===2)&&pack.system.wearMode==="worn").map(pack=>({value:pack.id,label:pack.name})),ge:containerItem(item)?containerBulk(item):data.fullLoad?personalCarryLimit(document.system):data.ge,armor,fireSuit,flakJacket,portableKit,extinguisher:data.kind==="personalExtinguisher",worn,resource,weapon:item.type==="weapon"&&!blade&&!launcher&&!gyroslugger&&!tripodGear,rechargeable:(data.personalBeam&&!data.disposable)||["personalPowerPack","tripodBattery"].includes(data.kind),refillable:!launcher&&!launcherClip&&!gyroslugger&&!gyroShell&&!tripodGear&&!data.disposable&&!data.personalBeam&&!isStunGun(item)&&data.ammunition?.max>0,reloadable:item.type==="weapon"&&!blade&&!gyroslugger&&!tripodGear&&!data.disposable&&!data.personalBeam&&!isStunGun(item)&&data.personalProfile!=="underRifleGrenadeLauncher",clipsOffered:item.type==="weapon"&&!blade&&!gyroslugger&&!tripodGear&&!data.disposable&&!data.personalBeam&&!isStunGun(item)&&!NO_SPARE_LOAD.includes(data.personalProfile)&&data.personalProfile!=="underRifleGrenadeLauncher"&&(!launcher||launcherLimits(launcher,data).launcherUsable),ready:(data.vestArmored||data.durability.value>0)&&!data.storedIn&&(!["personalGrenade",LIMPET_MINE_KIND,PLASTIQUE_KIND,DETONATOR_KIND,CONTACT_WIRE_KIND].includes(data.kind)||data.charges.value>0),doubleBarrel:data.doubleBarrel,
       reloadError:reloadErrors?.get(item.id)??"",reloadErrorId:`${id}-reload-${item.id}-error`,
       portableKitDisplayName:kitLabels.get(item.id)?.name,portableKitActionLabel:kitLabels.get(item.id)?.label,portableKitOrdinal:kitLabels.get(item.id)?.ordinal,
       portableKitPosition:data.wearMode==="worn"?"worn":data.wearMode==="carried"?"carried by hand":"unrecorded",portableKitHelpId:`${id}-portable-kit-${item.id}-help`,portableKitNoun:fieldRadio?"field radio":"medical kit",portableKitBulkLabel:fieldRadio?"Radio":"Kit",
@@ -497,13 +495,8 @@ function recordSheet(Base) {
           const notice=concealmentNotice(item,game.user);if(notice){ui.notifications?.warn(notice);return;}
           item?.sheet.render({ force: true });
         },
-        start: function() {return this._command("start");},
-        next: function() {return this._command("next");},
-        end: function() {return this._command("end");},
         // The window is loaded when it is first needed: it brings Foundry's own form classes with it.
         fightAwards: async function() {const {FightAwards}=await import("./fight-awards-window.mjs");FightAwards.open();},
-        discardPhaseDebris: function() {return this._command("discardPhaseDebris");},
-        confirmPhaseEnd: function() {return this._command("confirmPhaseEnd");},
         build: function() {return this._command("build");},
         recordTripMass: function() {const mass=this._tripMassInput();if(mass!==undefined)return this._command("recordTripMass",{mass});},
         // A shop's repair takes no mechanic of the owner's (Classic p. 52): none is sent, so none is admitted.
@@ -567,8 +560,6 @@ function recordSheet(Base) {
           const targetKind=this._input("meleeTarget"),pikeMode=this._input("meleePikeMode"),speedRaw=String(this._input("meleeCollisionSpeed")??"").trim();
           return this._command("meleeAttack",{targetUuid:game.user.targets.first()?.document.uuid,mode:this._input("meleeMode"),itemId:this._input("meleeWeapon"),...(targetKind==="tire"?{tire:this._input("meleeTire",true)-1}:targetKind==="rider"?{targetType:"rider"}:{}),...(pikeMode&&pikeMode!=="standard"?{pikeMode}:{}),...(speedRaw!==""?{collisionSpeed:this._input("meleeCollisionSpeed",true)}:{}),modifier:this._input("meleeModifier",true),objectAvailable:this.element.querySelector('[data-input="meleeObjectAvailable"]')?.checked});
         },
-        setupPersonal: function() {return this._command("setupPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked,radioTrigger:this.element.querySelector('[data-input="grenadeRadioTrigger"]')?.checked});},
-        buyPersonal: function() {return this._command("buyPersonal",{preset:this._input("personalPreset"),initialMode:this._input("personalInitialMode"),grenadeDelay:this._input("grenadeDelay",true),impactFuse:this.element.querySelector('[data-input="grenadeImpactFuse"]')?.checked,radioTrigger:this.element.querySelector('[data-input="grenadeRadioTrigger"]')?.checked});},
         removePersonal: function(event,target) {return this._command("removePersonal",{itemId:target.dataset.itemId});},
         wearPersonalArmor: function(event,target) {return this._command("wearPersonalArmor",{itemId:target.dataset.itemId});},
         wearFlakJacket: function(event,target) {return this._command("wearFlakJacket",{itemId:target.dataset.itemId,worn:target.dataset.worn!=="false"});},
@@ -577,16 +568,11 @@ function recordSheet(Base) {
         removeFireSuit: function() {return this._command("wearFireSuit");},
         attachBayonet: function(event,target) {return this._command("attachBayonet",{itemId:target.dataset.itemId,rifleId:this._input(`rifle-${target.dataset.itemId}`)});},
         setupArmorSpikes: function(event,target) {return this._command("setupArmorSpikes",{itemId:target.dataset.itemId});},
-        buyArmorSpikes: function(event,target) {return this._command("buyArmorSpikes",{itemId:target.dataset.itemId});},
         setupFoldingStock: function(event,target) {return this._command("setupFoldingStock",{itemId:target.dataset.itemId});},
-        buyFoldingStock: function(event,target) {return this._command("buyFoldingStock",{itemId:target.dataset.itemId});},
         toggleFoldingStock: function(event,target) {return this._command("toggleFoldingStock",{itemId:target.dataset.itemId});},
         setupLaserScope: function(event,target) {return this._command("setupLaserScope",{itemId:target.dataset.itemId});},
-        buyLaserScope: function(event,target) {return this._command("buyLaserScope",{itemId:target.dataset.itemId});},
         setupSilencer: function(event,target) {return this._command("setupSilencer",{itemId:target.dataset.itemId});},
-        buySilencer: function(event,target) {return this._command("buySilencer",{itemId:target.dataset.itemId});},
         setupRifleGrenadeAdapter: function(event,target) {return this._command("setupRifleGrenadeAdapter",{itemId:target.dataset.itemId});},
-        buyRifleGrenadeAdapter: function(event,target) {return this._command("buyRifleGrenadeAdapter",{itemId:target.dataset.itemId});},
         attachRifleGrenade: function(event,target) {const row=target.closest("li");return this._command("attachRifleGrenade",{itemId:target.dataset.itemId,grenadeId:row?.querySelector("[data-rg-grenade]")?.value??"",paid:target.dataset.paid==="true"});},
         removeRifleGrenade: function(event,target) {return this._command("removeRifleGrenade",{itemId:target.dataset.itemId});},
         fireRifleGrenade: function(event,target) {return this._command("fireRifleGrenade",{itemId:target.dataset.itemId,x:this._input("grenadeX",true),y:this._input("grenadeY",true),delay:this._input("grenadeDelay",true),modifier:this._input("grenadeModifier",true),firingSide:this._input("grenadeFiringSide")});},
@@ -621,7 +607,6 @@ function recordSheet(Base) {
         emplaceLimpetBeacon(event,target){const t=game.user.targets.first()?.document?.actor;return this._command("emplaceLimpetBeacon",{itemId:target.dataset.itemId,targetVehicleUuid:t?.type==="vehicle"?t.uuid:undefined,side:this._input("explosiveFacing")||"front",active:target.dataset.active!=="false"});},
         toggleLimpetBeacon(event,target){return this._command("toggleLimpetBeacon",{beaconId:target.dataset.beaconId});},
         setupPedestrianDischarger(){return this._command("setupPedestrianDischarger",{preset:this._input("pedestrianDischargerPreset")});},
-        buyPedestrianDischarger(){return this._command("buyPedestrianDischarger",{preset:this._input("pedestrianDischargerPreset")});},
         changePedestrianDischarger(event,target){const mode=target.dataset.mode,trigger=target.dataset.trigger||"wired";return this._command("changePedestrianDischarger",{itemId:target.dataset.itemId,mode,...(mode==="laidDown"?{trigger,...(trigger==="wired"?{wireLength:this._input("explosiveWireLength",true)||20}:{})}:{})});},
         triggerPedestrianDischarger(event,target){return this._command("triggerPedestrianDischarger",{itemId:target.dataset.itemId});},
         loadPersonalGrenadeLauncher: function(event,target) {return this._command("loadPersonalGrenadeLauncher",{itemId:target.dataset.itemId,paid:target.dataset.paid==="true",rounds:this._launcherRounds(target.dataset.itemId)});},
@@ -655,7 +640,6 @@ function recordSheet(Base) {
         changeSwimFins: function(event,target) {return this._command("changeSwimFins",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         attachUnderRifle: function(event,target) {return this._command("attachUnderRifle",{itemId:target.dataset.itemId,hostId:this._input(`urHost-${target.dataset.itemId}`)});},
         setupGyroShell: function(event,target) {return this._command("setupGyroShell",{shellType:this._input(`gyroShellType-${target.dataset.itemId}`)});},
-        buyGyroShell: function(event,target) {return this._command("buyGyroShell",{shellType:this._input(`gyroShellType-${target.dataset.itemId}`)});},
         loadGyroslugger: function(event,target) {
           const raw=String(this._input(`gyroRounds-${target.dataset.itemId}`)??"").trim();
           const shells=raw?raw.split(",").map(s=>s.trim()).filter(Boolean):[];
@@ -682,14 +666,11 @@ function recordSheet(Base) {
         usePortableExtinguisher: function(event,target) {return this._command("usePortableExtinguisher",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,fireType:this._input("portableFireType")});},
         refillPortableExtinguisher: function(event,target) {return this._command("refillPortableExtinguisher",{itemId:target.dataset.itemId});},
         setupPersonalClip: function(event,target) {return this._command("setupPersonalClip",this._clipInput(target));},
-        buyPersonalClip: function(event,target) {return this._command("buyPersonalClip",this._clipInput(target));},
         refillPersonal: function(event,target) {return this._command("refillPersonal",{itemId:target.dataset.itemId});},
         recordPersonalCharge: function(event,target) {return this._command("recordPersonalCharge",{itemId:target.dataset.itemId,note:this._input("personalChargeReason")});},
         reloadPersonal: function(event,target) {return this._command("reloadPersonal",{itemId:target.dataset.itemId,clipId:this._input(`personalSpare_${target.dataset.itemId}`),person:this._input("personalReloadHelper")});},
         setupTripod: function() {return this._command("setupTripod",tripodPurchase(this));},
-        buyTripod: function() {return this._command("buyTripod",tripodPurchase(this));},
         setupTripodMagazine: function(event,target) {return this._command("setupTripodMagazine",tripodSelection(target));},
-        buyTripodMagazine: function(event,target) {return this._command("buyTripodMagazine",tripodSelection(target));},
         fireTripod: function(event,target) {return this._command("fireTripod",{itemId:target.dataset.itemId,targetUuid:game.user.targets.first()?.document.uuid,...aimPart(this._input("personalTarget"),this),side:this._input("personalFacing"),firingSide:this._input("personalFiringSide"),tire:this._input("personalTire",true)-1,...(this._checked("personalCarryMiss")?{carryMiss:true}:{}),modifier:this._input("personalModifier",true)});},
         changeTripod: function(event,target) {return this._command("changeTripod",{itemId:target.dataset.itemId,mode:target.dataset.mode});},
         reloadTripod: function(event,target) {return this._command("reloadTripod",{...tripodSelection(target),magazineId:this._input(`tripodMagazine_${target.dataset.suffix??target.dataset.itemId}`)});},
@@ -1145,31 +1126,8 @@ function recordSheet(Base) {
     // pointer. Sentences sit below the buttons, so showing or hiding one never
     // moves a button under the pointer. View-only; the commands stay enabled
     // and the services stay authoritative.
-    _gmEncounterSources() {
-      return {actors:game.actors,scenes:game.scenes?.contents??[canvas.scene].filter(Boolean),viewed:canvas.scene??null,resolve:uuid=>foundry.utils.fromUuidSync(uuid)};
-    }
     // GM recovery controls for a phase end that stopped part-way.
     _phaseEndRecovery(state) {return phaseEndRecoveryControls(state,game.user);}
-    _gmEncounterHelp(state=encounter()) {
-      if(this._rulesSupported===false)return {};
-      return gmEncounterHelpContext({sheetId:this.id,user:game.user,state,...this._gmEncounterSources()});
-    }
-    _refreshGmEncounterHelp(action) {
-      const help=this.element?.querySelector(`[data-gm-encounter-unavailable="${action}"]`),button=this.element?.querySelector(`[data-action="${action}"]`);
-      if(!help||!button)return;
-      const text=this._rulesSupported===false?"":gmEncounterControlText(action,{user:game.user,state:encounter(),...this._gmEncounterSources()});
-      if(help.textContent!==text)help.textContent=text;
-      help.hidden=!text;
-      if(text)button.setAttribute("aria-describedby",help.id);else button.removeAttribute("aria-describedby");
-    }
-    _bindGmEncounterHelp(options) {
-      const actions=[...this.element?.querySelectorAll("[data-gm-encounter-unavailable]")??[]].map(help=>help.dataset.gmEncounterUnavailable);
-      const refresh=()=>{for(const action of actions)this._refreshGmEncounterHelp(action);};
-      for(const action of actions) {
-        const button=this.element.querySelector(`[data-action="${action}"]`);
-        button?.addEventListener("focus",refresh,options);button?.addEventListener("pointerenter",refresh,options);
-      }
-    }
     _bindServiceAvailability(options) {
       if(!this.element?.querySelector("[data-service-unavailable]"))return;
       this._refreshServiceAvailability();
@@ -1931,7 +1889,6 @@ function recordSheet(Base) {
       this._bindActionControlDrafts(listenerOptions);
       this._bindServiceAvailability(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
-      this._bindGmEncounterHelp(listenerOptions);
       bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls(),announce:text=>announceLiveText(this.element,text)});
       this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
       const conflicts=[];
@@ -2513,7 +2470,7 @@ function recordSheet(Base) {
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
-        vehicle, gm:game.user.isGM, active,carrierFitted:Boolean(vehicle&&fittedCarrier(document.items.contents)),removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,gmEncounterHelp:vehicle||document.type==="driver"?this._gmEncounterHelp(state):{},phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
+        vehicle, gm:game.user.isGM, active,carrierFitted:Boolean(vehicle&&fittedCarrier(document.items.contents)),removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,phaseStatus:this._phaseStatusView(state),...this._phaseEndRecovery(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
         conditionLabel:vehicle?Object.entries(roadConditions(document.system.conditions)).map(([key,value])=>({surface:SURFACES,weather:WEATHER,bank:BANKS}[key][value])).concat(document.system.straddling?["straddling surfaces"]:[]).join(" · "):"",
@@ -2525,18 +2482,14 @@ function recordSheet(Base) {
         meleeWeapons:document.type==="driver"?document.items.filter(item=>item.type==="weapon"&&item.system.personal&&!item.system.storedIn).map(item=>({value:item.id,label:item.name})):[],
         hasPike:document.type==="driver"&&document.items.some(item=>isPike(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0),
         showMeleePanel:document.type==="driver"&&(document.system.onFoot!==false||document.items.some(item=>isPike(item)&&!item.system.storedIn&&(item.system.durability?.value??0)>0)),
-        personalLoad:document.type==="driver"?carriedGE(document.items.contents,personalCarryLimit(document.system)):0,
-        personalCapacity:document.type==="driver"?personalCarryLimit(document.system):0,
         ...(document.type==="driver"?tripodPurchaseContext({allowed:preset=>presetAllowed(preset,worldPublications()),labelOf:presetListLabel}):{}),
         pedestrianDischargerPresets:document.type==="driver"&&worldPublications().has(PEDESTRIAN_DISCHARGER_SOURCE.publication)?buyListOrder(eligiblePedestrianDischargers().filter(key=>presetAllowed(PRESETS[key],worldPublications())).map(key=>[key,PRESETS[key]]),(_,key)=>pedestrianDischargerSpec(key).totalCost).map(([key,preset])=>{const spec=pedestrianDischargerSpec(key);return {value:key,label:`${presetListLabel(preset)} · ${PEDESTRIAN_DISCHARGER_GE} GE · $${spec.totalCost}`};}):[],
-        personalPresets:buyListOrder(Object.entries(PERSONAL_PRESETS).filter(([,item])=>presetAllowed(item,worldPublications())),personalLoadedPrice).map(([value,item])=>({value,label:`${presetListLabel(item)} · ${item.system.fullLoad?"full carrying load":`${item.system.ge} GE`} · $${personalLoadedPrice(item)}${personalPresetAmmoNote(item.system)}`})),
         personalPowerPacks:document.type==="driver"?document.items.filter(item=>item.system.kind==="personalPowerPack").map(item=>({value:item.id,label:`${item.name} · ${Math.floor(item.system.power.value/15)} laser / ${Math.floor(item.system.power.value/5)} rifle / ${Math.floor(item.system.power.value/3)} pistol shots of power` })):[],
         personalEquipment:document.type==="driver"?personalEquipmentRows(document,{reloadErrors:this._actionControlsWritable()?this._reloadInputErrors:undefined,id:this.id}):[],
         insideGrenades,liveGrenades,hasGrenades:document.type==="driver"&&(insideGrenades.length>0||liveGrenades.length>0||document.items.some(item=>["personalGrenade",LIMPET_MINE_KIND,"personalGrenadeLauncher"].includes(item.system.kind)||tripodLauncherItem(item)||Boolean(attachedRifleGrenade(item)))),
         hasExplosives:document.type==="driver"&&document.items.some(item=>([LIMPET_MINE_KIND,LIMPET_BEACON_KIND,PLASTIQUE_KIND].includes(item.system.kind)&&(item.system.charges?.value??0)>0)||item.system.kind===PEDESTRIAN_DISCHARGER_KIND),
         limpetBeacons:state.active?(state.limpetBeacons??[]).filter(entry=>vehicle?entry.vehicleUuid===document.uuid:true).map(entry=>({id:entry.id,label:`${entry.vehicleName} (${entry.side} facing) · ${entry.active?"active (+2 guided, 4\" 2-in-6)":"switched off"}`,active:entry.active})):[],
         radioChoices:document.type==="driver"&&state.active&&carriedRadio(document.items.contents,"radioSender")?radioChoices(document,state):[],
-        radioGrenadeAllowed:document.type==="driver"&&worldPublications().has(GRENADE_RADIO_TRIGGER_SOURCE.publication)&&worldPublications().has(RADIO_SOURCE.publication),
         canFitRadio:document.type==="driver"&&Boolean(carriedRadio(document.items.contents,"radioDetonator")),
         wiredExplosives:document.type==="driver"&&state.active?(state.explosives??[]).filter(entry=>entry.trigger==="wired"&&entry.actor===document.uuid).map(entry=>({id:entry.id,label:`${entry.name} (${entry.wireLength}" wire)`})):[],
         explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="radio"?entry.name+" (radio)":entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),

@@ -2,7 +2,6 @@
 // Classic p. 23 obstacle pick-up, carrying and put-down on terrain Regions.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {carryingObstacle,obstacleInReach,sameSettings,CARRYING_WEAPON_REFUSAL,NO_CARRIED_RECORD} from "../module/rules/obstacle-carrying.mjs";
 import {weaponUseRefusal,WEAPON_ACTIONS} from "../module/rules/weapon-use.mjs";
 import {pedestrianSpeed} from "../module/rules/pedestrians.mjs";
@@ -13,6 +12,7 @@ import {obstacleChoices,execute,registerGameplay,encounter,phaseKey} from "../mo
 import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections,recordRemedy} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 // Distinct ids, as Foundry gives: record ids and saved put-down destinations.
 beforeEach(()=>{resetGameplay();let next=0;foundry.utils.randomID=()=>`id${++next}`;});
 
@@ -201,7 +201,7 @@ test("the sheet explains the same refusals the service gives",async()=>{
   await assert.rejects(command("putDownObstacle",p),error=>error.message===view([]).putDownUnavailable);
   p.system.carriedObstacle={};
   assert.equal(obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:[]}).obstacleCarry,null);
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   for(const action of ["pickUpObstacle","putDownObstacle","releaseObstacle"])assert.match(template,new RegExp(`data-action="${action}"`));
   assert.match(template,/data-input="obstacleRegion"/);
   assert.equal(phaseStamp({turn:1,phase:1})>=0,true);
@@ -556,7 +556,7 @@ test("a retried pick-up finishes an interrupted one instead of copying the Regio
   await assert.rejects(command("putDownObstacle",p),/original obstacle Region is still on its scene; pick it up again/);
   const view=obstacleCarryContext({sheetId:"s",person:p,state:{active:false},choices:obstacleChoices(scene.tokens[0]),...carriedStatus(p)}).obstacleCarry;
   assert.deepEqual([view.resuming,view.resumeName,view.carrying,view.pickUpUnavailable,view.choices.map(choice=>choice.id)],[true,"Crate","",'',[obstacle.id]]);
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-obstacle-resume>An earlier pick-up of \{\{obstacleCarry\.resumeName\}\}/);
+  assert.match(driverTemplates(),/data-obstacle-resume>An earlier pick-up of \{\{obstacleCarry\.resumeName\}\}/);
   await command("start");Object.assign(scene.tokens[0],{x:100,y:100,width:0.25,height:0.25,elevation:12});
   scene.grid.size=200;Object.assign(scene.tokens[0],{x:200,y:200});obstacle.source.shapes=[rect(250,200,100,100)];
   assert.match(await command("pickUpObstacle",p,{regionId:obstacle.id}),/picked up Crate/);
@@ -672,7 +672,7 @@ test("the GM sees and can take over orphaned reservations from the sheet, or can
   const entryId=Object.keys(game.settings.get("ballistic-asphalt","carriedObstacles"))[0];
   const view=gm=>obstacleCarryContext({sheetId:"s",person:copy,state:{active:false},choices:obstacleChoices(foot,{gm}),...status,corrections:obstacleCorrections(copy,scene),gm}).obstacleCarry;
   assert.deepEqual(view(true).cancellable,[{entryId,name:"Crate",mode:"cancel",label:"Crate"}]);assert.deepEqual(view(false).cancellable,[]);
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="cancelObstaclePickUp"/);
+  assert.match(driverTemplates(),/data-action="cancelObstaclePickUp"/);
   // The Region gains behaviors and becomes immovable: it can't be picked up,
   // but the GM can still cancel the reservation, leaving it as it is.
   Object.assign(obstacle.source,{behaviors:[{type:"executeScript"}]});obstacle.source.flags["ballistic-asphalt"].terrain.immovable=true;
@@ -756,7 +756,7 @@ test("the GM gives an orphaned carried obstacle to a recreated carrier with no r
   assert.deepEqual(obstacleCorrections(copy,scene),[{entryId:id,name:"Crate",mode:"adopt"}]);
   const view=obstacleCarryContext({sheetId:"s",person:copy,state:{active:false},choices:[],...carriedStatus(copy,{gm:true}),corrections:obstacleCorrections(copy,scene),gm:true}).obstacleCarry;
   assert.deepEqual(view.adoptable.map(fix=>fix.entryId),[id]);
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="adoptCarriedObstacle"/);
+  assert.match(driverTemplates(),/data-action="adoptCarriedObstacle"/);
   await assert.rejects(execute({action:"adoptCarriedObstacle",actorUuid:copy.uuid,payload:{entryId:id}},owner),/Only the GM/);
   assert.match(await adopting(copy,id),/now carries Crate/);
   assert.equal(carriedEntry(copy).carrier,copy.uuid);carryingIs(copy,true);
@@ -801,7 +801,7 @@ test("the GM finishes an orphaned put-down, and cancelling removes the reservati
   assert.deepEqual(obstacleCorrections(copy,scene),[{entryId:id,name:"Crate",mode:"reconcile"}]);
   const view=obstacleCarryContext({sheetId:"s",person:copy,state:{active:false},choices:[],...carriedStatus(copy,{gm:true}),corrections:obstacleCorrections(copy,scene),gm:true}).obstacleCarry;
   assert.deepEqual(view.reconcilable.map(fix=>fix.entryId),[id]);
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="reconcileObstaclePutDown"/);
+  assert.match(driverTemplates(),/data-action="reconcileObstaclePutDown"/);
   await assert.rejects(execute({action:"reconcileObstaclePutDown",actorUuid:copy.uuid,payload:{entryId:id}},owner),/Only the GM/);
   await assert.rejects(command("pickUpObstacle",copy,{regionId:scene.regions[0].id}),/its carrier no longer exists; the GM must finish the orphaned put-down/);
   // Another GM removes the placed Region while the copy is being consumed: the copy is put back.
@@ -1058,7 +1058,7 @@ test("a pick-up is refused where the same obstacle couldn't be put down again",a
 test("the template uses no numeric path segments, and a seated character's sheet keeps the GM's corrections",async()=>{
   // Handlebars paths are safest without numeric segments such as `.0.`; the
   // sheet precomputes what it shows instead.
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   assert.deepEqual([...template.matchAll(/\{\{[^}]*\.\d+(\.|\}|\s)[^}]*\}\}/g)].map(match=>match[0]),[]);
   const {p}=walker();p.system.onFoot=false;
   const fix={entryId:"x",name:"Crate",mode:"cancel"};

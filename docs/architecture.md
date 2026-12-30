@@ -784,7 +784,8 @@ route and its one queue, between encounters only.
   time, each against the version the previous answer named. Anything but
   `complete` cancels the installs not yet sent.
 - `module/sheets/driver-hub.mjs` is the Driver Hub, the default sheet of a
-  Driver. It extends the record sheet: Personal Gear, Health & Skills and
+  Driver. The record sheet (`record-sheet.mjs`, `record-sheet.hbs`) is registered
+  for vehicles and items only, but the Hub extends its class: Personal Gear, Health & Skills and
   Notes & Records use its context, drafts and commands with their own
   templates. Team & Garage comes from `view-models/driver-hub-vm.mjs`.
   All four panels stay in the window and the tabs only hide them, because the

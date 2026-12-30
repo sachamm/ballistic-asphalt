@@ -4,7 +4,6 @@
 // on foot and faster out-of-contact turns) (#27).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {
   climbMovingTarget,climbMovingCheck,dropOntoMovingTarget,dropOntoMovingCheck,
   vehicleToVehicleMode,beingNoticedChance,beingNoticedCheck,
@@ -16,6 +15,7 @@ import {
 } from "../module/rules/sunday-drivers-gm.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 const COMP="compendium-2e-1990";
 const SD=SUNDAY_DRIVERS_PUBLICATION;
@@ -444,8 +444,8 @@ test("Sunday Drivers GM tools: hidden movement on foot (p. 12) and fast-forward 
   await assert.rejects(command("fastForwardOutOfContact",pickup,{maxTurns:3}),/already have line of sight.*HostPickup.*RoofFoe/);
 });
 
-test("record-sheet template keeps balanced Handlebars blocks and exposes moving-boarding and Sunday Drivers GM panels",()=>{
-  const src=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+test("the Driver Hub keeps balanced Handlebars blocks and exposes moving-boarding and Sunday Drivers GM panels",()=>{
+  const src=driverTemplates();
   assert.match(src,/data-moving-boarding/);
   assert.match(src,/data-sunday-drivers-gm/);
   const stack=[];
@@ -454,8 +454,8 @@ test("record-sheet template keeps balanced Handlebars blocks and exposes moving-
     if(kind==="#")stack.push(tag);
     else assert.equal(stack.pop(),tag,`balanced {{/${tag}}}`);
   }
-  assert.deepEqual(stack,[],"all Handlebars blocks balanced in templates/record-sheet.hbs");
+  assert.deepEqual(stack,[],"all Handlebars blocks balanced in the Driver Hub");
   const openSections=(src.match(/<section\b/g)??[]).length;
   const closeSections=(src.match(/<\/section>/g)??[]).length;
-  assert.equal(openSections,closeSections,"balanced <section> tags in templates/record-sheet.hbs");
+  assert.equal(openSections,closeSections,"balanced <section> tags in the Driver Hub");
 });

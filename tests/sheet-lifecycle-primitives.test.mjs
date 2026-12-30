@@ -4,6 +4,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {BODY_DOCK_CLASS,BODY_DOCK_CSS_VARS,DomBindingScope,HOOK_REGISTRY_DOM_CHANNELS,HOOK_REGISTRY_EVENTS,HookRegistry,SheetLifecycleMixin,announceLiveText} from "../module/sheets/sheet-lifecycle.mjs";
+import {actorTemplates} from "./support/driver-templates.mjs";
 
 const makeHooks=()=>{let s=0;const active=new Map(),removed=[];return {on(e,cb){const id=++s;active.set(id,{e,cb});return id;},off(e,id){removed.push({e,id});active.delete(id);},emit(e,...a){for(const r of [...active.values()])if(r.e===e)r.cb(...a);},active,removed};};
 const makeRaf=()=>{let s=0;const queued=new Map(),cancelled=[];return {raf:cb=>{const id=++s;queued.set(id,cb);return id;},cancelRaf:id=>{if(queued.delete(id))cancelled.push(id);},flush(){const list=[...queued.entries()];queued.clear();for(const [,cb] of list)cb();},queued,cancelled};};
@@ -143,7 +144,7 @@ test("static checks: quote listenerOptions, zero <output>, rescued craft control
   for(const p of ["record-sheet.hbs","terrain-region-config.hbs","practice-setup.hbs","fight-awards.hbs"])assert.doesNotMatch(readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8"),/<output\b/i,p);
   const hbs=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(hbs,/data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"/);
-  const summaries=[...hbs.matchAll(/<summary\b[^>]*>/g)];assert.ok(summaries.length>=21);
+  const summaries=[...actorTemplates().matchAll(/<summary\b[^>]*>/g)];assert.ok(summaries.length>=21);
   for(const m of summaries)assert.match(m[0],/data-focus-key="/,m[0]);
   const s=hbs.indexOf('<summary data-focus-key="designer">Vehicle designer</summary>'),block=hbs.slice(s,hbs.indexOf("</fieldset></details>",s));
   for(const t of ["changeHull","boatStatus","hoverStatus","helicopterStatus","hasBombs","heliSystemToggle"]){assert.ok(hbs.includes(t),t);assert.equal(block.includes(t),false,t);}
@@ -155,7 +156,7 @@ test("static checks: quote listenerOptions, zero <output>, rescued craft control
   const runHbs=ctx=>{const get=(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o),ok=v=>Array.isArray(v)?v.length>0:Boolean(v),st=[{on:true,hit:true}];let out="";for(const t of hbs.split(/({{[^}]*}})/)){const top=st.at(-1),m=t.startsWith("{{")&&t.match(/^{{#(if|unless|each|with) ([^}]+)}}$/);if(!t.startsWith("{{")){if(top.on)out+=t;}else if(m){const v=ok(get(ctx,m[2])),on=top.on&&(m[1]==="unless"?!v:v);st.push({p:top.on,on,hit:on});}else if(t==="{{else}}"){top.on=top.p&&!top.hit;top.hit=true;}else if(t.startsWith("{{else if ")){const v=ok(get(ctx,t.slice(10,-2)));top.on=top.p&&!top.hit&&v;if(v)top.hit=true;}else if(t.startsWith("{{/"))st.pop();else if(top.on&&!/^{{(!|localize )/.test(t))out+=String(get(ctx,t.slice(2,-2).trim())??"");}assert.equal(st.length,1);return out;};
   const fsDis=(h,m)=>{const x=h.indexOf(m);if(x<0)return null;const s=[];for(const r of h.slice(0,x).matchAll(/<(\/?)fieldset\b([^>]*)>/gi))if(r[1])s.pop();else s.push(/\bdisabled\b/i.test(r[2]));return s.some(Boolean);};
   const craft={hull:{timed:true},boatStatus:{seaLabel:"Calm",draft:1},hoverStatus:{thrustFansAlive:2,thrustFansTotal:2,liftFanAlive:true},hasBombs:true,hasBombBay:true,helicopterStatus:{flightPhase:"hover",altitude:2}};
-  const active=runHbs({vehicle:true,editable:true,encounterActive:true,design:{},stats:{errors:[]},...craft}),nonVeh=runHbs({vehicle:false,character:true,editable:true,encounterActive:true,...craft}),ro=runHbs({vehicle:true,editable:false,encounterActive:true,design:{},stats:{errors:[]},...craft});
+  const active=runHbs({vehicle:true,editable:true,encounterActive:true,design:{},stats:{errors:[]},...craft}),nonVeh=runHbs({vehicle:false,editable:true,encounterActive:true,...craft}),ro=runHbs({vehicle:true,editable:false,encounterActive:true,design:{},stats:{errors:[]},...craft});
   const expect=['data-action="changeHull"','Water: Calm','Thrust fans: 2 / 2','To drop a bomb','data-action="heliSystemToggle" data-mode="open"','data-action="heliSystemToggle" data-mode="close"','Helicopter: hover'];
   for(const m of expect){assert.equal(fsDis(active,m),false,m);assert.equal(nonVeh.includes(m),false,m);}
   assert.doesNotMatch(active,/<button[^>]*data-action="(?:changeHull|heliSystemToggle)"[^>]*\bdisabled\b/);

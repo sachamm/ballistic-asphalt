@@ -2,7 +2,7 @@
 // Truck designer, twelve armor places, armored box armor, tipping bed controls and target facings on the sheet (issue #28).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFile} from "node:fs/promises";
+import {actorTemplates} from "./support/driver-templates.mjs";
 
 class BaseSheet {async _prepareContext(){return {};}}
 class Field {constructor(options={}){this.options=options;}}
@@ -122,7 +122,7 @@ test("when a truck is in the world, other vehicles and pedestrians gain cabBack 
 });
 
 test("template includes armored box target option, armor sections and tipping bed controls, and designDraft reads bedBoxArmor",async()=>{
-  const template=await readFile(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=actorTemplates();
   assert.match(template,/data-input="targetType">[^]*?value="bedBox">Armored weapon box \(open-bed truck\)/);
   assert.doesNotMatch(template,/data-input="personalTarget">[^<]*(?:<option[^>]*>[^<]*<\/option>)*<option value="bedBox">/);
   assert.match(template,/data-tipper-controls/);

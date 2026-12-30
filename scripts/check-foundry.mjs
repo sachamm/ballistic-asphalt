@@ -234,12 +234,16 @@ const require=createRequire(pathToFileURL(resolve(app,"package.json")));
 const handlebars=require("handlebars");
 const template=await readFile(fileURLToPath(new URL("../templates/record-sheet.hbs",import.meta.url)),"utf8");
 handlebars.precompile(template);
+const hubParts=await Promise.all(["head","team","gear","health","notes"].map(part=>readFile(fileURLToPath(new URL(`../templates/driver-hub-${part}.hbs`,import.meta.url)),"utf8")));
+for(const part of hubParts)handlebars.precompile(part);
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practice-setup.hbs",import.meta.url)),"utf8"));
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/fight-awards.hbs",import.meta.url)),"utf8"));
 handlebars.registerHelper("localize",key=>key);
 const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[]});
 assert(html.includes("disabled"));assert(html.includes("&lt;unsafe&gt;"));assert(!html.includes('value="<unsafe>"'));
-console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; three templates compile and user text is escaped.");
+const head=handlebars.compile(hubParts[0])({name:"<unsafe>",hub:{summary:"<unsafe>"}});
+assert(head.includes("&lt;unsafe&gt;")&&!head.includes("<unsafe>"));
+console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; the record sheet, Driver Hub, practice and fight award templates compile and user text is escaped.");
 console.log("This check does not replace a licensed, multiplayer browser smoke test.");
 // Check the serialized projection against installed public scalar cleaning,
 // without constructing or mutating Token documents.

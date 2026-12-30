@@ -42,18 +42,24 @@ WCAG 1.4.12 text-spacing overrides.
 
 ## What it renders
 
-Eight synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
+Five synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
 template branches switched on as it can hold, including refusal explanations, field
 errors, disabled controls and long text:
 
 - a vehicle in an encounter, as GM, as player and as a read-only observer;
 - a vehicle between encounters, as GM (designer, campaign service, purchases);
-- a character on foot in an encounter, as GM and as player;
-- a character between encounters, as GM (equipment and tripod purchase lists).
+- a fake weapon's fitting.
 
-Twelve more pages in `scripts/rendered-sheet/window-fixtures.mjs` cover the system's
+The same file holds three Driver contexts: on foot in an encounter as GM and as
+player, and between encounters as GM. The record sheet no longer draws a Driver
+(#964), so the Driver Hub's pages below are drawn from them.
+
+The other pages, in `scripts/rendered-sheet/window-fixtures.mjs`, cover the system's
 other windows:
 
+- the Driver Hub: each of its four views, in and between encounters where they differ,
+  and as a read-only observer;
+- the Equipment Catalogue: installing, stopped part-way and with nothing found;
 - an item's sheet three ways: a weapon as GM, an aerodynamic part locked during an
   encounter, and worn armor as a read-only observer;
 - campaign record review, with a full record and with nothing to show;
@@ -66,6 +72,8 @@ other windows:
 Every `<details>` is opened before measuring, so closed sections are covered.
 
 ## What it measures
+
+The run counts are from the 20 pages of the time; each page added since adds the same runs.
 
 | Check | Runs | Rule |
 | --- | ---: | --- |

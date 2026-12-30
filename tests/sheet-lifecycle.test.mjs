@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {attackNumberGroup,attackNumberKeys,personalInjuryKindView,PERSONAL_INJURY_KINDS} from "../module/sheets/attack-inputs.mjs";
 import {PERSONAL_INJURY_INPUT_CASES,PERSONAL_INJURY_KIND_READOUT_CASES,PERSONAL_INJURY_KIND_LABELS} from "./fixtures/personal-injury-inputs.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 class BaseSheet {
   constructor(){this.rendered=true;this.isEditable=true;this.form={};this.events=[];}
@@ -1134,7 +1135,7 @@ test("the Handlebars stand-in follows Handlebars lookup and rejects malformed bl
 
 test("the rendered obstacle controls send the selected obstacle and each correction's entry id",async()=>{
   const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
   const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
   const corrections=[{entryId:"s.cancel",name:"Crate",mode:"cancel"},{entryId:"s.adopt",name:"Barrel",mode:"adopt"},{entryId:"s.placed",name:"Cone",mode:"reconcile"}];
@@ -1163,7 +1164,7 @@ test("the rendered obstacle controls send the selected obstacle and each correct
 
 test("two obstacles with one name get distinct labels, matching aria-labels, and their own entry ids",async()=>{
   const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
   const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
   const at=(x,y)=>({x,y});
@@ -1282,7 +1283,7 @@ test("a stale obstacle choice clicked before the sheet rerenders sends its own s
 
 test("the obstacle choice offers an empty option yet selects the first obstacle by default",async()=>{
   const {obstacleCarryContext}=await import("../module/sheets/obstacle-availability.mjs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   const start=template.indexOf("{{#if obstacleCarry}}"),section=template.slice(start,template.indexOf("</details>{{/if}}",start)+17);
   const person={type:"driver",uuid:"Actor.p",system:{onFoot:true,carriedObstacle:{},pedestrian:{pace:"stationary"},health:{value:3,max:3}}};
   const html=renderHandlebars(section,obstacleCarryContext({sheetId:"sheet",person,state:{active:false},choices:[{id:"r1",name:"Crate",sceneId:"s"},{id:"r2",name:"Drum",sceneId:"s"}]}));
