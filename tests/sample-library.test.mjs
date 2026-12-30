@@ -713,9 +713,13 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
 
 test("Deluxe and Classic brochure journals preserve the two catalog paragraphs", () => {
   for (const vehicle of [DELUXE_LIGHT_VEHICLE_BY_KEY["v-trk-xl-d25"], CLASSIC_LIGHT_VEHICLE_BY_KEY["cv-spool"]]) {
-    const [first, second] = vehicle.marketing.brochureCopy.split("\n\n");
+    const parts = vehicle.marketing.brochureCopy.split("\n\n");
+    assert.equal(parts.length, 2, vehicle.key);
+    const expected = parts.map(brochureCopy => buildBrochureJournalData({
+      key: vehicle.key, name: vehicle.name, marketing: { brochureCopy }
+    }).pages[0].text.content);
     const html = buildBrochureJournalData(vehicle).pages[0].text.content;
-    assert.ok(html.includes(`<p>${first}</p>\n<p>${second}</p>`), vehicle.key);
+    assert.deepEqual(html.match(/<p>[^<]*<\/p>/g), expected, vehicle.key);
   }
 });
 
