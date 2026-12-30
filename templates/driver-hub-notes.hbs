@@ -1,0 +1,46 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+<section class="record-body ba-hub-panel" id="{{hub.sheetId}}-panel-notes" role="tabpanel" aria-labelledby="{{hub.sheetId}}-tab-notes" data-hub-panel="notes" data-keyboard-focus="true" tabindex="0"{{#unless hub.open.notes}} hidden{{/unless}}>
+  {{#if editable}}
+  <label class="record-notes" data-hub-private><span>{{localize "BA.Notes"}}</span><textarea name="system.notes" rows="8">{{notes}}</textarea></label>
+  {{#if rulesReference}}<p>Rules reference: {{rulesReference}}</p>{{/if}}
+  <details class="ba-panel" data-hub-private><summary data-focus-key="campaign-records">{{localize 'BA.Hub.Notes.Campaign'}}</summary>
+    <p>{{localize 'BA.Hub.Notes.CampaignHint'}}</p>
+    <p>{{campaign.general}} general points · {{campaignFunds}} · {{campaign.months}} available downtime months · Prestige {{campaign.prestige}}</p>
+    {{#if confirmedKills}}<p>Confirmed kills: {{confirmedKills}}</p>{{/if}}
+    <ul>{{#each campaign.skillPoints}}<li>{{key}}: {{points}} restricted points</li>{{/each}}</ul>
+    {{#if gm}}{{#unless encounterActive}}<div class="ba-controls"><label>Campaign entry<select data-input="campaignKind"><option value="general">General skill points</option><option value="specific">Selected skill's points</option><option value="funds">Money transaction</option><option value="months">Available downtime months</option><option value="prestige">Prestige adjustment</option><option value="kills">Confirmed kills from earlier fights</option></select></label><label>Amount<input type="number" step="any" data-input="campaignAmount" value="1"></label><label>Reason<input type="text" data-input="campaignNote"></label><button type="button" data-action="recordCampaign">Record entry</button></div>{{#if raceAwards}}<div class="ba-controls" data-race-award><label>Race finish<select data-input="raceFinish"><option value="first">First place</option><option value="second">Second place</option><option value="third">Third place</option><option value="running">Still running at the finish</option><option value="out">Out of the race</option></select></label><label>Total value of the entrants (dollars)<input type="number" min="0" step="1" value="0" data-input="raceValue"></label><label><input type="checkbox" data-input="raceGas"> Combustion-engine event</label><label><input type="checkbox" data-input="raceFire"> Escaped a burning vehicle alive</label><button type="button" data-action="raceAward">Record race result</button></div><p>First place pays a tenth of the entrants' total value, second half of that, third half of second. Prestige: 3 for a win, 2 for second, 1 for still running, and 1 more for each box ticked. A win gives 3 points toward the Driving skill and 3 general points; still running gives 1 and 2.</p>{{/if}}{{/unless}}{{/if}}
+    {{#if gm}}{{#unless encounterActive}}<div class="ba-controls"><label>Transaction<select data-input="transactionKind"><option value="arenaPrize">Arena prize</option><option value="newVehicle">New vehicle purchase</option><option value="repairBill">Repair bill</option><option value="ammunition">Ammunition purchase</option><option value="upkeep">Weekly upkeep</option></select></label><label>Dollars (or weeks for upkeep)<input type="number" min="0" step="any" value="0" data-input="transactionAmount"></label><label><input type="checkbox" data-input="personalUse">For this character's own use</label><button type="button" data-action="campaignTransaction">Record transaction</button></div>{{/unless}}{{/if}}
+    <p>New skills require points, money and available downtime. Mechanic levels use full-time training and recorded earnings.</p>
+    <details><summary data-focus-key="campaign-history">Campaign history</summary><ul>{{#each campaign.log}}<li>{{action}} · {{kind}} {{amount}} · {{skill}} · {{note}}{{#if monthsUsed}} · {{monthsUsed}} training months{{/if}}</li>{{/each}}</ul></details>
+  </details>
+  <div data-hub-private>
+    {{#if cloneServicePanel}}
+    <section class="ba-panel" data-clone-service>
+      <h2>Clone bank &amp; memory storage</h2>
+      <p>Stored clones: {{cloneServicePanel.clones.length}} · Permanent memory unit: {{#if cloneServicePanel.hasMemoryUnit}}recorded (#{{cloneServicePanel.memoryUpdates}}){{else}}none{{/if}} · Prior revivals: {{cloneServicePanel.revivals}}.</p>
+      {{#if cloneServicePanel.clones.length}}
+      <ul class="ba-list">{{#each cloneServicePanel.clones}}<li><span>{{label}}</span>{{#unless ../encounterActive}}{{#if isGrowing}}<button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="growTick">Finish month growth</button>{{/if}}<button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="firstProgram">First program ($1,000)</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="reprogram">Monthly reprogram ($3,000)</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="upkeep">Upkeep ($1,000)</button><button type="button" data-action="cloneService" data-job="monthly" data-clone-id="{{id}}" data-monthly-action="forfeit">Forfeit</button>{{/unless}}</li>{{/each}}</ul>
+      {{/if}}
+      {{#unless encounterActive}}
+      <div class="ba-controls">
+        <button type="button" data-action="cloneService" data-job="grow">Grow new clone ($10,000)</button>
+        <button type="button" data-action="cloneService" data-job="programMemoryUnit">Program memory unit ($25,000)</button>
+      </div>
+      {{#if gm}}{{#if cloneServicePanel.canRevive}}
+      <div class="ba-controls" data-clone-revive>
+        <label>Clone ID<select data-input="cloneId">{{#each cloneServicePanel.clones}}<option value="{{id}}">{{id}}</option>{{/each}}</select></label>
+        <label>Memory source<select data-input="cloneReviveSource"><option value="programmedClone">Programmed clone ($0, rollback)</option><option value="memoryUnit">Memory unit ($5,000, rollback)</option><option value="body">Dead body ($5,000+, full memory)</option></select></label>
+        <label>Hours since death<input type="number" min="0" step="1" value="1" data-input="cloneBodyHours"></label>
+        <label>Body damage<input type="number" min="0" step="1" value="3" data-input="cloneBodyDamage"></label>
+        <label><input type="checkbox" data-input="cloneBodyFrozen"> Frozen within 24h</label>
+        <label><input type="checkbox" data-input="cloneBodyBurned"> Burned</label>
+        <label>Transport fee ($)<input type="number" min="0" step="500" value="0" data-input="cloneTransportFee"></label>
+        <button type="button" data-action="cloneService" data-job="revive">Activate clone &amp; revive</button>
+      </div>
+      {{/if}}{{/if}}
+      {{/unless}}
+    </section>
+    {{/if}}
+  </div>
+  {{else}}<p>{{localize 'BA.Hub.Notes.Private'}}</p>{{/if}}
+</section>

@@ -9,3 +9,25 @@
 @container (max-width: 32rem) {
   .ballistic-asphalt .ba-hub-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.ballistic-asphalt .window-content.ba-driver-hub { display: block; padding: 0; }
+.ballistic-asphalt .ba-driver-hub > .record-body, .ballistic-asphalt .ba-driver-hub > .ba-hub-panel { overflow-y: visible; min-width: 0; padding: 0.75rem; }
+.ballistic-asphalt .ba-driver-hub > .ba-hub-head { position: relative; }
+.ballistic-asphalt .ba-hub-panel { display: grid; gap: 0.75rem; container-type: inline-size; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-hub-panel[hidden] { display: none; }
+.ballistic-asphalt .ba-hub-panel > * { min-width: 0; margin: 0; }
+.ballistic-asphalt .ba-hub-panel:focus-visible { outline: 3px solid var(--ba-button-edge); outline-offset: -3px; }
+.ballistic-asphalt .ba-hub-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.ballistic-asphalt .ba-hub-bar p, .ballistic-asphalt .ba-hub-card :is(h3,p) { margin: 0; }
+.ballistic-asphalt .ba-hub-status:empty { display: none; }
+.ballistic-asphalt .ba-hub-team ul { list-style: none; margin: 0; padding: 0; }
+.ballistic-asphalt .ba-hub-team > section { display: grid; gap: 0.6rem; min-width: 0; }
+.ballistic-asphalt .ba-hub-team > section > :is(h2,p) { margin: 0; }
+.ballistic-asphalt .ba-hub-team > section > .ba-btn { justify-self: start; }
+.ballistic-asphalt .ba-hub-seats { display: grid; gap: 0.4rem; }
+.ballistic-asphalt .ba-hub-seats > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; }
+.ballistic-asphalt .ba-hub-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; margin-block: 0.4rem 0.8rem; max-width: 28rem; }
+.ballistic-asphalt .ba-hub-form .ba-btn { justify-self: start; }
+.ballistic-asphalt .ba-hub-team .ba-btn { min-height: 2.75rem; min-width: 2.75rem; height: auto; white-space: normal; }
+.ballistic-asphalt .ba-hub-team summary { cursor: pointer; min-height: 2.75rem; padding-block: 0.6rem; }
+.ballistic-asphalt .ba-hub-team .ba-hub-card { align-content: start; }
+.ballistic-asphalt .ba-hub-head .ba-tablist { margin-block: 0.5rem 0; }

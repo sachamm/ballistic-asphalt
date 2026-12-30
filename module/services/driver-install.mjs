@@ -6,6 +6,8 @@ import {classifyCatalogPreset} from "../sheets/view-models/catalog-categories.mj
 import {aquaticItem,divingGear,lifeJacket,wornJacket,wornTank} from "../rules/aquatic-gear.mjs";
 import {flakJacketItem,flakJacketRefusal} from "../rules/personal-vests.mjs";
 import {visionConflict} from "../rules/personal-vision.mjs";
+import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {carriedGE} from "../rules/personal-equipment.mjs";
 import {wornRoute} from "../rules/worn-gear.mjs";
 import {armorChange} from "./personal-armor.mjs";
 import {personalPresetItem} from "./personal-equipment.mjs";
@@ -61,6 +63,21 @@ function installSteps(actor,item,destination) {
   return [add];
 }
 
+// What the rules make of adding one entry, before anything is written: its name and the writes. Throws the refusal.
+function proposedInstall(actor,{key,destination,options={}}) {
+  if(destination==="worn"&&!wornRoute(PERSONAL_PRESETS[key].system))throw new Error(`${PERSONAL_PRESETS[key].name} is carried, not worn.`);
+  const preset=personalPresetItem(actor,{preset:key,...options,...(destination==="worn"?{initialMode:"worn"}:{})});
+  return {name:preset.name,steps:installSteps(actor,{_id:foundry.utils.randomID(),...preset},destination)};
+}
+/** The carried load now and after adding an entry, carried or worn: {now, after, limit} in GE. Throws the refusal. */
+export function driverInstallLoad(actor,{key,destination="carried"}) {
+  const items=actor.items.contents,{steps}=proposedInstall(actor,{key,destination});
+  const added=steps.flatMap(step=>step.kind==="create"?step.items.map(item=>({...item,id:item._id})):[]);
+  const armor=steps.flatMap(step=>step.fields??[]).find(field=>field.path==="system.bodyArmorType");
+  const limit=personalCarryLimit(armor?{...actor.system,bodyArmorType:armor.after}:actor.system);
+  return {now:carriedGE(items,limit),after:carriedGE([...items,...added],limit),limit};
+}
+
 async function publish(actor,result,postCard,entry) {
   result.messageId=await postCard(entry);
   await recordReceiptMessage(actor,result.operationId,result.messageId);
@@ -87,10 +104,9 @@ export async function installDriverPreset(actor,payload,state,user,{postCard=asy
   const proposal={action:"installCataloguePreset",key,destination,options};
   let name=PERSONAL_PRESETS[key].name;
   const result=await runOperation(actor,{operationId:payload.operationId,action:"installCataloguePreset",requester:user,proposal,baseActorVersion:payload.baseActorVersion,prepare:()=>{
-    if(destination==="worn"&&!wornRoute(PERSONAL_PRESETS[key].system))throw new Error(`${name} is carried, not worn.`);
-    const preset=personalPresetItem(actor,{preset:key,...options,...(destination==="worn"?{initialMode:"worn"}:{})});
-    name=preset.name;
-    return {steps:installSteps(actor,{_id:foundry.utils.randomID(),...preset},destination),label:`adding ${name}`,text:`${actor.name}: ${name} added and ${destination}.`};
+    const proposed=proposedInstall(actor,{key,destination,options});
+    name=proposed.name;
+    return {steps:proposed.steps,label:`adding ${name}`,text:`${actor.name}: ${name} added and ${destination}.`};
   }});
   if(!result.repeated&&result.status!=="failed")await publish(actor,result,postCard,{action:"installCataloguePreset",actor:user.name,vehicle:actor.name,
     changes:[result.status==="partial"?result.text:`${name}, ${destination}`],status:result.status});

@@ -3,14 +3,13 @@
 // from view-models/catalogue-vm.mjs; what it adds goes through the shared WorkshopCoordinator, one install at a time.
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {personalTerms} from "../data/also-called.mjs";
-import {personalCarryLimit} from "../rules/personal-armor.mjs";
-import {carriedGE} from "../rules/personal-equipment.mjs";
 import {GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
 import {RADIO_SOURCE} from "../rules/radio-control.mjs";
 import {encounter} from "../services/gameplay.mjs";
-import {personalPresetItem} from "../services/personal-equipment.mjs";
+import {driverInstallLoad} from "../services/driver-install.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {characterUsesWeightEncumbrance} from "../services/weight-encumbrance.mjs";
+import {canStartWorn} from "../rules/worn-gear.mjs";
 import {enabled,navigateTabs} from "./apg-tabs.mjs";
 import {SheetLifecycleMixin,announceLiveText} from "./sheet-lifecycle.mjs";
 import {catalogueView,focusFallback,loadPreview} from "./view-models/catalogue-vm.mjs";
@@ -157,6 +156,7 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     const name=field.dataset.catalogueOption;
     if(!name)return;
     this.#options[name]=name==="delay"?Number(field.value):field.value;
+    this.#hidePreview();
     void this.#redraw();
   }
   #keydown(event) {
@@ -186,10 +186,9 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     const name=PERSONAL_PRESETS[key]?.name;
     if(!name)return null;
     try{
-      const limit=personalCarryLimit(actor.system),items=actor.items.contents;
-      const preset=personalPresetItem(actor,{preset:key});
-      if(characterUsesWeightEncumbrance(actor.system))return null;
-      return loadPreview({now:carriedGE(items,limit),after:carriedGE([...items,preset],limit),limit},name,t);
+      // The place chosen in the footer, for an entry that can be worn at all: the same proposal Add sends.
+      const load=driverInstallLoad(actor,{key,destination:this.#options.destination==="worn"&&canStartWorn(PERSONAL_PRESETS[key].system)?"worn":"carried"});
+      return characterUsesWeightEncumbrance(actor.system)?null:loadPreview(load,name,t);
     }catch(error){return loadPreview({refusal:error.message},name,t);}
   }
   #alert(text){const node=this.element?.querySelector("[data-sheet-alert]");if(node)node.textContent=text;}

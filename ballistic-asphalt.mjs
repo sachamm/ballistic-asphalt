@@ -14,6 +14,7 @@ import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./modul
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
+import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
 
@@ -36,6 +37,10 @@ Hooks.once("init", () => {
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, BallisticActorSheet, {
     types: ["vehicle", "driver"], makeDefault: true, label: "BA.Sheet"
+  });
+  // Offered beside the record sheet until its gear and health tabs are in place (#963).
+  foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, DriverHubSheet, {
+    types: ["driver"], makeDefault: false, label: "BA.Hub.Title"
   });
   foundry.documents.collections.Items.registerSheet(SYSTEM_ID, BallisticItemSheet, {
     types: ["weapon", "component"], makeDefault: true, label: "BA.Sheet"
