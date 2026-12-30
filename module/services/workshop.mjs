@@ -21,14 +21,18 @@ const isRecord=value=>value&&typeof value==="object"&&!Array.isArray(value);
 
 // A GM unlock lasts until the next encounter. Close fully settled receipts before
 // encounter setup changes the records a reconnecting client would compare them with.
-export async function admitWorkshopVehicles(candidates) {
+export async function startWithWorkshop(candidates,start) {
   for(const actor of candidates)if(actor.type==="vehicle")await clearForChange(actor);
+  const result=await start();
   for(const actor of new Set([...game.actors,...candidates])){
     if(actor.type==="vehicle"&&actor.flags?.[ID]?.workshopOpen===true){
-      await actor.update({["flags."+ID+".workshopOpen"]:false});
-      if(actor.flags?.[ID]?.workshopOpen===true)throw new Error("Could not relock the Workshop on "+actor.name+".");
+      // The encounter is already active, so edits are locked even if clearing a flag fails.
+      try{await actor.update({["flags."+ID+".workshopOpen"]:false});}
+      catch(error){console.warn("Ballistic Asphalt Workshop relock",error);}
+      if(actor.flags?.[ID]?.workshopOpen===true)gmNotice("Encounter started. Relock the Workshop on "+actor.name+" before ending it.");
     }
   }
+  return result;
 }
 
 function accessFor(actor,user,state,action,{readOnly=false}={}) {
@@ -136,6 +140,7 @@ function plan(actor,action,payload,access,{designFor,newId=freshId}) {
 function revalidate(actor,receipt,user,state,deps) {
   const {action,recovery}=receipt,access=accessFor(actor,user,state,action);
   if(!recovery||!["workshopSave","installCataloguePreset"].includes(action))throw new Error(VERSION_CHANGED);
+  if(recovery.canEditStructure&&!access.canEditStructure)throw new Error("The GM must finish this structural change.");
   const created=receipt.steps.find(step=>step.kind==="create")?.items??[];
   const base=actor.items.contents.filter(item=>!created.some(row=>row._id===item.id));
   const before={...source(actor),uuid:actor.uuid,items:Object.assign([...base],{contents:base})};
@@ -146,7 +151,7 @@ function revalidate(actor,receipt,user,state,deps) {
       throw new Error(VERSION_CHANGED);
   }
   const ids=[...recovery.ids];
-  const expected=plan(before,action,recovery.payload,access,{...deps,newId:()=>ids.shift()});
+  const expected=plan(before,action,recovery.payload,{canEditStructure:recovery.canEditStructure},{...deps,newId:()=>ids.shift()});
   if(proposalDigest(expected.steps)!==proposalDigest(receipt.steps))throw new Error(VERSION_CHANGED);
 }
 
@@ -192,7 +197,7 @@ export async function vehicleWorkshop(actor,action,payload,state,user,deps) {
       if(!access.allowed)throw new Error(access.reason);
       const ids=[],newId=()=>{const id=freshId();ids.push(id);return id;};
       const prepared=plan(actor,action,proposal,access,{...deps,newId});
-      return {...prepared,recovery:{ids,payload:proposal}};
+      return {...prepared,recovery:{ids,payload:proposal,canEditStructure:access.canEditStructure}};
     }});
   return report(actor,user,result);
 }

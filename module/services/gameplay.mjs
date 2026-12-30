@@ -3,7 +3,7 @@ import {requireCraftFit} from "../rules/craft-equipment.mjs";
 import {createPractice,restorePractice} from "./practice.mjs";
 import {createOwnedDriverAsset,deployOwnedToken,registerPlayerCreation} from "./owned-assets.mjs";
 import {installDriverPreset,reconcileDriverOperation} from "./driver-install.mjs";
-import {admitWorkshopVehicles,vehicleWorkshop,WORKSHOP_ACTIONS} from "./workshop.mjs";
+import {startWithWorkshop,vehicleWorkshop,WORKSHOP_ACTIONS} from "./workshop.mjs";
 import {blockingReceipt,clearForChange,operationBlocks} from "./operation-receipts.mjs";
 import {seatRefusal,seatsOf} from "./seat-guard.mjs";
 import {checkSeatPlan,recoverDeletedDriver,repairRoster,swapSeats} from "./driver-roster.mjs";
@@ -4617,8 +4617,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="start") {
     requireGM(user);
-    if(!current.active)await admitWorkshopVehicles(startCandidateActors());
-    return startEncounter(user);
+    return startWithWorkshop(current.active?[]:startCandidateActors(),()=>startEncounter(user));
   }
   if(action==="practice"){requireGM(user);if(encounter().active)throw new Error("End the encounter before creating a practice scene.");return createPractice(payload,{build:actor=>buildVehicle(actor,encounter()),ruleset:worldRuleset()});}
   if(action==="restorePractice"){requireGM(user);return restorePractice(payload,encounter());}

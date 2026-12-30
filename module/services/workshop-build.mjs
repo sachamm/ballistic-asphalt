@@ -73,6 +73,8 @@ export function workshopDesign(system,patch={}) {
   }
   const design={...system.design,...patch};
   if(!Object.hasOwn(BODIES,design.body))throw new Error("Choose a vehicle body.");
+  if(design.hitch&&!Object.hasOwn(TRAILER_HITCHES,design.hitch))throw new Error("Choose a trailer hitch.");
+  if(design.sidecar&&!Object.hasOwn(SIDECAR_FRAMES,design.sidecar))throw new Error("Choose a sidecar frame.");
   if(!design.sidecar&&system.sidecar?.passengerId)throw new Error("Remove the sidecar passenger before removing the frame.");
   return design;
 }
@@ -175,8 +177,9 @@ export function buildRecords(system,items,stats,{canEditStructure,newId,installO
   const initial={initialized:true,design,armor,sidecarArmor,bedBoxArmor,sidecar,tires,installedPlant,
     installedArmor:armorRecordWith({...system,installedArmor:{}},[]),armorTypes:builtArmorTypes(design,{}),
     installedTires:{rearTires:{},wheelTires:[],...builtTires(design,{})},
-    originalConstruction:{...blank(system.originalConstruction),...original,origin:fresh?"first-build":system.originalConstruction?.origin||original.origin,
-      ruleset:system.originalConstruction?.ruleset??"",camperShell:system.originalConstruction?.camperShell??false},
+    originalConstruction:canEditStructure?{...blank(system.originalConstruction),...original,
+      origin:fresh?"first-build":system.originalConstruction?.origin||original.origin,
+      ruleset:system.originalConstruction?.ruleset,camperShell:system.originalConstruction?.camperShell}:original,
     originalPlant:system.originalPlant||installedPlant,
     originalGear:originalGear(items,system.originalGear),...performance};
   if(fresh)initial.tow={...system.tow,...initialTow(design)};

@@ -180,7 +180,7 @@ export async function runOperation(actor,operation) {
     requester:requester?.id??"",proposal:proposalDigest(proposal),baseActorVersion:base,at:Date.now(),status:"applying",steps,recovery,card}));
   const opened=await save(actor,receipt);
   if(!opened.saved)throw Object.assign(new Error(`${actor.name}: the record of this change could not be saved (${opened.error?failureText(opened.error):"the update was refused"}); nothing changed.`),{publicMessage:`${actor.name}: the record of this change could not be saved; nothing changed.`});
-  if(recovery&&actorVersion(actor)!==base)throw new Error(VERSION_CHANGED);
+  if(recovery&&actorVersion(actor)!==base)return finish(actor,receipt,"refused",done(actor,VERSION_CHANGED));
   const stopped=await applySteps(actor,receipt);
   if(!stopped)return finish(actor,receipt,"complete",done(actor,text));
   const failure=stopped.failure,publicReason="the GM has the reason";

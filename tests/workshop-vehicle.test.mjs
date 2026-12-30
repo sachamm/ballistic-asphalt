@@ -92,12 +92,14 @@ test("a first build can lock the Workshop without losing its answer",async()=>{
 
 test("only GM writes may change Workshop flags, and encounter admission relocks an unlock",async()=>{
   for(const patch of [{"flags.ballistic-asphalt.workshopOpen":true},{flags:{"ballistic-asphalt":{operations:{fake:1}}}},
-    {"flags.==ballistic-asphalt":{}},{"-=flags":null}]){
+    {"flags.==ballistic-asphalt":{}},{"flags.==ballistic-asphalt":{x:1}},{"-=flags":null}]){
     assert.match(vehicleUpdateRefusal(car,patch,owner),/Only the GM/);
     assert.equal(vehicleUpdateRefusal(car,patch,gm),null);
   }
   assert.equal(vehicleUpdateRefusal(car,{"flags.other.test":1},owner),null);
   await command("build",car);car.flags={"ballistic-asphalt":{workshopOpen:true}};
+  canvas.scene=scene;await assert.rejects(command("start"),/Place at least/);
+  assert.equal(car.flags["ballistic-asphalt"].workshopOpen,true);
   token(car,0,0,0);canvas.scene=scene;await command("start");
   assert.equal(car.flags["ballistic-asphalt"].workshopOpen,false);
 });
@@ -140,6 +142,7 @@ test("the real catalogue queue chains versions across stale client broadcasts an
   await install("magazine",{hostItemId:gun.id,destinationId:"host"});
   assert.equal(gun.system.magazines.length,1);
   await assert.rejects(install("gun",{hostItemId:"missing"}),/host weapon/);
+  await assert.rejects(install("magazine"),/host weapon/);
   await assert.rejects(install("gun",{destinationId:"facing:invented"}),/destination/);
   await assert.rejects(install("gun",{variant:"laser"}),/variant/);
 });
@@ -223,6 +226,31 @@ for(const write of [1,2,3,4,5,6])test("interruption after Workshop write "+write
   assert.equal(car.items.length,2);assert.equal(car.system.initialized,true);
   assert.equal(cards.filter(c=>c.flags["ballistic-asphalt"].status==="complete").length,1);
   assert.equal((await reconcile(id)).messageId,result.messageId);
+});
+
+test("the GM can finish an owner's refit without replacing the original structural record",async()=>{
+  await command("build",car);
+  const original=structuredClone(car.system.originalConstruction);
+  const payload=request({armor:{front:{max:21}},installs:[{presetKey:"gun"}]});
+  await stopAfter(2,payload);
+  assert.ok(blockingReceipt(car));
+  const result=await reconcile(payload.operationId,"finish",gm);
+  assert.equal(result.status,"complete");assert.equal(car.system.armor.front.max,21);
+  assert.deepEqual(car.system.originalConstruction,original);
+  assert.equal(car.items.filter(item=>item.type==="weapon").length,1);
+});
+
+test("a change while opening the receipt refuses it without blocking the next request",async()=>{
+  const update=car.update,payload=request({armor:{front:{max:24}}});
+  car.update=async function(...args){
+    const saved=await update.apply(this,args);
+    this.system.armor.front.max=18;this.update=update;
+    return saved;
+  };
+  const result=await send(payload);
+  assert.equal(result.status,"failed");assert.equal(receiptOf(car,payload.operationId).status,"refused");
+  assert.equal(blockingReceipt(car),null);assert.equal(car.items.length,0);
+  assert.equal(car.system.armor.front.max,18);
 });
 
 test("finish checks the live build and refuses to overwrite intervening changes",async()=>{

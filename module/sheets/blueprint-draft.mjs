@@ -93,6 +93,7 @@ export function stageVehiclePreset(system,items,request,id,{publications,context
   if(hostItemId&&(!host||host.type!=="weapon"||host.system.location==="cargo"||host.system.personal))
     throw new Error("Choose an installed host weapon on this vehicle.");
   if(typeof presetKey==="string"&&Object.hasOwn(MAGAZINE_HARDWARE,presetKey)) {
+    if(!host)throw new Error("Choose an installed host weapon on this vehicle.");
     if(request.variant||destinationId&&destinationId!=="host")throw new Error("Fit this hardware directly to its host weapon.");
     const fitted=fitMagazineHardware(host,presetKey,id);
     return items.map(item=>item===host?{...item,system:fitted}:item);
