@@ -19,9 +19,9 @@ const read=name=>readFileSync(new URL(`../templates/driver-hub-${name}.hbs`,impo
 const input=(extra={})=>({t,sheetId:"hub",owner:true,locked:false,mayCreate:true,mayPlace:true,employer:null,team:[],garage:[],people:[],parentsOf:()=>[],linkable:{vehicles:[],drivers:[]},repair:null,...extra});
 const CAR={id:"v",uuid:"Actor.v",name:"Car",body:"Midsize",inspect:true,owner:true,handlingClass:3,topSpeed:100,crew:[{id:"a",name:"Ann",role:"driver"},{id:"b",name:"Bob",role:"gunner"}]};
 
-test("the tabs, one chosen, each naming its panel; every text the templates use exists",()=>{
-  const {tabs,open}=hubTabs({t,sheetId:"hub",tab:"notes"});
-  assert.deepEqual(tabs.map(tab=>tab.id),[...HUB_TABS]);assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.id),["notes"]);assert.equal(open.notes,true);
+test("four tabs, one chosen, each naming its panel; every text the templates use exists",()=>{
+  const {tabs,open}=hubTabs({t,sheetId:"hub",tab:"health"});
+  assert.deepEqual(tabs.map(tab=>tab.id),[...HUB_TABS]);assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.id),["health"]);assert.equal(open.health,true);
   assert.equal(hubTabs({t,sheetId:"hub",tab:"nothing"}).tab,"team");
   for(const id of HUB_TABS){const source=read(id);assert.match(source,new RegExp(`-panel-${id}" role="tabpanel" aria-labelledby="[^"]*-tab-${id}"`));assert.match(source,/tabindex="0"/);}
   for(const name of ["head",...HUB_TABS])for(const [,key] of read(name).matchAll(/localize ['"](BA\.Hub\.[\w.]+)['"]/g))assert.equal(typeof key.split(".").reduce((at,part)=>at?.[part],STRINGS),"string",key);
@@ -62,6 +62,7 @@ class Base {
   async render(options={}){this.redraws.push(options.parts??"all");return this;}
   async submit(){this.submits++;}
   async close(){this.rendered=false;return this;}
+  _toggleDisabled(disabled){for(const control of this.element.controls)control.disabled=disabled;}
 }
 globalThis.foundry??={};
 foundry.applications={api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class,DialogV2:{}},sheets:{ActorSheetV2:Base,ItemSheetV2:Base},instances:new Map()};
@@ -97,6 +98,8 @@ test("a viewer who can't inspect a vehicle is told nothing of its crew, in the g
   const app=hubOf(pat,observer),shown=JSON.stringify(view(app));
   assert.ok(shown.includes("Car"));assert.ok(!shown.includes("Gus"));assert.ok(!shown.includes("top speed"));
   assert.deepEqual(app._placeOf(gunner,game.actors.contents),{place:"foot"});
+  car.system.crew.push({actorId:gunner.id,role:"passenger"});
+  const repairs=app._repairs();assert.equal(repairs.repairs.length,1);assert.ok(!JSON.stringify([repairs.repairs[0].text,repairs.kept]).includes("Gus"));game.user=gm;assert.match(app._repairs().repairs[0].text,/Gus's second seat/);game.user=observer;
   gunner.system.onFoot=false;gunner.system.seatedVehicle=car.uuid;assert.equal(app._placeOf(gunner,game.actors.contents).vehicle,"a vehicle");
 });
 
@@ -108,6 +111,14 @@ test("losing edit rights drops drafts and private parts at once; losing sight cl
   assert.equal(app._recordDrafts,undefined);assert.equal(app._controlValues,undefined);assert.equal(app.element.hidden[0].removed,true);assert.deepEqual(app.redraws,["all"]);assert.equal(app.rendered,true);
   level.now=0;app._checkAccess();await new Promise(setImmediate);
   assert.equal(app.rendered,false);assert.equal(app.submits,0);
+});
+
+test("a viewer who can't edit can still change tabs and open a listed record",()=>{
+  const app=hubOf(driver("Pat"),observer),button=action=>({action,disabled:false});
+  app.element.controls=["chooseHubTab","openHubRecord","unlinkRecord"].map(button);
+  app.element.querySelectorAll=selector=>app.element.controls.filter(({action})=>selector.includes(`"${action}"`));
+  app._toggleDisabled(true);
+  assert.deepEqual(app.element.controls.map(control=>control.disabled),[false,false,true]);
 });
 
 test("a vehicle can be given to another Driver this user owns",async()=>{
@@ -144,4 +155,10 @@ test("a new record's request keeps its id until it is answered",async()=>{
   answer=()=>({status:"complete",text:"Van created."});
   await act(app,"createAsset",{asset:"vehicle"});assert.equal(app._hubStatus,"Van created.");
   assert.equal(sent.length,2);assert.equal(sent[0].payload.operationId,sent[1].payload.operationId);assert.equal(app._hubCreate,null);
+});
+
+test("a campaign entry takes the skill chosen beside it",()=>{
+  const pat=driver("Pat"),app=hubOf(pat,gm,{campaignKind:"specific",campaignAmount:"2",campaignSkill:"driving",campaignNote:"",characterSkill:"running"}),sent=[];
+  app._command=(action,payload)=>sent.push([action,payload.skill]);act(app,"recordCampaign");assert.deepEqual(sent,[["recordCampaign","driving"]]);
+  assert.match(read("notes"),/data-input="campaignSkill"/);
 });

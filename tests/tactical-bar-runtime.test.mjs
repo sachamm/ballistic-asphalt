@@ -421,7 +421,7 @@ test("createTacticalBarAutoOpen handles ready without canvas, encounter start tr
     };
     const emit=(event,...args)=>{
       for(const entry of [...hooks.values()]) {
-        if(entry.event===event)entry.fn(...args);
+        if(entry.event===event)assert.equal(entry.fn(...args),undefined,"an answer of false would keep canvasReady from later listeners");
       }
     };
 

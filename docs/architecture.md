@@ -783,15 +783,19 @@ route and its one queue, between encounters only.
 - `module/sheets/workshop-coordinator.mjs` sends one install per target at a
   time, each against the version the previous answer named. Anything but
   `complete` cancels the installs not yet sent.
-- `module/sheets/driver-hub.mjs` is the Driver Hub, a second sheet for
-  Drivers until its gear and health tabs are in place. It extends the record
-  sheet: Notes & Records uses its context, drafts and commands with its own
-  template. Team & Garage comes from `view-models/driver-hub-vm.mjs`.
-  All panels stay in the window and the tabs only hide them, because the
+- `module/sheets/driver-hub.mjs` is the Driver Hub, the default sheet of a
+  Driver. It extends the record sheet: Personal Gear, Health & Skills and
+  Notes & Records use its context, drafts and commands with their own
+  templates. Team & Garage comes from `view-models/driver-hub-vm.mjs`.
+  All four panels stay in the window and the tabs only hide them, because the
   commands read their inputs from it. The Hub keeps a `HookRegistry`, so the
   shared sheet refresh skips it. When edit rights are taken away it drops what
   was typed and the parts marked `data-hub-private` without saving; when the
   Driver can no longer be seen it closes.
+- `module/services/practice.mjs` makes the practice duel. Its records and arena
+  carry the request's id: a repeated request finds the duel already made, and a
+  failed one removes what it had made. `module/sheets/practice-setup.mjs` takes
+  its start readiness from the Tactical Bar's launcher.
 - `module/sheets/equipment-catalogue.mjs` is the one Equipment Catalogue window.
   `view-models/catalogue-vm.mjs` works out everything it shows from plain data;
   the window adds the Driver, focus, the load preview and the redraws, and sends

@@ -110,7 +110,10 @@ test("the registered dialog wires the shared state into its context, render and 
     async _onRender(){}
     _onClose(){this.closed++;}
   }
-  const previous=globalThis.foundry;globalThis.foundry={applications:{api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class}}};
+  const saved={foundry:globalThis.foundry,game:globalThis.game,Hooks:globalThis.Hooks},hooks=[];
+  globalThis.foundry={applications:{api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class}}};
+  globalThis.Hooks={on:name=>hooks.push(name),off:name=>hooks.splice(hooks.indexOf(name),1)};
+  globalThis.game={user:{id:"gm",isGM:true},users:{contents:[{id:"gm",isGM:true,name:"GM"},{id:"pat",isGM:false,name:"Pat"}]},scenes:[],i18n:{localize:key=>key,format:key=>key}};
   try {
     const {PracticeSetup}=await import("../module/sheets/practice-setup.mjs");
     assert.deepEqual(PracticeSetup.DEFAULT_OPTIONS.classes,["ballistic-asphalt"]);
@@ -120,11 +123,12 @@ test("the registered dialog wires the shared state into its context, render and 
     assert.equal(prepared.base,true);
     assert.equal(prepared.sheetId,"ba-practice-setup");
     assert.deepEqual(prepared.practice,{pending:false,sent:true,status:"Practice request sent. The result appears in chat.",error:"",locked:true});
-    assert(Array.isArray(prepared.designs)&&prepared.designs.length>0);
-    assert.equal(prepared.designs.filter(entry=>entry.selected).length,1);
-    const rerendered=fixture();app.element=rerendered.root;await app._onRender({},{});assert.equal(rerendered.button.disabled,true);
-    app._onClose({});assert.equal(app.closed,1);assert.equal((await app._prepareContext({})).practice.locked,false);
-  } finally {if(previous===undefined)delete globalThis.foundry;else globalThis.foundry=previous;}
+    assert.equal(prepared.arena,null,"no arena yet");assert.deepEqual(prepared.sides.map(side=>side.label),["BA.Practice.First","BA.Practice.Second"]);
+    for(const side of prepared.sides){assert.ok(side.designs.length>0);assert.equal(side.designs.filter(entry=>entry.selected).length,1);assert.deepEqual(side.owners.map(entry=>entry.value),["","pat"]);}
+    game.user.isGM=false;assert.equal(app._canRender({}),false,"the window is the GM's");game.user.isGM=true;
+    const rerendered=fixture();app.element=rerendered.root;await app._onRender({},{});assert.equal(rerendered.button.disabled,true);assert.ok(hooks.length>0);
+    app._onClose({});assert.equal(app.closed,1);assert.equal(hooks.length,0);assert.equal((await app._prepareContext({})).practice.locked,false);
+  } finally {for(const [key,value] of Object.entries(saved)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
 });
 
 test("a dialog replaced by a newer instance reports failure by notification and is not closed on success",async()=>{
@@ -140,7 +144,7 @@ test("a dialog replaced by a newer instance reports failure by notification and 
 test("the registered create action shows a send failure in the dialog and notifies one that lands after close",async()=>{
   class Base {static DEFAULT_OPTIONS={};rendered=true;async _prepareContext(){return {};}async _onRender(){}_onClose(){}}
   const saved={foundry:globalThis.foundry,game:globalThis.game,ui:globalThis.ui},notices=[];
-  globalThis.foundry={applications:{api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class}}};
+  globalThis.foundry={utils:{randomID:()=>"operation-0001"},applications:{api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class}}};
   globalThis.game={users:{activeGM:null}};globalThis.ui={notifications:{error:message=>notices.push(message)}};
   try {
     const {PracticeSetup}=await import("../module/sheets/practice-setup.mjs"),create=PracticeSetup.DEFAULT_OPTIONS.actions.create;
@@ -164,4 +168,11 @@ test("pressing Create with the keyboard keeps focus inside the window while the 
   // Focus that was elsewhere when the request started is left alone.
   const g=fixture(),other=deferred();g.status.focus=()=>{throw new Error("focus must not move");};g.doc.activeElement=g.outside;
   const second=runPracticeRequest(g.app,()=>other.promise);assert.equal(g.doc.activeElement,g.outside);other.resolve();await second;
+});
+
+test("a window that stays open shows the answer, unlocks and takes focus back for its next request",async()=>{
+  const f=fixture();f.doc.activeElement=f.button;
+  assert.equal(await runPracticeRequest(f.app,async()=>"Created the arena.",{keepOpen:true}),true);
+  assert.equal(f.app.closes,0);assert.equal(f.status.textContent,"Created the arena.");assert.equal(f.button.disabled,false);assert.equal(f.doc.activeElement,f.button);
+  assert.equal(await runPracticeRequest(f.app,async()=>"Again.",{keepOpen:true}),true);assert.equal(f.status.textContent,"Again.");
 });

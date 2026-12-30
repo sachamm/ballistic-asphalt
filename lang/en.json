@@ -103,14 +103,15 @@
       },
       "Health": {
         "Heading": "Health and skills",
-        "Improve": "Skill points are spent under campaign records on the Notes & Records tab.",
-        "OnFoot": "On foot",
+        "Improve": "Points and money are kept under campaign records on the Notes & Records tab.",
+        "OnFoot": "Moves and actions",
         "Conditions": "Light, weather and buildings (GM)",
         "BarHint": "The action bar has the usual moves and attacks. Everything else is here.",
         "OpenBar": "Open the action bar"
       },
       "Notes": {
         "Campaign": "Campaign records",
+        "Skill": "Skill for selected skill's points",
         "CampaignHint": "Prestige, money and event history, for groups that track them.",
         "Private": "Notes and records are shown to this Driver's owners and the GM."
       }
@@ -118,6 +119,30 @@
     "TacticalBar": {
       "FiringArc": "Firing arc",
       "FiringArcFor": "Firing arc for {name}"
+    },
+    "Practice": {
+      "Title": "Practice duel",
+      "Heading": "Create a practice duel",
+      "Intro": "Adds two stock vehicles, their crews and an empty arena to this world. Existing records stay as they are.",
+      "First": "Amber side",
+      "Second": "Slate side",
+      "Vehicle": "Vehicle",
+      "Player": "Player who owns this side",
+      "GMOnly": "Nobody (GM only)",
+      "Create": "Create practice duel",
+      "View": "View arena",
+      "Restore": "Restore missing counters",
+      "Start": "Start practice encounter",
+      "OpenBar": "Open the action bar",
+      "OpenRecord": "Open {name}",
+      "Ready": "Ready to start.",
+      "Started": "Start requested. The result appears in chat.",
+      "Running": "An encounter is running.",
+      "NotReady": "Settle the points above first.",
+      "ViewFirst": "The GM who runs the game has to view the arena first.",
+      "NotViewed": "The arena is not the scene on view.",
+      "Missing": "Counters missing from the arena: {names}.",
+      "Deleted": "Vehicles of this duel that were deleted: {count}. Create a new duel to replace them."
     },
     "Catalogue": {
       "Title": "Equipment Catalogue",

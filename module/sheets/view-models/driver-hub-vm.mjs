@@ -3,7 +3,7 @@
 // out from plain data without Foundry. A viewer who may not inspect a vehicle gets its public exterior only, and a team
 // member's row holds their name, place and seat only.
 const L="BA.Hub.";
-export const HUB_TABS=Object.freeze(["team","notes"]);
+export const HUB_TABS=Object.freeze(["team","gear","health","notes"]);
 export const SEAT_ROLES=Object.freeze(["driver","gunner","tripodGunner","passenger","sidecarPassenger"]);
 const options=(rows,first)=>[...(first?[{value:"",label:first}]:[]),...rows.map(({id,name})=>({value:id,label:name}))];
 
