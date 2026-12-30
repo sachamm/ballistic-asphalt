@@ -103,7 +103,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   async _prepareContext(options) {
     this._gmConnected=Boolean(game.users?.activeGM);
     const audience=this._audience();
-    if(!["view","edit"].includes(audience))return {view:this._publicView()};
+    if(!["view","edit"].includes(audience)||options?.baAudience&&options.baAudience!==audience)return {view:this._publicView()};
     const context=await super._prepareContext(options);
     if(this._audience()!==audience)return {view:this._publicView()};
     return {...context,view:audience==="edit"?this._editView():this._ownerView()};
@@ -128,7 +128,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       crewName:id=>game.actors.get(id)?.name??t(`${L}Crate.Nobody`),access,workshopOpen:open,gm:game.user.isGM,encounterActive:active,initialized:system.initialized===true,
       paid:{stock:system.service?.armorStock??[],log:system.service?.log??[],...this._paidChoice(),refusal:this._paidRefusal(active)},clear:this._clear,deploy:{refusal:this._deployRefusal(active,vm)},
       busy:this._busy,status:this._status,failed:this._failed});
-    if(workshopCoordinator.buildRecovery(actor.uuid))view.editLabel=t(B+"Resume");
+    if(this.isEditable&&workshopCoordinator.buildRecovery(actor.uuid))view.editLabel=t(B+"Resume");
     else if(access.allowed&&this.isEditable)view.editLabel=t(B+(this._return?"Return":"Edit"));
     return view;
   }
@@ -479,6 +479,8 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       if(this._busy||this._prompt)return this;
       if(this._pending){
         if(await this._decision("PauseRecovery",["ClosePending","Stay"])!=="ClosePending")return this;
+      }else if(!this._writable()&&(this._draft.dirty||this._draft.review)){
+        if(await this._decision("ConfirmDiscard",["Discard","Stay"])!=="Discard")return this;
       }else if(this._writable()&&(this._draft.dirty||this._draft.review)){
         const answer=await this._decision("Dirty",["SaveClose","Discard","Stay"]);
         if(!this._editing()||!this._writable())return this;

@@ -322,12 +322,18 @@ export class WorkshopCoordinator extends EventTarget {
     try{
       const {status,result}=await this.#deps.send("reconcileInstall",uuid,{operationId:block.operationId,mode});
       if(this.#targets.get(uuid)!==state)return null;
-      if(status==="complete"){
-        if(!state.buildRecovery?.pending.partial||!["refused","not-found"].includes(result?.outcome))delete state.buildRecovery;
+      const pending=state.buildRecovery?.pending;
+      const unresolved=pending?.partial&&["refused","not-found"].includes(result?.outcome);
+      if(status==="complete"&&!unresolved){
+        delete state.buildRecovery;
         state.block=null;state.chain=null;
       }
-      else if(status==="partial")state.block={...block,status:"partial",text:text(result?.text,block.text)};
-      this.#notice(uuid,text(result?.text,block.text),status==="complete"?"done":"stopped");
+      else if(status==="partial"){
+        const message=text(result?.text,block.text);
+        if(pending)Object.assign(pending,{partial:true,text:message});
+        else state.block={...block,status:"partial",text:message};
+      }
+      this.#notice(uuid,text(result?.text,block.text),status==="complete"&&!unresolved?"done":"stopped");
       return result;
     }finally{state.running=false;state.reconciling=null;this.#changed(uuid);}
   }

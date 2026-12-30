@@ -209,6 +209,8 @@ test("relock preserves read-only edits, privilege loss during a deferred dirty d
   actor.flags["ballistic-asphalt"].workshopOpen=false;fire("updateActor",actor);await settle();
   assert.equal(page(),"edit");assert.equal(view().readOnly,true);assert.equal(app._draft,draft);
   await change("budget",1);assert.equal(draft.system.design.budget,12000);
+  answers.push("Stay");await app.close();assert.equal(app._draft,draft);assert.equal(requests.length,0);
+  assert.deepEqual(dialogs.pop().buttons.map(b=>b.action),["Discard","Stay"]);
   actor.flags["ballistic-asphalt"].workshopOpen=true;await app.render();drag();await app.render();
   level=2;fire("updateActor",actor);
   assert.equal(page(),undefined);assert.equal(app._draft,null);assert.equal(catalogueDragSession,null);
@@ -355,6 +357,20 @@ test("privilege loss purges recovery even when the editor has closed",async()=>{
   assert.ok(coordinator.buildRecovery(actor.uuid));
   level=2;coordinator.forget(actor.uuid);
   assert.equal(coordinator.buildRecovery(actor.uuid),null);assert.equal(coordinator.blockOf(actor.uuid),null);
+});
+
+test("Catalogue reconciliation updates a closed Blueprint without leaving a second block behind",async()=>{
+  await edit();answers.push("Build","ClosePending");
+  reply=()=>{throw new Error("Operation has timed out");};
+  await act("saveBuild");await app.close();
+  reply=()=>({status:"partial",text:"Finish the build."});
+  await coordinator.reconcile(actor.uuid);
+  assert.equal(coordinator.blockOf(actor.uuid).status,"partial");
+  app=new VehicleBlueprintSheet();app.document=actor;await app.render();await edit();
+  assert.ok(view().recovery.finish);assert.equal(view().recovery.retry,false);
+  reply=()=>({status:"complete",text:"Finished."});answers.push("Finish");
+  await act("recoverBuild",{mode:"finish"});assert.equal(page(),"view");
+  assert.equal(coordinator.blockOf(actor.uuid),null);
 });
 
 test("paid inventory consumes capacity and a validation error jumps back to armor",async()=>{
