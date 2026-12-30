@@ -8,6 +8,7 @@ import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
 import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
 import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-hub-vm.mjs";
+import {practiceArena} from "../../module/sheets/view-models/practice-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
 import {FIXTURES} from "./fixtures.mjs";
 
@@ -153,6 +154,13 @@ const hub=({name,tab,from,team={}})=>()=>{
 const READ_ONLY={editable:false,gm:false};
 const observed=(name,tab)=>()=>({...hub({name,tab,from:"character between encounters (GM)",team:{owner:false,repair:null}})(),...READ_ONLY});
 
+const practice=({name,pending=false,status="",error="",arena=null})=>{
+  const sheetId=id(name),designs=options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Pewter Pinion · Light cycle · $2,870 · HC 2 · 120 mph");
+  return {sheetId,practice:{pending,locked:pending,status,error},sides:["First","Second"].map(slot=>({label:t(`BA.Practice.${slot}`),designs,owners:options("Nobody (GM only)","Synthetic player with a long name"),
+    slot:slot.toLowerCase(),designInput:`practice${slot}`,ownerInput:`practice${slot}Owner`})),
+    arena:arena&&practiceArena({t,scene:{id:"s1",name:"Practice arena"},vehicles:[{uuid:"Actor.a",name:"Amber runner"},{uuid:"Actor.b",name:"Slate runner"}],...arena})};
+};
+
 export const WINDOWS={
   "driver hub: team and garage":{...HUB,context:hub({name:"hub-team",tab:"team",from:"character between encounters (GM)"})},
   "driver hub: team and garage, working in an encounter, narrow":{...HUB,width:420,context:hub({name:"hub-locked",tab:"team",from:"character on foot in an encounter (player)",team:{locked:true,busy:true,team:[],garage:[],employer:null,repair:null}})},
@@ -170,8 +178,9 @@ export const WINDOWS={
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
-  "practice setup":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>({designs:options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Pewter Pinion · Light cycle · $2,870 · HC 2 · 120 mph"),practice:{pending:false,locked:false,status:"Practice scene and records created.",error:`The practice records could not be created. ${LONG}`}})},
-  "practice setup: working":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>({designs:options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Pewter Pinion · Light cycle · $2,870 · HC 2 · 120 mph"),practice:{pending:true,locked:true,status:"Creating the practice scene and records.",error:""}})},
+  "practice setup":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>practice({name:"practice",status:"Practice scene and records created.",error:`The practice records could not be created. ${LONG}`,arena:{viewed:true,missing:["Slate runner"],launcher:{canStart:true,refusals:[]}}})},
+  "practice setup: ready to start":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>practice({name:"practice-ready",arena:{viewed:true,launcher:{canStart:true,refusals:[]}}})},
+  "practice setup: working":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>practice({name:"practice-working",pending:true,status:"Creating the practice scene and records."})},
   "fight awards":{template:"fight-awards.hbs",classes:"ballistic-asphalt",form:true,width:620,context:()=>fightAwards()},
   "fight awards: nothing waiting":{template:"fight-awards.hbs",classes:"ballistic-asphalt",form:true,width:620,context:()=>({fight:null,reports:null})},
   "terrain for a region":{template:"terrain-region-config.hbs",classes:"ballistic-asphalt",form:true,width:420,context:()=>terrain()},

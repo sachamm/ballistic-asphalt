@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {requireCraftFit} from "../rules/craft-equipment.mjs";
+import {createPractice,restorePractice} from "./practice.mjs";
 import {createOwnedDriverAsset,deployOwnedToken,registerPlayerCreation} from "./owned-assets.mjs";
 import {installDriverPreset,reconcileDriverOperation} from "./driver-install.mjs";
 import {blockingReceipt,clearForChange,operationBlocks} from "./operation-receipts.mjs";
@@ -58,7 +59,7 @@ import {assertBoundaryDecision,computeBoundaryGeometryRevision,createBoundaryDec
 import {analyzeParticipantConflicts,applyRepairRoster,buildRepairRosterPreview,physicalCollisionDocuments,reconcileOccupancyConflict as runOccupancyReconciliation} from "./occupancy-reconciliation.mjs";
 import { finite, choice } from "../rules/validation.mjs";
 import { PRESETS, INSTALLABLE_PRESETS } from "../data/equipment.mjs";
-import { DEFAULT_PRACTICE_DESIGN, STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
+import { STOCK_DESIGNS, bodyDisplayName, requireAllowedStockDesign, stockDesignActorData, stockDesignItems } from "../data/stock-designs.mjs";
 import {requireAllowedPreset,requireAllowedSource,requireAnySource} from "../rules/publications.mjs";
 import {registerRamConcussion,rollRamConcussion,applyRamConcussion} from "./ram-concussion.mjs";
 import {registerLowTechCampaign,lowTechCampaignOn,configureLowTechMount,rotateRingMount} from "./low-tech-campaign.mjs";
@@ -709,7 +710,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","crew","removeCrew","swapSeats"]);
+const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -4614,7 +4615,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return dropPursuitDebris(lead,payload,state,{counter:record=>tokenFor(record,payload.tokenUuid,user),tokenPose});
   }
   if(action==="start") return startEncounter(user);
-  if(action==="practice")return createPractice(user,payload);
+  if(action==="practice"){requireGM(user);if(encounter().active)throw new Error("End the encounter before creating a practice scene.");return createPractice(payload,{build:actor=>buildVehicle(actor,encounter()),ruleset:worldRuleset()});}
+  if(action==="restorePractice"){requireGM(user);return restorePractice(payload,encounter());}
   if(action==="createOwnedDriverAsset")return createOwnedDriverAsset(payload,user);
   if(action==="next") return runPhaseLocked(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
@@ -5625,38 +5627,6 @@ function volleySnapshot(actor,payload) {
   const {handling,handlingClass,equipmentHandling,activeSuspension,...vehicle}=actor.toObject().system;
   let gunner=null;try{gunner=crewActor(actor,payload.person,"driver").toObject().system;}catch{gunner="unavailable";}
   return {mode,items:actor.items.contents.map(itemRecord).sort((a,b)=>a._id<b._id?-1:a._id>b._id?1:0),vehicle,gunner};
-}
-
-async function createPractice(user,payload={}) {
-  requireGM(user);if(encounter().active)throw new Error("End the encounter before creating a practice scene.");
-  const custom=Boolean(payload?.first||payload?.second);
-  const keys=[payload?.first||DEFAULT_PRACTICE_DESIGN,payload?.second||DEFAULT_PRACTICE_DESIGN].map(key=>choice(key,Object.keys(STOCK_DESIGNS),"stock design"));
-  const entries=keys.map(key=>requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications(),{ruleset:worldRuleset()}));
-  const peopleSpecs=[{name:"Amber pilot",type:"driver"},{name:"Slate pilot",type:"driver"}];
-  if(entries[0].gunners>0)peopleSpecs.push({name:"Amber gunner",type:"driver"});
-  if(entries[1].gunners>0)peopleSpecs.push({name:"Slate gunner",type:"driver"});
-  const people=await Actor.createDocuments(peopleSpecs);
-  const vehicles=[];
-  for(let i=0;i<2;i++) {
-    const side=i?"Slate":"Amber",entry=entries[i],data=stockDesignActorData(entry);
-    const crew=[{actorId:people.find(person=>person.name===`${side} pilot`).id,role:"driver"}];
-    if(entry.gunners>0)crew.push({actorId:people.find(person=>person.name===`${side} gunner`).id,role:"gunner"});
-    const actor=await Actor.create({name:custom?`${side} ${entry.name}`:`${side} runner`,type:"vehicle",system:{
-      crew,...data
-    }});
-    const items=stockDesignItems(entry);
-    if(items.length)await actor.createEmbeddedDocuments("Item",items);
-    await buildVehicle(actor,encounter());vehicles.push(actor);
-  }
-  const scene=await Scene.create({name:"Practice arena",width:1600,height:1000,padding:0.1,backgroundColor:"#26313b",grid:{type:0,size:100,distance:15,units:"ft"},tokenVision:false});
-  const tokens=[];
-  for(let i=0;i<vehicles.length;i++) {
-    const size=counterSize(entries[i].design.body,15);
-    const token=await vehicles[i].getTokenDocument({x:750,y:i?200:650,rotation:i?180:0,width:size.width,height:size.height,actorLink:true,name:vehicles[i].name,texture:{src:"systems/ballistic-asphalt/assets/vehicle.svg",tint:i?"#9ab9d5":"#ffffff"}});
-    tokens.push(token.toObject());
-  }
-  await scene.createEmbeddedDocuments("Token",tokens);await scene.activate();
-  return `Created the practice arena with ${vehicles[0].name} and ${vehicles[1].name}. Use Start scene encounter in the Tactical Bar to begin.`;
 }
 
 async function damageTires(actor,baseFormula,{half:baseHalf=false,wheelEffects=null,spikes=false,select=()=>true,wheelDamage=false,control,heading,onLoss,inherit=true,now=false}={}) {

@@ -13,7 +13,7 @@ export const TERMINAL_REPORT_STATUSES=Object.freeze(["complete","partial","faile
 export const ACTIVE_GATE_STATUSES=Object.freeze(["checking","saving","submitting","pending","running"]);
 
 export const ENCOUNTER_WIDE_ACTIONS=Object.freeze([
-  "start","next","end","practice","confirmPhaseEnd","discardPhaseDebris",
+  "start","next","end","practice","restorePractice","confirmPhaseEnd","discardPhaseDebris",
   "acknowledgeReconciliation","discardPendingHit","recordFightAwards","dropFightReport",
   "setBuildingScenario","setFiringWeather","setNightCombat",
   "startRace","endRace","correctRace","atlasRoadSection","reinforcementClock","eventScoreboard"

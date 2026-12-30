@@ -148,8 +148,8 @@ test("static checks: quote listenerOptions, zero <output>, rescued craft control
   const s=hbs.indexOf('<summary data-focus-key="designer">Vehicle designer</summary>'),block=hbs.slice(s,hbs.indexOf("</fieldset></details>",s));
   for(const t of ["changeHull","boatStatus","hoverStatus","helicopterStatus","hasBombs","heliSystemToggle"]){assert.ok(hbs.includes(t),t);assert.equal(block.includes(t),false,t);}
   for(const p of ["practice-setup.hbs","fight-awards.hbs"]){
-    const ids=[...readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8").matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
-    assert.ok(ids.length>=3);for(const id of ids)assert.ok(id.startsWith("{{sheetId}}-"),`${p}: ${id}`);
+    const ids=[...readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8").matchAll(/(?<![-\w])id="([^"]+)"/g)].map(m=>m[1]);
+    assert.ok(ids.length>=3);for(const id of ids)assert.match(id,/^\{\{(?:\.\.\/)*sheetId\}\}-/,`${p}: ${id}`);
   }
   // Rendered-template check: craft controls stay in vehicle context and enabled during an encounter.
   const runHbs=ctx=>{const get=(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o),ok=v=>Array.isArray(v)?v.length>0:Boolean(v),st=[{on:true,hit:true}];let out="";for(const t of hbs.split(/({{[^}]*}})/)){const top=st.at(-1),m=t.startsWith("{{")&&t.match(/^{{#(if|unless|each|with) ([^}]+)}}$/);if(!t.startsWith("{{")){if(top.on)out+=t;}else if(m){const v=ok(get(ctx,m[2])),on=top.on&&(m[1]==="unless"?!v:v);st.push({p:top.on,on,hit:on});}else if(t==="{{else}}"){top.on=top.p&&!top.hit;top.hit=true;}else if(t.startsWith("{{else if ")){const v=ok(get(ctx,t.slice(10,-2)));top.on=top.p&&!top.hit&&v;if(v)top.hit=true;}else if(t.startsWith("{{/"))st.pop();else if(top.on&&!/^{{(!|localize )/.test(t))out+=String(get(ctx,t.slice(2,-2).trim())??"");}assert.equal(st.length,1);return out;};
