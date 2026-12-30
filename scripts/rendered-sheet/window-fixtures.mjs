@@ -31,6 +31,23 @@ const item=({editable=true,...extra}={})=>({
   ...extra
 });
 
+function itemWindow(type,mode) {
+  const weapon=type==="weapon",editable=mode!=="observer",locked=mode==="encounter";
+  return {template:"item-sheet.hbs",classes:RECORD_SHEET+" ba-item-sheet",form:true,width:520,context:()=>{
+    const view=item({editable,gm:mode==="GM",sheetId:id(type+"-"+mode),encounterActive:locked,resourcesLocked:locked,
+      parentLabel:weapon?"Open Vehicle Blueprint":"Open Driver Hub",weapon,hostLocked:locked||!editable,
+      host:{name:"Primary rifle",hasSelection:true,options:options("Primary rifle","Spare rifle"),command:"attachBayonet"},
+      itemFlags:[{name:"onSidecar",label:"Mount on sidecar",checked:false},...(weapon?[{name:"sponson",label:"Sponson mount",checked:true}]:[])]});
+    view.groups[0].fields.push({label:"Mount",name:"system.mount",value:"front",options:options("Front","Back turret","Legacy mount")});
+    view.groups[2].fields.pop();
+    for(const group of view.groups)for(const field of group.fields){field.display=field.value;field.locked=Boolean(locked||field.locked);}
+    if(weapon)Object.assign(view,{burstReference:"1 inch",magazines:[{number:1,value:3,max:10,selected:true}]});
+    else if(editable)Object.assign(view,{aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,bodyPrice:{weight:42,cost:550},hardwareStatus:"Installed"});
+    else Object.assign(view,{wornArmorItem:true,personalFullLoad:true});
+    return view;
+  }};
+}
+
 const fightAwards=()=>({
   reports:options("1. Synthetic arena: Red car, Blue car","2. A road with a long name: Red car, Blue car, Green car"),
   fight:{id:"synthetic",scene:"Synthetic arena with a long name",road:true,showChance:true,chance:2,winner:"Winner: Red car.",counted:`The TV crew roll was 2. ${LONG}`,
@@ -208,6 +225,12 @@ export const WINDOWS={
   "tactical bar: side view":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:()=>sideView()},
   "tactical bar: side view, compact":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar ba-density-compact",form:false,frameless:true,atBottom:true,width:480,context:()=>sideView(true)},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},
+  "WeaponSheet (GM)":itemWindow("weapon","GM"),
+  "WeaponSheet (encounter)":itemWindow("weapon","encounter"),
+  "WeaponSheet (observer)":itemWindow("weapon","observer"),
+  "ComponentSheet (GM)":itemWindow("component","GM"),
+  "ComponentSheet (encounter)":itemWindow("component","encounter"),
+  "ComponentSheet (observer)":itemWindow("component","observer"),
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
