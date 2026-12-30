@@ -2,8 +2,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DIVISION_ORDER} from "../module/data/samples/deluxe/catalog-roster.mjs";
+import {builtArmorTypes} from "../module/rules/armor-type-change.mjs";
 import {isSemiTrailer} from "../module/rules/big-rigs.mjs";
 import {isCarTrailer} from "../module/rules/car-trailers.mjs";
+import {installedPlantType, originalConstruction} from "../module/rules/construction.mjs";
+import {builtArmor, installedArmorView} from "../module/rules/record-locks.mjs";
+import {builtTires} from "../module/rules/tire-change.mjs";
 import {
   DIVISION_FOLDER_LABELS,
   SAMPLES_SEEDED_SETTING,
@@ -185,8 +189,14 @@ test("all 49 Deluxe and 56 Classic sample vehicles build initialized and encount
       assert.deepEqual(data.system.crew, [], sample.key);
       assert.equal(data.system.tires.length, data.system.design.wheels, sample.key);
       assert.equal(data.system.installedArmor.recorded, true, sample.key);
+      assert.ok(data.system.design.chassis && data.system.design.suspension, `${sample.key} must normalize chassis and suspension defaults`);
       assert.equal(data.system.originalConstruction.chassis, data.system.design.chassis, sample.key);
       assert.equal(data.system.originalArmor.recorded, true, sample.key);
+      assert.doesNotThrow(() => originalConstruction(data.system.design, data.system.originalConstruction, true), `${sample.key} originalConstruction lock`);
+      assert.doesNotThrow(() => installedPlantType(data.system.design, data.system.installedPlant), `${sample.key} installedPlant lock`);
+      assert.doesNotThrow(() => builtArmorTypes(data.system.design, data.system.armorTypes), `${sample.key} armorTypes lock`);
+      assert.doesNotThrow(() => builtTires(data.system.design, data.system.installedTires), `${sample.key} installedTires lock`);
+      assert.doesNotThrow(() => builtArmor(installedArmorView(data.system), data.system.installedArmor), `${sample.key} installedArmor lock`);
       assert.ok(data.system.power.max >= 0 && data.system.power.value === data.system.power.max, sample.key);
       assert.match(data.img, /\.jpg$/i, sample.key);
       assert.match(data.prototypeToken.texture.src, /\.svg$/i, sample.key);
@@ -426,6 +436,46 @@ test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter
   } finally {
     globalThis.ui = prevUi;
     existingActorWorld.restore();
+  }
+
+  // Interrupted manual opt-in seed on an existing world (samplesSeeded === "skipped-existing") heals stuck actors on retry.
+  const interruptedManual = createFoundryMock({worldRuleset: "deluxe-1985"});
+  const prevUiManual = globalThis.ui;
+  globalThis.ui = {notifications: {info: () => {}, warn: () => {}}};
+  try {
+    interruptedManual.actors.push({id: "user-2", name: "My Custom Car", type: "vehicle", flags: {}});
+    assert.deepEqual(await seedWorldSamples(), {skipped: "existing-world"});
+    assert.equal(interruptedManual.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "skipped-existing");
+    const origCreate = globalThis.Actor.createDocuments;
+    let failOnce = true;
+    globalThis.Actor.createDocuments = async payloads => {
+      if (failOnce && payloads.some(p => p.type === "driver")) {
+        failOnce = false;
+        const armoredIdx = payloads.findIndex(p => (p.system?.bodyArmor?.max ?? 0) > 0 && p.system?.bodyArmorType !== "legacy");
+        return origCreate([payloads[armoredIdx >= 0 ? armoredIdx : 0]]);
+      }
+      return origCreate(payloads);
+    };
+    await assert.rejects(() => runSampleLibraryMenu({getEncounter: () => ({active: false})}), /Incomplete driver Actor creation/);
+    assert.equal(interruptedManual.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "skipped-existing");
+    const stuckDriver = interruptedManual.actors.find(a => a.type === "driver");
+    assert.ok(stuckDriver);
+    assert.equal(stuckDriver.img, "systems/ballistic-asphalt/assets/pedestrian.svg");
+    assert.equal(stuckDriver.system.wornArmor, "");
+
+    const retry = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
+    assert.equal(retry.seeded, true);
+    assert.match(stuckDriver.img, /\.jpg$/i);
+    assert.ok(stuckDriver.system.wornArmor);
+    assert.ok(stuckDriver.items.some(item => item.id === stuckDriver.system.wornArmor));
+    assert.equal(interruptedManual.actors.filter(a => a.type === "driver").length, 25);
+    assert.equal(interruptedManual.actors.filter(a => a.type === "vehicle").length, 50);
+    assert.equal(interruptedManual.actors.filter(a => a.type === "vehicle" && a.flags?.["ballistic-asphalt"]?.sampleKey).length, 49);
+    assert.equal(interruptedManual.scenes.length, 16);
+    assert.equal(interruptedManual.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
+  } finally {
+    globalThis.ui = prevUiManual;
+    interruptedManual.restore();
   }
 
   // Existing world with a custom scene also skips auto-seeding.

@@ -45,6 +45,37 @@ const DEFAULT_ACTOR_ART = new Set([
   "icons/svg/mystery-man.svg",
   ...SYSTEM_VEHICLE_ART
 ]);
+// Match VehicleData.defineSchema().design non-empty initials so locks recorded
+// before Foundry persistence agree with the cleaned Actor document.
+const PERSISTED_DESIGN_DEFAULTS = Object.freeze({
+  body: "midsize",
+  chassis: "standard",
+  suspension: "heavy",
+  plant: "car3",
+  tire: "resistant",
+  armorType: "plastic",
+  metalFinish: "plain",
+  wheels: 4,
+  higherTurret: "turret",
+  enginePosition: "rear",
+  kingpin: "standard",
+  boatTop: "none",
+  thrustFans: 3,
+  skirtType: "standard",
+  fanArmorType: "plastic",
+  sidecarSide: "right",
+  sidecarSuspension: "light",
+  sidecarArmorType: "plastic",
+  sidecarMetalFinish: "plain"
+});
+
+function normalizePersistedDesign(design) {
+  const out = clone(design ?? {});
+  for (const [key, value] of Object.entries(PERSISTED_DESIGN_DEFAULTS)) {
+    if (out[key] === undefined) out[key] = value;
+  }
+  return out;
+}
 
 export const SAMPLE_FOLDERS = Object.freeze({
   characters: "Sample Characters",
@@ -198,7 +229,7 @@ export function buildInitializedVehicleData(sample, {resolveVehicleItem, ruleset
   const effectiveRuleset = resolveRuleset(ruleset ?? sample?.ruleset);
   const equipmentItems = (sample.items ?? []).map(resolveVehicleItem);
   const base = buildVehicleActorData(sample, {items: equipmentItems, folder});
-  const rawDesign = clone(base.system.design);
+  const rawDesign = normalizePersistedDesign(base.system.design);
   const body = rawDesign.body;
   const trailerBody = isCarTrailer(body);
   const semiBody = isSemiTrailer(body);
@@ -236,7 +267,7 @@ export function buildInitializedVehicleData(sample, {resolveVehicleItem, ruleset
   const installedPlant = design.plant || "";
   const armorTypes = builtArmorTypes(design, {});
   const installedTires = builtTires(design, {});
-  const installedArmor = builtArmor(installedArmorView(base.system), {});
+  const installedArmor = builtArmor(installedArmorView({...base.system, design}), {});
   const corners = wheelPositions(design, stats.wheels);
   const tires = corners.map((corner, i) => ({
     label: `Tire ${i + 1}`,
@@ -540,8 +571,8 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     desiredByIdentity.set(entry.id, entry.data);
   }
 
-  // During recovery of an interrupted first seed, repair any already-committed actors stuck on default art or blank wornArmor.
-  if (!already) {
+  // During recovery of an interrupted fresh or manual seed, repair any already-committed actors stuck on default art or blank wornArmor.
+  if (!already || already === SKIPPED_EXISTING_MARKER || already !== resolvedRuleset) {
     const recoveryDocs = [];
     const recoveryPatches = [];
     for (const [id, existingDoc] of existingActorsByIdentity.entries()) {

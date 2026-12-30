@@ -454,9 +454,13 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
   console.log("Dotted keys: the core splits them in document data as the test documents do, packed keys survive, and a world setting keeps its own. The database round trip is not exercised.");
 }
 
-// #973: verify every seeded Deluxe 1985 and Classic 2014 driver, initialized vehicle, and embedded Item passes Foundry v14 DataModel validation.
+// #973: verify every seeded Deluxe 1985 and Classic 2014 driver, initialized vehicle, and embedded Item passes Foundry v14 DataModel validation and post-persistence construction locks.
 {
   const {buildInitializedVehicleData, buildSeededDriverData, loadSampleCatalog} = await import("../module/services/world-samples.mjs");
+  const {originalConstruction, installedPlantType} = await import("../module/rules/construction.mjs");
+  const {builtArmorTypes} = await import("../module/rules/armor-type-change.mjs");
+  const {builtTires} = await import("../module/rules/tire-change.mjs");
+  const {builtArmor, installedArmorView} = await import("../module/rules/record-locks.mjs");
   for (const ruleset of ["deluxe-1985", "classic-2014"]) {
     const catalog = await loadSampleCatalog(ruleset);
     for (const sample of catalog.drivers) {
@@ -472,9 +476,15 @@ console.log(`Native Item/embedded ActiveEffect DTO admission passes ${itemSource
     }
     for (const sample of catalog.vehicles) {
       const data = buildInitializedVehicleData(sample, {resolveVehicleItem: catalog.resolveVehicleItem, ruleset});
-      const record = new VehicleData(data.system);
+      const record = new VehicleData(structuredClone(data.system));
       assert.equal(record.validate(), true, `${ruleset} vehicle ${sample.key} must validate`);
-      assert.deepEqual(new VehicleData(record.toObject()).toObject(), record.toObject(), `${ruleset} vehicle ${sample.key} round-trip`);
+      const saved = record.toObject();
+      assert.deepEqual(new VehicleData(structuredClone(saved)).toObject(), saved, `${ruleset} vehicle ${sample.key} round-trip`);
+      originalConstruction(saved.design, saved.originalConstruction, true);
+      installedPlantType(saved.design, saved.installedPlant);
+      builtArmorTypes(saved.design, saved.armorTypes);
+      builtTires(saved.design, saved.installedTires);
+      builtArmor(installedArmorView(saved), saved.installedArmor);
       for (const item of data.items) {
         const Model = item.type === "weapon" ? WeaponData : ComponentData;
         const itemRecord = new Model(item.system);
