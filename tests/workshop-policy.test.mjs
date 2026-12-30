@@ -229,13 +229,18 @@ test("requestGmQueryReport extracts result.text for both complete and partial st
   }
 });
 
-test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM summary link, wires click/non-GM removal, and registers GM menu",async()=>{
+test("init registers only the four Workbench sheets and the GM awards menu, and fightEnded offers awards through GM chat",async()=>{
   class Field {constructor(options={}){this.options=options;}}
   class BaseModel {}
   class BaseApp {async render(){return this;}}
   const prevFoundry=globalThis.foundry,prevHooks=globalThis.Hooks,prevChat=globalThis.ChatMessage,prevConfig=globalThis.CONFIG;
   const hookLists={once:new Map(),on:new Map()};
-  const menus=new Map();
+  const menus=new Map(),sheets=new Map();
+  const collection=name=>({registerSheet(scope,Sheet,options){
+    assert.equal(scope,"ballistic-asphalt");
+    assert.ok(!sheets.has(Sheet.name),`Duplicate sheet registration for ${Sheet.name}`);
+    sheets.set(Sheet.name,[name,options]);
+  }});
   globalThis.Hooks={
     once:(name,fn)=>{const list=hookLists.once.get(name)??[];list.push(fn);hookLists.once.set(name,list);},
     on:(name,fn)=>{const list=hookLists.on.get(name)??[];list.push(fn);hookLists.on.set(name,list);}
@@ -257,7 +262,7 @@ test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM
     },
     documents:{
       ...prevFoundry?.documents,
-      collections:{Actors:{registerSheet:()=>{}},Items:{registerSheet:()=>{}}}
+      collections:{Actors:collection("Actors"),Items:collection("Items")}
     },
     utils:{...prevFoundry?.utils,escapeHTML:value=>String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
   };
@@ -277,8 +282,15 @@ test("ballistic-asphalt.mjs never auto-opens FightAwards on fightEnded, posts GM
     const prevOpen=FightAwards.open;
     FightAwards.open=fightId=>{opened.push(fightId??null);return null;};
     try {
-      // init registers the GM settings menu and invoking its render() delegates to FightAwards.open().
       for(const fn of hookLists.once.get("init")??[])fn();
+      assert.deepEqual(sheets,new Map([
+        ["VehicleBlueprintSheet",["Actors",{types:["vehicle"],makeDefault:true,label:"BA.Blueprint.Title"}]],
+        ["DriverHubSheet",["Actors",{types:["driver"],makeDefault:true,label:"BA.Hub.Title"}]],
+        ["WeaponSheet",["Items",{types:["weapon"],makeDefault:true,label:"BA.Item.WeaponSheet"}]],
+        ["ComponentSheet",["Items",{types:["component"],makeDefault:true,label:"BA.Item.ComponentSheet"}]]
+      ]));
+
+      // Invoking the GM settings menu delegates to FightAwards.open().
       const menu=menus.get("ballistic-asphalt.fightAwards");
       assert.ok(menu,"fightAwards menu must be registered");
       assert.equal(menu.name,"View fight awards (GM)");

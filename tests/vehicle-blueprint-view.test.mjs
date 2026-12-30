@@ -189,9 +189,8 @@ async function open(user=owner) {
   return {app,actor,page:()=>app.element.pages.map(row=>row.dataset.applicationPart)};
 }
 
-test("the sheet is a 920 by 720 vehicle window, the default with a legacy alternative, and redrawn when a GM comes or goes",async()=>{
+test("the sheet is a 920 by 720 vehicle window and is redrawn when a GM comes or goes",async()=>{
   assert.deepEqual(VehicleBlueprintSheet.DEFAULT_OPTIONS.position,{width:920,height:720});
-  const main=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");assert.match(main,/VehicleBlueprintSheet, \{\s*types: \["vehicle"\], makeDefault: true, label: "BA\.Blueprint\.Title"/);assert.match(main,/BallisticActorSheet, \{\s*types: \["vehicle"\], makeDefault: false/);
   const {app}=await open();assert.equal(app[VEHICLE_REFIT_SHEET],true);
   const before=app.renders;assert.equal(refreshRefitNotice([app],!app._gmConnected),1);await settle();assert.equal(app.renders,before+1);assert.equal(refreshRefitNotice([app],app._gmConnected),0);
 });

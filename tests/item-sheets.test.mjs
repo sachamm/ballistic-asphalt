@@ -59,16 +59,13 @@ function bind(app,inputs) {
   app._bindRecordForm({signal:app.domScope.signal});
 }
 
-test("both defaults use the shared ItemSheetV2 lifecycle and leave the legacy registration available",()=>{
-  const source=read("ballistic-asphalt.mjs");
+test("weapon and component sheets use the shared ItemSheetV2 lifecycle",()=>{
   for(const Type of [WeaponSheet,ComponentSheet]){
     const app=new Type();
     assert.ok(app instanceof Sheet&&app[CONCEALED_ITEM_SHEET]);
     assert.deepEqual(Type.DEFAULT_OPTIONS.position,{width:520,height:640});
     assert.ok(Type.DEFAULT_OPTIONS.classes.includes("ballistic-asphalt"));
-    assert.ok(source.includes("registerSheet(SYSTEM_ID, "+Type.name));
   }
-  assert.match(source,/BallisticItemSheet, \{\s*types: \["weapon", "component"\], makeDefault: false/);
   const template=read("templates/item-sheet.hbs");
   for(const key of ["data-sheet-announcer","data-sheet-alert"])assert.equal(template.split(key).length,2);
   assert.doesNotMatch(template,/<output\b/);

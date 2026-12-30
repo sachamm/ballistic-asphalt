@@ -792,10 +792,10 @@ route and its one queue, between encounters only.
   time, each against the version the previous answer named. Anything but
   `complete` cancels the installs not yet sent.
 - `module/sheets/driver-hub.mjs` is the Driver Hub, the default sheet of a
-  Driver. The record sheet (`record-sheet.mjs`, `record-sheet.hbs`) is registered
-  for vehicles and items only, but the Hub extends its class: Personal Gear,
-  Health & Skills and Notes & Records use its context, drafts and commands with their own
-  templates. Team & Garage comes from `view-models/driver-hub-vm.mjs`.
+  Driver. The Hub extends the unregistered actor sheet in `record-sheet.mjs`.
+  Personal Gear, Health & Skills and Notes & Records use its context, drafts and
+  commands with their own templates. Team & Garage comes from
+  `view-models/driver-hub-vm.mjs`.
   All four panels stay in the window and the tabs only hide them, because the
   commands read their inputs from it. The Hub keeps a `HookRegistry`, so the
   shared sheet refresh skips it. When edit rights are taken away it drops what
@@ -810,9 +810,10 @@ route and its one queue, between encounters only.
   the window adds the Driver, focus, the load preview and the redraws, and sends
   installs only through the coordinator. When the Driver is deleted or may no
   longer be seen, it drops the target and its queue at once.
-- `module/sheets/vehicle-blueprint.mjs` is the default vehicle sheet. The legacy
-  sheet remains selectable for live verification. Only one part renders at a
-  time. Inspectors see the saved schematic in `view`. Entering `edit` attaches
+- `module/sheets/item-sheets.mjs` supplies the weapon and component sheets.
+- `module/sheets/vehicle-blueprint.mjs` is the only system sheet registered for
+  vehicles. It renders one part at a time. Inspectors see the saved schematic
+  in `view`. Entering `edit` attaches
   one local BlueprintDraft to the Catalogue. Saving sends the proposal and its
   base version to the GM. A lost reply retains the operation id and payload,
   and an interrupted save must be reconciled. Closing during recovery leaves

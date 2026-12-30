@@ -94,10 +94,7 @@ afterEach(()=>{
   applications.instances.clear();app._disposeLifecycle();coordinator.forget(actor.uuid);coordinator.endDrag();
 });
 
-test("Blueprint is the default with an optional legacy sheet and a separate Edit part",async()=>{
-  const main=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");
-  assert.match(main,/VehicleBlueprintSheet, \{\s*types: \["vehicle"\], makeDefault: true, label: "BA.Blueprint.Title"/);
-  assert.match(main,/BallisticActorSheet, \{\s*types: \["vehicle"\], makeDefault: false, label: "BA.Sheet"/);
+test("Blueprint keeps a separate Edit part inaccessible to observers",async()=>{
   assert.deepEqual(Object.keys(VehicleBlueprintSheet.PARTS),["view","edit","public"]);
   level=2;await app.render({parts:["edit"]});await act("editBuild");await settle();
   assert.equal(page(),"public");assert.equal(app._draft,null);assert.equal(view().editLabel,undefined);assert.ok(!("ruleset" in view()));
