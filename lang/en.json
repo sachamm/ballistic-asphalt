@@ -115,6 +115,10 @@
         "Private": "Notes and records are shown to this Driver's owners and the GM."
       }
     },
+    "TacticalBar": {
+      "FiringArc": "Firing arc",
+      "FiringArcFor": "Firing arc for {name}"
+    },
     "Catalogue": {
       "Title": "Equipment Catalogue",
       "Announcements": "Catalogue messages",

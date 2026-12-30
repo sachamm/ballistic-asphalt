@@ -8,6 +8,7 @@ import {
 } from "./tactical-bar-layout.mjs";
 import {ParticipantDrawerApp, buildParticipantDrawerContext, closeDrawerSafely} from "./participant-drawer.mjs";
 import {setActingPin} from "./tactical-bar-counter.mjs";
+import {showFiringArcOverlay, watchFiringArcOverlay} from "./firing-arc-overlay.mjs";
 
 const disclosures = {
   barToggleMore: ["moreOpen", "[data-row1-overflow] button"],
@@ -103,6 +104,7 @@ export function createTacticalBarClass(Base) {
     }
 
     async _snapshot() {
+      const arcWeaponId = this.ui.arcWeaponId;
       let live = await this.getInput({ui: this.ui, app: this});
       const scope = JSON.stringify([live.user?.id, live.user?.isGM, live.state?.active, live.state?.id,
         live.actor?.uuid, live.actingToken?.uuid]);
@@ -125,7 +127,41 @@ export function createTacticalBarClass(Base) {
       for (const key of ["moveDraft", "speedDraft", "salvo", "launcher", "collision"]) {
         if (this.ui[key]) input[key] = {...live[key], ...this.ui[key]};
       }
-      return {input, context: buildTacticalBarContext(input)};
+      // The weapon may have been switched while the documents were read.
+      if (arcWeaponId !== this.ui.arcWeaponId) input.firingArc = null;
+      let context = buildTacticalBarContext(input);
+      if (this.ui.arcWeaponId && !this._keepsFiringArc(input, context)) {
+        this._dropFiringArc();
+        input.firingArc = null;
+        context = buildTacticalBarContext(input);
+      }
+      return {input, context};
+    }
+
+    // Where an arc was switched on: the Fire tray, in one mode and on one scene. Null anywhere else.
+    _firingArcPlace(input, context) {
+      return context.showTraySection && context.tray.isFire ? JSON.stringify([context.mode, input.scene?.id]) : null;
+    }
+
+    _keepsFiringArc(input, context) {
+      const {fire} = context.tray;
+      return this._arcPlace === this._firingArcPlace(input, context) &&
+        (fire.concealed || fire.weapons.some(weapon => weapon.id === this.ui.arcWeaponId));
+    }
+
+    _showFiringArc() {
+      const plan = this._input.firingArc;
+      if (!this.ui.arcWeaponId || plan?.weaponId !== this.ui.arcWeaponId) return;
+      showFiringArcOverlay(plan, {origin: TACTICAL_BAR_APP_ID});
+      this._stopFiringArc ??= watchFiringArcOverlay(TACTICAL_BAR_APP_ID, () => this.hookRegistry.schedule(this._update));
+    }
+
+    // Switches the arc off and takes it from the canvas at once, without waiting for a render.
+    _dropFiringArc() {
+      delete this.ui.arcWeaponId;
+      this._arcPlace = null;
+      this._stopFiringArc?.();
+      this._stopFiringArc = null;
     }
 
     async _prepareContext(options) {
@@ -167,7 +203,8 @@ export function createTacticalBarClass(Base) {
       if (registry === this._boundRegistry) return;
       this._boundRegistry = registry;
       const doc = this._layoutDocument = this.element.ownerDocument;
-      const update = () => this.refresh().catch(report);
+      const update = this._update = () => this.refresh().catch(report);
+      registry.on("canvasTearDown", () => this._dropFiringArc());
       registry.onMany(HOOK_REGISTRY_EVENTS.filter(name => !layoutHooks.has(name)), update, {coalesce: true});
       bindLayoutObservers({
         hookRegistry: registry, doc, win: doc.defaultView, barElement: this.element,
@@ -198,6 +235,7 @@ export function createTacticalBarClass(Base) {
       const {tray} = context;
       const collisionShown = context.showTraySection && tray?.isCollision && tray.collision.showGmResolve;
       this.showCollision?.(collisionShown ? tray.collision.overlay : null);
+      this._showFiringArc();
       this._bindObservers();
       this._bindControls();
       await this._syncDrawer(context);
@@ -289,6 +327,7 @@ export function createTacticalBarClass(Base) {
     }
 
     _resetDrafts() {
+      this._dropFiringArc();
       for (const key of ["speedDraft", "moveDraft", "launcher", "checklistOpen", "salvo", "collision", "pointPicker", "activeTraySection",
         "exactOpen", "gateAction", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "invalidFields", "fieldErrors"]) delete this.ui[key];
       this.ui.salvoComposer = new SalvoComposer();
@@ -339,6 +378,17 @@ export function createTacticalBarClass(Base) {
           this._panel("tray", target.dataset.traySection);
           this._nextFocus = '[data-action="barCloseTray"]';
           break;
+        case "barToggleFiringArc": {
+          const place = this._firingArcPlace(input, context), {weaponId} = target.dataset;
+          if (!place || !context.tray.fire.weapons.some(weapon => weapon.id === weaponId && weapon.canShowArc)) break;
+          const shown = this.ui.arcWeaponId === weaponId;
+          this._dropFiringArc();
+          if (!shown) {
+            this.ui.arcWeaponId = weaponId;
+            this._arcPlace = place;
+          }
+          break;
+        }
         case "barSelectCrew":
           if (!context.row2.crewTabs.tabs.some(tab => tab.id === target.dataset.crewId)) return;
           if (target.dataset.crewId !== context.row2.crewTabs.selectedId) this._resetDrafts();
@@ -503,6 +553,7 @@ export function createTacticalBarClass(Base) {
       if (instance === this) instance = null;
       this.clearPreview?.();
       this.showCollision?.(null);
+      this._dropFiringArc();
       const drawer = this.drawer;
       this.drawer = null;
       this._drawerClose = closeDrawerSafely(drawer);

@@ -96,6 +96,7 @@
   .ballistic-asphalt .ba-tray-reason,
   .ballistic-asphalt .ba-tray-warning { background: Canvas; color: CanvasText; border-color: CanvasText; }
   .ballistic-asphalt .ba-btn.is-selected { background: SelectedItem; color: SelectedItemText; border-color: Highlight; }
+  .ballistic-asphalt.ba-tactical-bar :is(input,select,summary):focus-visible,
   .ballistic-asphalt :is(.ba-tactical-bar-part,.ba-drawer-part) summary:focus-visible,
   .ballistic-asphalt .ba-dock-panel-heading:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
   .ballistic-asphalt .ba-elevation-inset,

@@ -5,6 +5,9 @@ import {setImmediate as settle} from "node:timers/promises";
 import {createTacticalBarClass, TacticalBarApp} from "../module/sheets/tactical-bar-app.mjs";
 import {BODY_DOCK_CSS_VARS} from "../module/sheets/sheet-lifecycle.mjs";
 import {CommandGate, SalvoComposer, OverrideLedger} from "../module/sheets/tactical-bar-state.mjs";
+import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
+import {FIRING_ARC_NOTE} from "../module/sheets/firing-arc-overlay.mjs";
+import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs";
 
 const camel = name => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
 class Element extends EventTarget {
@@ -148,6 +151,14 @@ function fixture(t) {
         rows.add("button", {"data-action":action, "data-tray-section":"move"});
       }
       if (context.trayOpen) panel.add("button", {"data-action":"barCloseTray"});
+      const {fire} = context.tray;
+      if (context.showTraySection && context.tray.isFire) {
+        if (fire.concealed) panel.add("p", {"data-weapon-concealment":""}).text = fire.concealmentNotice;
+        for (const weapon of fire.weapons) {
+          if (weapon.canShowArc) panel.add("button", {"data-action":"barToggleFiringArc","data-weapon-id":weapon.id,"aria-pressed":weapon.arcPressed});
+          if (weapon.arcPressed) panel.add("p", {"data-firing-arc-readout":""}).text = weapon.arcText;
+        }
+      }
       const list = rows.add("div", {role:"tablist"});
       for (const tab of context.row2.crewTabs.visibleTabs) {
         list.add("button", {role:"tab","data-action":"barSelectCrew","data-crew-id":tab.id,"aria-selected":tab.selected});
@@ -514,4 +525,182 @@ test("a late drawer render is disposed after its bar closes", async t => {
   assert.equal(app.drawer,null);
   assert.equal(drawer.rendered,false);
   assert.ok(!drawer.element || !column.contains(drawer.element));
+});
+
+// The bar over its real input provider, with one car the player owns, one they do not, and a map that records drawings.
+function arcFixture(t, {isGM = false} = {}) {
+  const f = fixture(t), {app} = f, drawn = [], owned = new Set(["Actor.a","Actor.c"]);
+  const old = {canvas: globalThis.canvas, PIXI: globalThis.PIXI};
+  t.after(() => Object.assign(globalThis, old));
+  const layer = () => ({children: [], addChild(child) { child.parent = this; this.children.push(child); }});
+  class Graphics {
+    constructor() { this.children = []; drawn.push(this); }
+    lineStyle() {} beginFill() {} endFill() {} drawPolygon() {} moveTo() {} lineTo() {}
+    addChild(child) { this.children.push(child); }
+    destroy(options) {
+      this.destroyed = true;
+      this.destroyOptions = options;
+      this.parent.children.splice(this.parent.children.indexOf(this),1);
+    }
+  }
+  globalThis.PIXI = {Graphics, Text: class { constructor(text) { this.text = text; this.position = {set() {}}; } }};
+  const user = {id:"u", name:"U", isGM, active:true, targets:new Set()}, actors = new Map(), users = new Map([["u",user]]);
+  users.activeGM = isGM ? user : {id:"g", isGM:true, active:true, viewedScene:"s"};
+  const scene = {id:"s", name:"Street", tokens:new Map(), grid:{size:100,distance:15}, width:1200, height:1200};
+  const canvas = globalThis.canvas = {scene, ready:true, controls:layer(), tokens:{placeables:[],controlled:[]}};
+  const state = {active:true, id:"e", turn:1, phase:1, participants:[], pending:[]};
+  const write = () => { throw new Error("a preview wrote a document"); };
+  const add = (id, y) => {
+    const system = {design:{body:"midsize"}, speed:0, built:true, crew:[], turnState:{}, handling:3, acceleration:10, topSpeed:100, tires:[]};
+    const actor = {id, uuid:"Actor."+id, name:"Car "+id, type:"vehicle", system, update:write, updateEmbeddedDocuments:write,
+      testUserPermission: (_, level) => level === "OWNER" && owned.has("Actor."+id)};
+    const weapon = (key, name, mount) => ({id:key, uuid:actor.uuid+".Item."+key, type:"weapon", name, parent:actor, update:write,
+      system:{kind:"laser", mount, location:"equipment", maxRange:1000, durability:{value:3,max:3}}});
+    actor.items = {contents: [weapon("w1","Prow laser","front"), weapon("w2","Tail laser","rear")]};
+    actors.set(id, actor);
+    const document = {id:"t"+id, uuid:"Scene.s.Token.t"+id, parent:scene, actor, name:"Counter "+id, documentName:"Token", displayName:50,
+      x:300, y, update:write, testUserPermission:actor.testUserPermission,
+      toObject() { return {x:this.x, y:this.y, width:.5, height:1, rotation:0}; }};
+    scene.tokens.set(document.id, document);
+    const token = {document, actor, isVisible:true, isOwner:owned.has(actor.uuid)};
+    canvas.tokens.placeables.push(token);
+    state.participants.push(actor.uuid);
+    return token;
+  };
+  const a = add("a",500), b = add("b",100), c = add("c",800);
+  canvas.tokens.controlled = [a];
+  app.getInput = createTacticalBarInput({getGame: () => ({user, actors, users}), getCanvas: () => canvas, encounter: () => state,
+    displayModes:{ALWAYS:50}, phaseDebrisStatus: () => ({status:"fresh"}), boundaryCollisionPreview: () => null});
+  const fire = async () => {
+    Object.assign(app.ui, {trayOpen:true, activePanel:"tray", activeTraySection:"fire"});
+    await app.render();
+  };
+  const toggle = id => app.element.querySelectorAll('[data-action="barToggleFiringArc"]').find(el => el.dataset.weaponId === id);
+  const press = async id => { emit(app.element, toggle(id)); for (let i = 0; i < 4; i++) await settle(); };
+  const hook = async name => { for (const fn of [...f.hooks.get(name) ?? []]) fn({},{}); for (let i = 0; i < 4; i++) await settle(); };
+  const readout = () => app.element?.querySelector("[data-firing-arc-readout]")?.text;
+  return {...f, canvas, layer, state, drawn, owned, a, b, c, fire, toggle, press, hook, readout};
+}
+
+test("each weapon's firing arc is off until asked for, is one inert drawing with its readout, and writes nothing (#955)", async t => {
+  for (const isGM of [false, true]) await t.test(isGM ? "GM" : "owner", async t => {
+    const {app,canvas,drawn,a,fire,toggle,press,hook,hooks,readout,doc} = arcFixture(t, {isGM});
+    await fire();
+    assert.deepEqual(["w1","w2"].map(id => toggle(id).getAttribute("aria-pressed")), ["false","false"]);
+    assert.equal(drawn.length,0);
+    assert.equal(readout(),undefined);
+    const listeners = () => [...hooks.values()].reduce((sum,set) => sum + set.size, 0), before = listeners();
+    toggle("w1").focus();
+    await press("w1");
+    assert.equal(toggle("w1").getAttribute("aria-pressed"),"true");
+    assert.equal(doc.activeElement,toggle("w1"));
+    assert.ok(readout().startsWith(FIRING_ARC_NOTE));
+    assert.match(readout(),/Prow laser, front/);
+    assert.equal(canvas.controls.children.length,1);
+    assert.equal(drawn[0].eventMode,"none");
+    assert.equal(drawn[0].children[0].eventMode,"none");
+    // An unrelated refresh keeps the same drawing; a moved counter gets a new one.
+    await app.refresh();
+    assert.equal(drawn.length,1);
+    a.document.x = 350;
+    await hook("updateToken");
+    assert.equal(drawn.length,2);
+    assert.equal(canvas.controls.children.length,1);
+    // Another weapon replaces it. Pressing the shown weapon again hides it.
+    await press("w2");
+    assert.deepEqual(["w1","w2"].map(id => toggle(id).getAttribute("aria-pressed")), ["false","true"]);
+    assert.match(readout(),/Tail laser, rear/);
+    assert.deepEqual(canvas.controls.children,[drawn.at(-1)]);
+    await press("w2");
+    assert.equal(toggle("w2").getAttribute("aria-pressed"),"false");
+    assert.equal(readout(),undefined);
+    assert.equal(canvas.controls.children.length,0);
+    assert.ok(drawn.every(graphic => graphic.destroyed && graphic.destroyOptions.children));
+    assert.equal(listeners(),before);
+  });
+});
+
+test("a firing arc leaves the canvas with its mode, tray, weapon, counter, scene, canvas and bar, and does not come back (#955)", async t => {
+  const leaves = {
+    "the mode changes": async f => { f.a.actor.system.speed = 30; await f.hook("updateActor"); },
+    "another tray opens": async f => {
+      f.button("barOpenTraySection").dataset.traySection = "gm-queue";
+      emit(f.app.element, f.button("barOpenTraySection")); for (let i = 0; i < 4; i++) await settle();
+      assert.equal(f.app.context.tray.isGmQueue,true);
+      await f.fire();
+    },
+    "the tray closes": async f => { emit(f.app.element, f.button("barCloseTray")); for (let i = 0; i < 4; i++) await settle(); await f.fire(); },
+    "the weapon is gone": async f => { f.a.actor.items.contents.shift(); await f.hook("deleteItem"); },
+    "another counter acts": async f => { f.canvas.tokens.controlled = [f.c]; await f.hook("controlToken"); await f.fire(); },
+    "the encounter ends": async f => { f.state.active = false; await f.hook("ballisticAsphaltEncounterChanged"); },
+    "the scene changes": async f => {
+      const {scene} = f.canvas;
+      f.canvas.scene = {id:"elsewhere", tokens:new Map()};
+      await f.hook("canvasReady");
+      f.canvas.scene = scene;
+      await f.hook("canvasReady");
+    },
+    "the canvas is torn down": async f => {
+      // Gone within the hook itself, before the bar is drawn again.
+      for (const fn of [...f.hooks.get("canvasTearDown")]) fn();
+      assert.equal(f.canvas.controls.children.length,0);
+      f.canvas.controls = f.layer();
+      await f.hook("canvasReady");
+    },
+    "the bar closes": async f => { await f.app.close(); assert.equal([...f.hooks.values()].reduce((sum,set) => sum + set.size, 0),0); }
+  };
+  for (const [name,leave] of Object.entries(leaves)) await t.test(name, async t => {
+    // Only a GM has a second tray to open once movement is done.
+    const f = arcFixture(t, {isGM: name === "another tray opens"});
+    await f.fire();
+    await f.press("w1");
+    assert.equal(f.canvas.controls.children.length,1);
+    const [graphic] = f.drawn;
+    await leave(f);
+    assert.equal(graphic.destroyed,true);
+    assert.deepEqual(graphic.destroyOptions,{children:true});
+    assert.equal(f.canvas.controls.children.length,0);
+    assert.equal(f.app.ui.arcWeaponId,undefined);
+    assert.equal(f.readout(),undefined);
+    assert.equal(f.drawn.length,1,"nothing is drawn again");
+  });
+});
+
+test("a viewer who may not inspect the vehicle gets the notice and nothing about its weapons (#955)", async t => {
+  const f = arcFixture(t), {app,canvas,drawn,owned,b} = f;
+  await f.fire();
+  const stale = f.toggle("w1");
+  await f.press("w1");
+  assert.equal(canvas.controls.children.length,1);
+  // Ownership is lost while the arc is shown: the plan is refused and the drawing goes.
+  owned.delete("Actor.a");
+  await f.hook("updateActor");
+  assert.equal(canvas.controls.children.length,0);
+  assert.equal(f.readout(),undefined);
+  assert.equal(f.toggle("w1"),undefined);
+  // Neither someone else's counter nor a control kept from before shows anything.
+  canvas.tokens.controlled = [b];
+  await f.hook("controlToken");
+  await f.fire();
+  assert.equal(f.toggle("w1"),undefined);
+  app.element.appendChild(stale);
+  emit(app.element,stale);
+  for (let i = 0; i < 4; i++) await settle();
+  assert.equal(drawn.length,1);
+
+  // The provider's own refusal reaches the tray as the notice alone.
+  const get = app.getInput;
+  owned.add("Actor.a");
+  canvas.tokens.controlled = [f.a];
+  stale.remove();
+  // A new acting counter starts with its tray closed.
+  await f.hook("controlToken");
+  await f.fire();
+  app.getInput = async args => ({...await get(args), firingArc: args.ui.arcWeaponId ? {weaponId:args.ui.arcWeaponId, ready:false, text:WEAPON_CONCEALMENT_NOTICE, overlay:null} : null});
+  await f.press("w1");
+  assert.equal(app.element.querySelector("[data-weapon-concealment]").text,WEAPON_CONCEALMENT_NOTICE);
+  assert.equal(f.toggle("w1"),undefined);
+  assert.equal(drawn.length,1);
+  assert.deepEqual(app.context.tray.fire.weapons,[]);
+  assert.doesNotMatch(JSON.stringify(app.context.tray.fire),/Prow|Tail|Mount:|"w1"|"w2"/);
 });

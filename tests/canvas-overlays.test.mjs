@@ -5,7 +5,7 @@ import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
 import {movementOverlayShapes,movementOverlayLabel,showMovementOverlay,clearMovementOverlay} from "../module/sheets/movement-overlay.mjs";
 import {previewReadout} from "../module/sheets/tactical-bar-inputs.mjs";
-import {showCollisionOverlay,clearCollisionOverlay,collisionOverlayWanted,syncCollisionOverlay,teardownCollisionOverlay,refreshCollisionOverlay} from "../module/sheets/collision-overlay.mjs";
+import {showCollisionOverlay,clearCollisionOverlay,teardownCollisionOverlay,refreshCollisionOverlay} from "../module/sheets/collision-overlay.mjs";
 import {firingArcPlan,showFiringArcOverlay,clearFiringArcOverlay,watchFiringArcOverlay,FIRING_ARC_PILL,FIRING_ARC_NOTE,FIRING_ARC_REACH,FIRING_ARC_REFRESH_EVENTS,FIRING_ARC_TEARDOWN_EVENTS} from "../module/sheets/firing-arc-overlay.mjs";
 import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs";
 import {FACE_STROKES} from "../module/rules/collision-preview.mjs";
@@ -197,19 +197,12 @@ test("the collision overlay keeps its face strokes and contact dot, takes no poi
   showCollisionOverlay(collision());assert.equal(teardownCollisionOverlay(),true);assert.equal(refreshCollisionOverlay(),true);assert.equal(controls.children.length,1);
 });
 
-test("a sheet's collision preview is on the canvas only on its GM tab, with its section shown and open",()=>{
-  assert.equal(collisionOverlayWanted({activeTab:"gm",hidden:false,open:true}),true);
-  for(const view of [{activeTab:"cockpit",hidden:false,open:true},{activeTab:"gm",hidden:true,open:true},{activeTab:"gm",hidden:false,open:false},{activeTab:"gm"},{},undefined])assert.equal(collisionOverlayWanted(view),false);
-  const view={origin:"sheet-a",activeTab:"gm",hidden:false,open:true};
-  assert.equal(syncCollisionOverlay(collision(),view),true);assert.equal(controls.children.length,1);
-  // Switching tabs withdraws the request: a later hook on the other tab draws nothing, and nothing comes back by itself.
-  assert.equal(syncCollisionOverlay(collision(),{...view,activeTab:"cockpit"}),false);assert.equal(drawn[0].destroyed,true);assert.deepEqual(drawn[0].destroyOptions,{children:true});assert.equal(controls.children.length,0);
+test("a withdrawn collision preview does not come back by itself, and another sheet's is untouched",()=>{
+  assert.equal(showCollisionOverlay(collision(),{origin:"sheet-a"}),true);
+  assert.equal(clearCollisionOverlay({origin:"sheet-a"}),true);assert.equal(drawn[0].destroyed,true);assert.deepEqual(drawn[0].destroyOptions,{children:true});assert.equal(controls.children.length,0);
   assert.equal(refreshCollisionOverlay(),false);assert.equal(drawn.length,1);
-  assert.equal(syncCollisionOverlay(collision(),view),true);assert.equal(drawn.length,2);
-  for(const closed of [{hidden:true},{open:false}]){assert.equal(syncCollisionOverlay(collision(),{...view,...closed}),false);assert.equal(controls.children.length,0);assert.equal(syncCollisionOverlay(collision(),view),true);}
-  // Another sheet's preview is untouched by this sheet leaving its tab.
-  syncCollisionOverlay({...collision(),label:"theirs"},{...view,origin:"sheet-b"});
-  assert.equal(syncCollisionOverlay(collision(),{...view,activeTab:"designer"}),false);assert.equal(controls.children.length,1);assert.equal(controls.children[0].children[0].text,"theirs");
+  showCollisionOverlay(collision(),{origin:"sheet-a"});showCollisionOverlay({...collision(),label:"theirs"},{origin:"sheet-b"});
+  clearCollisionOverlay({origin:"sheet-a"});assert.equal(controls.children.length,1);assert.equal(controls.children[0].children[0].text,"theirs");
 });
 
 const stranger={id:"stranger",isGM:false};

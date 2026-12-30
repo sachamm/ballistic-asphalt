@@ -35,6 +35,7 @@ import {turretBlockedEnd} from "../rules/turrets.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
 import {DROPPED_KINDS} from "../rules/equipment.mjs";
 import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
+import {firingArcPlan} from "./firing-arc-overlay.mjs";
 import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
 import {filterVisibleRegions} from "./preview-core.mjs";
 import {oppositeDirections, rammerTicked} from "./tactical-bar-inputs.mjs";
@@ -229,6 +230,18 @@ function weaponRows(actor,items,state,source,target,ground=false) {
   });
   if(target&&weapons.length&&weapons.every(w=>Number.isFinite(w.range)&&w.range===weapons[0].range))target.range=weapons[0].range;
   return weapons;
+}
+
+/** The firing arc the user switched on, planned from the live documents. firingArcPlan refuses a viewer who may not inspect the vehicle. */
+function firingArcInput({vehicle,source,map,user,ui}) {
+  const weaponId=ui.arcWeaponId;
+  if(!weaponId||!vehicle)return null;
+  const weapon=list(vehicle.items).find(item=>item.id===weaponId),shape=poseOf(source);
+  try{return {weaponId,...firingArcPlan({actor:vehicle,weapon,user,counter:shape?{sceneId:map.scene.id,...shape}:null})};}
+  catch(error) {
+    console.error("Tactical Bar firing arc",error);
+    return {weaponId,ready:false,text:"The firing arc could not be previewed.",overlay:null};
+  }
 }
 
 /** The places a contact on this vehicle may be given by name. */
@@ -429,6 +442,7 @@ export function createTacticalBarInput(deps={}) {
       isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
       forcedState:forcedMode(actor,state),weapons:weaponRows(actor,items,state,source,targetSnapshot,ui.fireDraft?.targetType==="ground"),
+      firingArc:firingArcInput({vehicle,source,map,user,ui}),
       // The visible participants a split salvo may add as targets.
       targets:sceneTokenCandidates(map.snapshot).filter(row=>row.value!==source?.document.uuid&&
         roster.has(map.tokens.find(t=>t.document.uuid===row.value)?.actor.uuid)).map(row=>({uuid:row.value,name:row.label})),
