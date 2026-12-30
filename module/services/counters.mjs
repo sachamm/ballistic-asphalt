@@ -44,17 +44,33 @@ export async function resizePedestrianCounters(actor) {
     await token.update({...size,x,y,rotation:0},{animate:false});
   }
 }
-export async function resizeVehicleCounters(actor) {
-  const body=actor.system.design.body,nominal=counterSize(body),update={"prototypeToken.width":nominal.width,"prototypeToken.height":nominal.height};
+function prototypeChanges(actor,body){
+  const nominal=counterSize(body),update={"prototypeToken.width":nominal.width,"prototypeToken.height":nominal.height};
   // Each picture is judged separately, so a custom portrait does not pin a default counter picture, nor the reverse.
   if(SYSTEM_VEHICLE_ART.has(actor.img))update.img=artwork(body);
-  if(SYSTEM_VEHICLE_ART.has(actor.prototypeToken?.texture?.src))update["prototypeToken.texture.src"]=artwork(body);
-  await actor.update(update);
+  const src=actor.prototypeToken?.texture?.src;
+  if(SYSTEM_VEHICLE_ART.has(src))update["prototypeToken.texture.src"]=artwork(body);
+  if(actor.prototypeToken?.width===nominal.width&&actor.prototypeToken.height===nominal.height&&
+    (!update.img||actor.img===update.img)&&(!update["prototypeToken.texture.src"]||src===update["prototypeToken.texture.src"]))return null;
+  return update;
+}
+function tokenChanges(token,body){
+  const size=counterSize(body,token.parent.grid.distance),grid=token.parent.grid.size;
+  const src=token.texture?.src,changeArt=SYSTEM_VEHICLE_ART.has(src)&&src!==artwork(body);
+  if(size.width===token.width&&size.height===token.height&&!changeArt)return null;
+  const changes={...size,x:token.x+(token.width-size.width)*grid/2,y:token.y+(token.height-size.height)*grid/2};
+  if(SYSTEM_VEHICLE_ART.has(src))changes["texture.src"]=artwork(body);
+  return changes;
+}
+export function vehicleCountersMatch(actor,body){
+  return actor.system.design.body===body&&!prototypeChanges(actor,body)&&
+    actor.getActiveTokens(false,true).every(token=>!tokenChanges(token,body));
+}
+export async function resizeVehicleCounters(actor) {
+  const body=actor.system.design.body,update=prototypeChanges(actor,body);
+  if(update)await actor.update(update);
   for(const token of actor.getActiveTokens(false,true)) {
-    const size=counterSize(body,token.parent.grid.distance),grid=token.parent.grid.size;
-    const changes={...size,x:token.x+(token.width-size.width)*grid/2,y:token.y+(token.height-size.height)*grid/2};
-    if(SYSTEM_VEHICLE_ART.has(token.texture?.src))changes["texture.src"]=artwork(body);
-    if(size.width===token.width&&size.height===token.height&&(!changes["texture.src"]||changes["texture.src"]===token.texture.src))continue;
-    await token.update(changes,{animate:false});
+    const changes=tokenChanges(token,body);
+    if(changes)await token.update(changes,{animate:false});
   }
 }

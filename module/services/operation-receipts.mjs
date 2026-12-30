@@ -8,6 +8,7 @@
 // Everything here runs on the active GM's client, inside the one GM queue (services/gameplay.mjs serialGM).
 import {confirmedWrite} from "./evening-out.mjs";
 import {failureText} from "./gm-notice.mjs";
+import {resizeVehicleCounters,vehicleCountersMatch} from "./counters.mjs";
 
 const ID="ballistic-asphalt",PATH=`flags.${ID}.operations`;
 export const RECEIPT_VERSION=1;
@@ -63,13 +64,20 @@ const open=receipt=>["applying","partial"].includes(receipt.status);
 // --- Steps -------------------------------------------------------------------------------------------------------------
 // {id, label, kind:"create", items:[{_id, name, type, system, ...}]}
 // {id, label, kind:"update", fields:[{path, before, after}], items:[{_id, fields:[{path, before, after}]}]}
+// {id, label, kind:"counters", body} follows the body update and derives geometry from each current grid.
 const read=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
 const holds=(document,fields,side)=>Boolean(document)&&(fields??[]).every(field=>same(read(document,field.path)??"",field[side]??""));
 const updated=(step,actor,side)=>holds(actor,step.fields,side)&&(step.items??[]).every(row=>holds(actor.items.get(row._id),row.fields,side));
 const created=(step,actor)=>step.items.filter(item=>actor.items.get(item._id));
-export const stepApplied=(step,actor)=>step.kind==="create"?created(step,actor).length===step.items.length:updated(step,actor,"after");
-export const stepUntouched=(step,actor)=>step.kind==="create"?created(step,actor).length===0:updated(step,actor,"before");
+export const stepApplied=(step,actor)=>step.kind==="counters"?vehicleCountersMatch(actor,step.body):
+  step.kind==="create"?created(step,actor).length===step.items.length:updated(step,actor,"after");
+export const stepUntouched=(step,actor)=>step.kind==="counters"?actor.system.design.body!==step.body:
+  step.kind==="create"?created(step,actor).length===0:updated(step,actor,"before");
 function runStep(step,actor) {
+  if(step.kind==="counters"){
+    if(actor.system.design.body!==step.body)throw new Error(VERSION_CHANGED);
+    return resizeVehicleCounters(actor);
+  }
   if(step.kind==="create")return actor.createEmbeddedDocuments("Item",structuredClone(step.items.filter(item=>!actor.items.get(item._id))),{keepId:true});
   const values=fields=>Object.fromEntries(fields.map(field=>[field.path,field.replace?replace(structuredClone(field.after)):structuredClone(field.after)]));
   return actor.update({...values(step.fields??[]),...(step.items?.length?{items:step.items.map(row=>({_id:row._id,...values(row.fields)}))}:{})});

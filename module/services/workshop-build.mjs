@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Prepare the actor and embedded Item changes without writing either. The GM commits these
 // together under the Workshop receipt, including the construction records used at admission.
-import {BODIES,originalConstruction,PLASTIC_CORE} from "../rules/construction.mjs";
+import {BODIES,builtBody,originalConstruction,PLASTIC_CORE} from "../rules/construction.mjs";
 import {armorRecordWith} from "../rules/record-locks.mjs";
 import {builtArmorTypes} from "../rules/armor-type-change.mjs";
 import {builtTires,checkTireSources} from "../rules/tire-change.mjs";
@@ -31,6 +31,11 @@ import {BODY_OPTIONS_SOURCE,LIGHT_FRAME_SOURCE} from "../rules/body-options.mjs"
 import {luxurySeatSources,TRUCK_STOP_SOURCE} from "../rules/truck-stop.mjs";
 import {requireAllowedSource,requireAnySource} from "../rules/publications.mjs";
 import {requireCraftFit} from "../rules/craft-equipment.mjs";
+import {fittedFeed,SHARED_SOURCE} from "../rules/shared-magazine.mjs";
+import {pintleOf,PINTLE_SOURCE} from "../rules/pintle.mjs";
+import {COVER_SOURCE} from "../rules/weapon-covers.mjs";
+import {PORT_PATCH_SOURCE} from "../rules/port-patch.mjs";
+import {craftFitted} from "./air-marine-fittings.mjs";
 import {weaponPlan,magazinePlan,accessoryPlan,armorPlan,sidecarArmorPlan,bedBoxArmorPlan} from "../rules/purchases.mjs";
 import {originalGear} from "../rules/gear-refit.mjs";
 import {equipmentHandling,installedWorking} from "../rules/equipment.mjs";
@@ -85,6 +90,22 @@ export function workshopDesign(system,patch={}) {
 export function checkBuildSources(design,previous,items,allowed) {
   const {body}=design,changed=key=>design[key]&&design[key]!==previous[key];
   const require=(label,source)=>requireAllowedSource(label,source,allowed);
+  // A first build also admits fittings already present on the unbuilt record.
+  if(!previous.body){
+    const mounted=items.filter(item=>item.system.location!=="cargo");
+    const weapons=mounted.filter(item=>item.type==="weapon");
+    if(mounted.some(item=>radarProofType(item.system.armorType)))require("Radar-proof armor",RADAR_PROOF_SOURCE);
+    if(items.some(fittedFeed))require("A shared magazine",SHARED_SOURCE);
+    if(pintleOf(items))require("Standing mount",PINTLE_SOURCE);
+    if(weapons.some(item=>item.system.weaponCover))require("Weapon concealment",COVER_SOURCE);
+    if(weapons.some(item=>item.system.portPatch))require("A firing-port cover",PORT_PATCH_SOURCE);
+    if(items.some(({system:s})=>s.ammoEjector||s.stabilized||s.sponson||s.protectedAmmo||s.kind==="sponson"||s.retractableBlade))
+      require("Vehicle fittings",{publication:"catalog-from-hell-1992",page:48});
+    if(items.some(({system:s})=>s.naval?.type||s.naval?.blueGreen))
+      require("Naval equipment",{publication:"compendium-2e-1990",page:78});
+    if(craftFitted({system:{design},items}))
+      require("Craft fittings",{publication:"catalog-from-hell-1992",page:isHelicopterBody(body)?121:126});
+  }
   if(changed("body")){
     const family=isDragster(body)?"dragster":isRacingBody(body)?"racing":isBusBody(body)?"bus":isTruckCab(body)?"truck":
       isTractorBody(body)?"tractor":isSemiTrailer(body)?"semi":isCarTrailer(body)?"trailer":vehicleFamily(body);
@@ -156,9 +177,11 @@ export function buildRecords(system,items,stats,{canEditStructure,newId,installO
     items.push({_id:newId(),type:"component",name:engine?"Engine":"Power unit",system:{kind:"plant",location,
       weight:0,cost:0,spaces:0,durability:{value:fresh?stats.plantDP:0,max:stats.plantDP},gas:{engine,mods},capacitor:{fitted}}});
   }
+  const previousWheelCount=isCarTrailer(previousDesign.body)||isSemiTrailer(previousDesign.body)
+    ?wheelSpecs(previousDesign).length:builtBody(previousDesign).wheels;
   const tires=wheelPositions(design,stats.wheels).map((corner,i)=>{
     const old=system.tires?.[i],max=stats.wheelProfiles[i].dp;
-    const newWheel=fresh||(!old&&previousDesign.body!==body);
+    const newWheel=fresh||(!old&&(previousDesign.body!==body||i>=previousWheelCount));
     return {label:"Tire "+(i+1),corner,max,value:newWheel?max:Math.min(old?.value??0,max),
       missing:!newWheel&&(!old||!!old.missing),wheelLost:!newWheel&&!!old?.wheelLost,burning:!newWheel&&!!old?.burning};
   });

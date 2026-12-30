@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Vehicle Workshop commands are dispatched on the authenticated GM queue.
 import {effectiveWorkshopAccess,WORKSHOP_POLICY_SETTING} from "./workshop-access.mjs";
-import {actorVersion,clearForChange,proposalDigest,receiptOf,reconcileOperation,recordReceiptMessage,runOperation,VERSION_CHANGED} from "./operation-receipts.mjs";
+import {actorVersion,clearForChange,proposalDigest,receiptOf,reconcileOperation,recordReceiptMessage,runOperation,stepApplied,VERSION_CHANGED} from "./operation-receipts.mjs";
 import {assertPaidArmorReserved} from "./purchases.mjs";
 import {worldPublications} from "./publications.mjs";
 import {worldRuleset} from "./ruleset.mjs";
 import {lowTechCampaignOn} from "./low-tech-campaign.mjs";
 import {failureText,gmNotice} from "./gm-notice.mjs";
 import {buildRecords,checkBuildSources,resetRecords,workshopDesign} from "./workshop-build.mjs";
-import {proposedArmor,stageVehiclePreset} from "../sheets/blueprint-draft.mjs";
+import {draftItemId,proposedArmor,resolveDraftHost,stageVehiclePreset,workshopSidecarAttached} from "../sheets/blueprint-draft.mjs";
 import {workshopChangesCard} from "./chat-cards.mjs";
 
 const ID="ballistic-asphalt";
@@ -117,17 +117,26 @@ function plan(actor,action,payload,access,{designFor,newId=freshId}) {
   }else{
     const save=action==="workshopSave",design=workshopDesign(system,save?payload.design:{});
     const proposed={...system,design,...proposedArmor(system,design,save?payload:{})};
-    const publications=worldPublications(),context={installed,ruleset:worldRuleset(),lowTech:lowTechCampaignOn()};
-    for(const request of requests)items=stageVehiclePreset(proposed,items,request,newId(),{publications,context});
-    const evaluate=(armor,sidecarArmor,bedBoxArmor)=>designFor(actor,items,{design,armor,sidecarArmor,bedBoxArmor,sidecarAttached:Boolean(design.sidecar)});
+    const publications=worldPublications(),context={installed,save,ruleset:worldRuleset(),lowTech:lowTechCampaignOn()};
+    const ids=new Map();
+    for(const [index,request] of requests.entries()){
+      const id=newId();
+      items=stageVehiclePreset(proposed,items,resolveDraftHost(request,ids),id,{publications,context});
+      ids.set(draftItemId(index),id);
+    }
+    // Paid stock must still fit the complete design, even while the sidecar is detached.
+    const evaluate=(armor,sidecarArmor,bedBoxArmor,sidecarAttached=Boolean(design.sidecar))=>
+      designFor(actor,items,{design,armor,sidecarArmor,bedBoxArmor,sidecarAttached});
     assertPaidArmorReserved({system:proposed},evaluate,system.design);
     checkBuildSources(design,system.initialized?system.design:{},items,publications);
-    stats=evaluate(proposed.armor,proposed.sidecarArmor,proposed.bedBoxArmor);
+    stats=evaluate(proposed.armor,proposed.sidecarArmor,proposed.bedBoxArmor,workshopSidecarAttached(proposed,save));
     if(!stats.valid)throw new Error(stats.errors.join(" "));
     if(save||system.initialized)patch=buildRecords(proposed,items,stats,{canEditStructure:save&&access.canEditStructure,
       previousDesign:system.design,installOnly:!save,newId});
   }
   const steps=stepsFor(system,patch,installed,items);
+  if(action==="workshopSave"&&system.design.body!==patch.design.body)
+    steps.push({kind:"counters",id:"counters",label:"vehicle counters",body:patch.design.body});
   const label={workshopResetBuild:"resetting the build",workshopSave:"saving the build",
     installCataloguePreset:"installing equipment",clearPendingPaidArmor:"clearing pending paid armor"}[action];
   const card=action==="clearPendingPaidArmor"?null:summary(action,system,patch,requests,stats);
@@ -141,6 +150,11 @@ function revalidate(actor,receipt,user,state,deps) {
   const {action,recovery}=receipt,access=accessFor(actor,user,state,action);
   if(!recovery||!["workshopSave","installCataloguePreset"].includes(action))throw new Error(VERSION_CHANGED);
   if(recovery.canEditStructure&&!access.canEditStructure)throw new Error("The GM must finish this structural change.");
+  // Once the build itself committed, its base version is obsolete. Only the
+  // derived counter geometry remains, and only for the already saved body.
+  const last=receipt.steps.at(-1);
+  if(action==="workshopSave"&&last.kind==="counters"&&actor.system.design.body===last.body&&
+    receipt.steps.slice(0,-1).every(step=>stepApplied(step,actor)))return;
   const created=receipt.steps.find(step=>step.kind==="create")?.items??[];
   const base=actor.items.contents.filter(item=>!created.some(row=>row._id===item.id));
   const before={...source(actor),uuid:actor.uuid,items:Object.assign([...base],{contents:base})};

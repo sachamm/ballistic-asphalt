@@ -6,7 +6,8 @@ import {designFor,requestGmQueryResult,resolveGmQuery} from "../module/services/
 import {actorVersion,blockingReceipt,receiptOf} from "../module/services/operation-receipts.mjs";
 import {vehicleWorkshop} from "../module/services/workshop.mjs";
 import {WorkshopCoordinator} from "../module/sheets/workshop-coordinator.mjs";
-import {BlueprintDraft} from "../module/sheets/blueprint-draft.mjs";
+import {BlueprintDraft,proposedOptions} from "../module/sheets/blueprint-draft.mjs";
+import {artwork} from "../module/services/counters.mjs";
 import {buildVehicleSchematicVM} from "../module/sheets/view-models/vehicle-schematic-vm.mjs";
 import {buildPublicVehicleVM} from "../module/sheets/view-models/public-vehicle-vm.mjs";
 import {BODIES,construction} from "../module/rules/construction.mjs";
@@ -78,6 +79,106 @@ test("authenticated access, stale edits, locked structure, and GM reset",async()
   assert.equal(car.system.armorTypes.body,"");assert.equal(car.system.installedTires.tire,"");
   assert.deepEqual(plant.system.gas,{engine:"",mods:[]});assert.deepEqual(car.system.service,before);
   assert.equal((await send(request())).status,"complete");assert.equal(car.items.filter(i=>i.system.kind==="plant").length,1);
+});
+
+test("a reset permits first-build roll cages despite the retained power unit",async()=>{
+  await command("build",car);
+  assert.throws(()=>draft().stage({presetKey:"rollCage"}),/first build/);
+  await send(request(),"workshopResetBuild",gm);
+  const b=draft();
+  b.stage({presetKey:"rollCage"});
+  assert.deepEqual(b.proposedOptions.mountedSpaces,{});
+  assert.equal((await send(b.payload("reset-cage"))).status,"complete");
+  assert.equal(car.items.filter(item=>item.system.kind==="rollCage").length,1);
+});
+
+test("adding wheels to the same pickup leaves pre-existing empty and damaged slots alone",async()=>{
+  car.system.design.body="pickup";
+  await command("build",car);
+  car.system.tires[0].value=2;
+  car.system.tires.pop();
+  assert.equal((await send(request({design:{wheels:6}}),"workshopSave",gm)).status,"complete");
+  const tires=car.system.tires;
+  assert.equal(tires.length,6);
+  assert.equal(tires[0].value,2);
+  assert.equal(tires[3].missing,true);
+  for(const tire of tires.slice(4)){
+    assert.equal(tire.missing,false);
+    assert.equal(tire.value,tire.max);
+    assert.ok(tire.max>0);
+  }
+});
+
+test("a first Workshop build checks publication access for existing weapon covers",async()=>{
+  await install("gun");
+  car.items[0].system.weaponCover=true;
+  const payload=request();
+  await assert.rejects(send(payload),/Weapon concealment/);
+  assert.ok(!car.system.initialized);
+  assert.equal(receiptOf(car,payload.operationId),null);
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>key==="publication-compendium-2e-1990"||get(scope,key);
+  assert.equal((await send(payload)).status,"complete");
+});
+
+test("body review and save keep staged hardware on its staged weapon after existing Items",async()=>{
+  await command("build",car);
+  const b=draft();
+  b.stage({presetKey:"gun"});
+  b.stage({presetKey:"magazine",hostItemId:"draft-0"});
+  const review=b.proposeBody("sedan");
+  assert.ok(review.retained.includes("magazine"));
+  b.accept();
+  assert.equal(b.virtualItems.find(i=>i._id==="draft-0").system.magazines.length,1);
+  const payload=b.payload("host-review");
+  assert.equal((await send(payload,"workshopSave",gm)).status,"complete");
+  const gun=car.items.find(i=>i.type==="weapon");
+  assert.notEqual(gun.id,"draft-0");
+  assert.equal(gun.system.magazines.length,1);
+  assert.equal(payload.installs[1].hostItemId,"draft-0");
+});
+
+const cycle={body:"cycleHeavy",plant:"cycle3",tire:"standard",wheels:2};
+for(const interrupted of [false,true])test("body change resizes counters "+(interrupted?"during recovery":"on save"),async()=>{
+  await command("build",car);
+  const placed=token(car,100,100,0),update=placed.update;
+  placed.texture={src:artwork("midsize")};
+  car.prototypeToken.texture={src:"custom.png"};
+  const b=draft();
+  b.proposeBody(cycle.body,cycle);b.accept();
+  for(const face of ["front","rear"])b.setArmor("armor",face,{max:5});
+  const payload=b.payload("resize-cycle");
+  if(interrupted)placed.update=async()=>null;
+  let result=await send(payload,"workshopSave",gm);
+  assert.equal(car.prototypeToken.height,0.5);
+  assert.equal(car.prototypeToken.texture.src,"custom.png");
+  if(interrupted){
+    assert.equal(result.status,"partial");
+    assert.equal(placed.height,1);
+    placed.update=update;
+    result=await reconcile(payload.operationId,"finish",gm);
+  }
+  assert.equal(result.status,"complete");
+  assert.equal(placed.height,0.5);
+  assert.equal(placed.texture.src,artwork(cycle.body));
+  assert.equal(placed.y,125);
+  assert.equal((await send(payload,"workshopSave",gm)).messageId,result.messageId);
+  assert.equal(placed.y,125);
+});
+
+test("quick installs respect a detached sidecar in drop projections and live performance",async()=>{
+  Object.assign(car.system.design,cycle,{sidecar:"heavySidecar",sidecarSide:"right",sidecarSuspension:"improved",sidecarArmorType:"plastic"});
+  for(const [face,cell] of Object.entries(car.system.armor))cell.value=cell.max=["front","rear"].includes(face)?5:0;
+  await command("build",car);
+  car.system.sidecar.attached=false;
+  assert.equal(proposedOptions(car.system,[],{save:false}).sidecarAttached,false);
+  assert.equal(draft().proposedOptions.sidecarAttached,true);
+  assert.equal((await install("gun")).status,"complete");
+  const live=designFor(car),attached=designFor(car,undefined,{sidecarAttached:true});
+  assert.equal(car.system.sidecar.attached,false);
+  assert.notEqual(live.handlingClass,attached.handlingClass);
+  assert.equal(car.system.handlingClass,live.handlingClass);
+  assert.equal(car.system.topSpeed,live.topSpeed);
 });
 
 test("clearing the rear axle override clears both the saved design and the tire lock",async()=>{

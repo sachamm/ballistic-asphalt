@@ -19,6 +19,13 @@ import {classifyCatalogPreset} from "./view-models/catalog-categories.mjs";
 import {activeFacingsFor,buildVehicleSchematicVM,projectCandidateForPool} from "./view-models/vehicle-schematic-vm.mjs";
 
 const idOf=item=>item._id??item.id;
+const builtRecord=system=>system.initialized||Boolean(system.installedPlant);
+export const draftItemId=index=>"draft-"+index;
+export function resolveDraftHost(request,ids){
+  if(!/^draft-\d+$/.test(request.hostItemId))return request;
+  if(!ids.has(request.hostItemId))throw new Error("Choose a retained host weapon.");
+  return {...request,hostItemId:ids.get(request.hostItemId)};
+}
 const sections=["armor","sidecarArmor","bedBoxArmor"];
 const faces=(design,key)=>key==="armor"?bodyFacings(design.body):
   (key==="sidecarArmor"?design.sidecar:design.bedBox)?FACINGS:[];
@@ -45,9 +52,9 @@ export function proposedArmor(system,design,changes={}) {
 
 // Keep grandfathered mounts separate from new ones. The installed primary plant is already
 // counted by construction, apart from its protective fittings.
-export function proposedOptions(system,items,{installed=items,...context}={}) {
+export function proposedOptions(system,items,{installed=items,save=true,...context}={}) {
   const {design,crew=[],conditions,speed}=system,body=design.body;
-  const trailer=isCarTrailer(body)||isSemiTrailer(body),built=system.initialized||installed.some(i=>i.system.kind==="plant");
+  const trailer=isCarTrailer(body)||isSemiTrailer(body),built=builtRecord(system);
   const layer=(key,field)=>Object.fromEntries(faces(design,key).map(face=>[face,system[key]?.[face]?.[field]??0]));
   const virtualItems=items.flatMap(item=>{
     const data=item.system;
@@ -68,12 +75,15 @@ export function proposedOptions(system,items,{installed=items,...context}={}) {
     armor:layer("armor","max"),metal:layer("armor","metalMax"),
     sidecarArmor:layer("sidecarArmor","max"),sidecarMetal:layer("sidecarArmor","metalMax"),
     bedBoxArmor:layer("bedBoxArmor","max"),bedBoxMetal:layer("bedBoxArmor","metalMax"),
-    sidecarAttached:Boolean(design.sidecar),sidecarPassenger:Boolean(design.sidecar&&system.sidecar?.passengerId),
+    sidecarAttached:workshopSidecarAttached(system,save),sidecarPassenger:Boolean(design.sidecar&&system.sidecar?.passengerId),
     secondPlantRunning:runningPlantType(items),mountedSpaces:built?weaponSpacesByFacing(installed):{},
     mountedAero:built?aeroCounts(installed):{},mountedCutterRamplate:built&&cutterWithRamplate(installed),
     mountedWatercraftGear:built&&isWatercraftFrame(body)?installed.filter(i=>i.system.location!=="cargo")
       .map(i=>({id:idOf(i),kind:i.system.kind,quantity:i.system.quantity??1})):[],items:virtualItems};
 }
+
+export const workshopSidecarAttached=({design,initialized,sidecar},save)=>
+  Boolean(design.sidecar&&(save||!initialized||sidecar?.attached!==false));
 
 function presetFor({presetKey,variant},design,publications) {
   const entry=key=>typeof key==="string"&&Object.hasOwn(INSTALLABLE_PRESETS,key)
@@ -99,7 +109,7 @@ export function stageVehiclePreset(system,items,request,id,{publications,context
     return items.map(item=>item===host?{...item,system:fitted}:item);
   }
   let part=presetFor(request,system.design,publications);
-  if(part.system.kind==="rollCage"&&(system.initialized||items.some(i=>i.system.kind==="plant")))
+  if(part.system.kind==="rollCage"&&builtRecord(system))
     throw new Error("A roll cage must be fitted before the vehicle's first build.");
   if(host) {
     if(part.system.kind==="ammoBox"){
@@ -142,7 +152,7 @@ export class BlueprintDraft {
   }
   get virtualItems(){
     const system=this.system,context={...this.#context,installed:this.#items};
-    return this.#edits.installs.reduce((items,request,i)=>stageVehiclePreset(system,items,request,"draft-"+i,
+    return this.#edits.installs.reduce((items,request,i)=>stageVehiclePreset(system,items,request,draftItemId(i),
       {context,publications:this.#publications}),copy(this.#items));
   }
   get proposedOptions(){return proposedOptions(this.system,this.virtualItems,{...this.#context,installed:copy(this.#items)});}
@@ -166,7 +176,7 @@ export class BlueprintDraft {
     this.#commit({...this.#edits,[section]:{...board,[face]:{...board[face],...patch}}});
   }
   stage(request){
-    stageVehiclePreset(this.system,this.virtualItems,request,"draft-"+this.#edits.installs.length,
+    stageVehiclePreset(this.system,this.virtualItems,request,draftItemId(this.#edits.installs.length),
       {context:{...this.#context,installed:this.#items},publications:this.#publications});
     this.#commit({...this.#edits,installs:[...this.#edits.installs,request]});
   }
@@ -194,12 +204,19 @@ export class BlueprintDraft {
     const context={...this.#context,installed:this.#items};
     let items=copy(this.#items);
     for(const item of items)summary.retained.push(idOf(item));
-    next.installs=next.installs.filter(request=>{
+    // Count requests, including hardware that modifies an existing Item. Compact
+    // references when earlier requests drop out, never retarget a removed host.
+    const ids=new Map(),retained=[];
+    for(const [index,request] of next.installs.entries()){
       try{
-        items=stageVehiclePreset(system,items,request,"draft-"+items.length,{context,publications:this.#publications});
-        summary.retained.push(request.presetKey);return true;
-      }catch(error){summary.removed.push(request.presetKey);return false;}
-    });
+        const translated=resolveDraftHost(request,ids),id=draftItemId(retained.length);
+        items=stageVehiclePreset(system,items,translated,id,{context,publications:this.#publications});
+        ids.set(draftItemId(index),id);
+        retained.push(translated);
+        summary.retained.push(request.presetKey);
+      }catch(error){summary.removed.push(request.presetKey);}
+    }
+    next.installs=retained;
     try{summary.unresolved.push(...construction(proposedOptions(system,items,context)).errors);}
     catch(error){summary.unresolved.push(error.message);}
     this.#review={next,summary};
