@@ -122,7 +122,6 @@ test("the sheet validates launcher target, modifier and timer inputs as one gren
   assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher",{fuse:"impact"}),["grenadeX","grenadeY","grenadeModifier"]);
   const {personalLauncherNextFuse}=await import("../module/rules/personal-grenade-launcher.mjs");
   assert.equal(personalLauncherNextFuse(loaded(["smoke:impact","thermal"])),"impact");assert.equal(personalLauncherNextFuse(loaded(["thermal"])),"timer");assert.equal(personalLauncherNextFuse(empty()),"");
-  const {readFileSync}=await import("node:fs");
   assert.match(driverTemplates(),/data-action="firePersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-fuse="\{\{launcherNextFuse\}\}"/);
 });
 
@@ -456,7 +455,6 @@ test("the sheet shows the launcher's effective to-hit number and range from the 
   const shot=planPersonalLauncherShot({...loaded(["smoke"]),toHit:8,maxRange:12},{origin:{x:0,y:0},target:{x:0,y:2}});
   assert.equal(shot.required,8);
   assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:12},{origin:{x:0,y:0},target:{x:0,y:13}}),/12 inches/);
-  const {readFileSync}=await import("node:fs");
   const template=driverTemplates();
   assert.match(template,/<p>\{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
   assert.doesNotMatch(template,/twenty-inch maximum, landing roll against 7/);
@@ -494,7 +492,6 @@ test("the sheet offers firing only for a valid, nonempty launcher",async()=>{
   assert.equal(personalLauncherFireable({...empty(),ammunition:{value:2,max:5},grenadeRounds:["smoke"]}),false);
   assert.equal(personalLauncherFireable({...loaded(["smoke"]),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),false);
   assert.equal(personalLauncherFireable({...loaded(["smoke"]),toHit:13}),false);
-  const {readFileSync}=await import("node:fs");
   assert.match(driverTemplates(),/\{\{#if launcherFireable\}\}<button type="button" data-action="firePersonalGrenadeLauncher"/);
 });
 
@@ -616,7 +613,6 @@ test("a shot queued behind a slow one is refused once the phase has advanced",as
 });
 
 test("the sheet offers no launcher actions for a stored, destroyed or stacked launcher",async()=>{
-  const {readFileSync}=await import("node:fs");
   const template=driverTemplates();
   assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
   assert.match(template,/<p>Retrieve, repair or separate this \{\{launcherNoun\}\} before loading it\{\{#if launcher\}\} or adding a spare clip\{\{\/if\}\}\.<\/p>/);
@@ -654,7 +650,6 @@ test("a launcher refilled while the firing-action write is pending records no gr
 });
 
 test("the setup control is labelled as replacing the load",async()=>{
-  const {readFileSync}=await import("node:fs");
   const template=driverTemplates();
   assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{launcherLoadLabel\}\}">Replace load during setup<\/button>/);
 });
