@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {afterEach,test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {registerTacticalBar} from "../module/sheets/tactical-bar-register.mjs";
+import {driverTemplates,shippedTemplates} from "./support/driver-templates.mjs";
 
 const before={game:globalThis.game,ui:globalThis.ui};
 afterEach(()=>{globalThis.game=before.game;globalThis.ui=before.ui;});
@@ -86,16 +86,16 @@ test("a player's drag of an encounter counter is refused and a saved change drop
   assert.equal(f.bar.ui.preview,null);
 });
 
-test("the vehicle sheet's button opens the bar, and never closes one that is open",async()=>{
+test("a sheet's button opens the bar, and never closes one that is open",async()=>{
   const f=setup({active:true});
   await f.api.showBar();assert.equal(f.api.isOpen(),true);
   await f.api.showBar();assert.equal(f.api.isOpen(),true);
   const early=setup({isGM:false});
   assert.equal(await early.api.showBar(),null);assert.match(early.notes[0],/when the GM starts an encounter/);
 
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  const pointer=/<div[^>]*data-tactical-bar-pointer>.*?<\/div>/s.exec(template)[0];
-  assert.match(pointer,/<button type="button" data-action="openTacticalBar">/);
+  // Driving is played from the bar: the Driver Hub has its opener, and no live sheet repeats its commands.
+  const hub=driverTemplates(),sheets=hub+shippedTemplates().filter(([name])=>/^(?:vehicle-blueprint|item-sheet)/.test(name)).map(([,text])=>text).join("\n");
+  assert.match(hub,/<button type="button" data-action="openTacticalBar">/);
   for(const action of ["speed","move","preview","clearPreview","crash","skipMovement","holdMovement","takeControl","collision"])
-    assert(!template.includes(`data-action="${action}"`),`${action} is played from the bar`);
+    assert(!sheets.includes(`data-action="${action}"`),`${action} is played from the bar`);
 });

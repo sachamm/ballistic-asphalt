@@ -96,11 +96,7 @@ test("a nonparticipant vehicle gets no explanation and the service refuses for i
   await assert.rejects(fireGroup(f)(),/including this vehicle/);
 });
 
-test("the weapon row links Fire linked group to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/Start auto unavailable: \{\{automaticUnavailable\}\}<\/p>\{\{\/if\}\}\{\{#if legacyLink\}\}\{\{#if groupFireUnavailable\}\}<p id="\{\{groupFireHelpId\}\}" class="ba-action-unavailable" data-group-fire-unavailable>Fire linked group unavailable now: \{\{groupFireUnavailable\}\}<\/p>\{\{\/if\}\}\{\{\/if\}\}<button type="button" data-action="fire" data-single/);
-  assert.match(template,/\{\{#if legacyLink\}\}<button type="button" data-action="fire" data-item-id="\{\{id\}\}" aria-label="Fire linked group: \{\{weaponActionLabel\}\}"\{\{#if groupFireUnavailable\}\} aria-describedby="\{\{groupFireHelpId\}\}"\{\{\/if\}\}>Fire linked group<\/button>/);
-  assert.doesNotMatch(template,/\{\{\{groupFire/,"explanations stay escaped");
+test("the weapon row's context carries the linked group's explanation",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/\.\.\.\(weapon&&vehicle&&active&&item\.system\.link\?legacyLinkAvailabilityContext\(\{sheetId:this\.id,weapon:item,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state,labels:equipmentLabels\}\):\{\}\),/);
 });

@@ -21,8 +21,8 @@ export function findBrowser() {
 }
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const KEY_CODES=Object.freeze({Tab:"Tab",Enter:"Enter"," ":"Space",Escape:"Escape",ArrowDown:"ArrowDown"});
-const VIRTUAL_KEY_CODES=Object.freeze({Tab:9,Enter:13," ":32,Escape:27,ArrowDown:40});
+const KEY_CODES=Object.freeze({Tab:"Tab",Enter:"Enter"," ":"Space",Escape:"Escape",ArrowDown:"ArrowDown",ArrowRight:"ArrowRight",Home:"Home",End:"End"});
+const VIRTUAL_KEY_CODES=Object.freeze({Tab:9,Enter:13," ":32,Escape:27,ArrowDown:40,ArrowRight:39,Home:36,End:35});
 
 export function keyEventBase(key,{shift=false}={}) {
   return {

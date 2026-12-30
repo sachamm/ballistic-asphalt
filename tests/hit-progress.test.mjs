@@ -1365,7 +1365,7 @@ test("an upgrade hold whose detail was not stored still warns and releases",asyn
   await stops(/queued before an upgrade/);JournalEntry.create=make;
   const note=saved.reconcile.find(item=>item.id===`legacy:${key}`);
   assert.equal(note.upgrade,true);assert.match(note.text,/queued before an upgrade and may be partly applied; undo any part already applied/);
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if this\.upgrade\}\}Release to apply in full\{\{else\}\}Acknowledge/);
+  assert.match(readFileSync(new URL("../templates/driver-hub-health.hbs",import.meta.url),"utf8"),/\{\{#if this\.upgrade\}\}Release to apply in full\{\{else\}\}Acknowledge/);
   await execute({action:"acknowledgeReconciliation",payload:{id:note.id}},gm);assert.ok(saved.holdAcks.includes(note.id));
 });
 test("the fixture's actor update is one batch",async()=>{

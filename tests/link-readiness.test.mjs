@@ -166,15 +166,7 @@ test("a nonparticipant vehicle gets no explanation and the service refuses for i
   await assert.rejects(fireLink(f)(),/including this vehicle/);
 });
 
-test("the record sheet links each unavailable link command to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  const open=String.raw`\{\{#with \(lookup \.\./linkCommandHelp id\) as \|help\|\}\}`;
-  for(const [key,label] of [["fire","Fire link"],["raise","Raise all linked mechanisms"],["lower","Lower all linked mechanisms"]])
-    assert.match(template,new RegExp(`<p id="\\{\\{help\\.${key}HelpId\\}\\}"[^>]*>${label} unavailable now: \\{\\{help\\.${key}Unavailable\\}\\}</p>`),label);
-  assert.match(template,new RegExp(`${open}\\{\\{#if help\\.fireUnavailable\\}\\} aria-describedby="\\{\\{help\\.fireHelpId\\}\\}"\\{\\{/if\\}\\}\\{\\{/with\\}\\}>Fire link</button>`));
-  for(const key of ["raise","lower"])
-    assert.match(template,new RegExp(`aria-describedby="\\{\\{deploymentHelpId\\}\\}${open}\\{\\{#if help\\.${key}Unavailable\\}\\} \\{\\{help\\.${key}HelpId\\}\\}\\{\\{/if\\}\\}\\{\\{/with\\}\\}"`),key);
-  assert.doesNotMatch(template,/\{\{\{help\./,"explanations stay escaped");
+test("the vehicle context carries the link commands' explanations for those who may inspect it",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/linkCommandHelp:vehicle&&inspector\?linkCommandHelp\(\{sheetId:this\.id,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state,labels:linkLabels\}\):\{\}/);
 });

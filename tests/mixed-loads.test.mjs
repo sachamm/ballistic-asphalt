@@ -317,7 +317,7 @@ test("in play a spike dropper lays what is on top: explosive spikes, then plain 
   assert.deepEqual([second.kind,second.load??"",item.system.ammunition.value],["spikes","",item.system.ammunition.max-2]);
 });
 
-test("the sheet shows the load and offers native controls for it",async()=>{
+test("the sheet shows the load and what may be loaded",async()=>{
   const {mixedLoadContext}=await import("../module/sheets/mixed-load-view.mjs");
   const item=system=>({id:"w1",type:"weapon",system});
   const data=gun({rounds:["gunIncendiary","gunTracer"],roundSelector:true,magazines:[{id:"m1",ammunition:{value:0,max:20}}]}),feeds=magazineFeeds(data);
@@ -335,8 +335,6 @@ test("the sheet shows the load and offers native controls for it",async()=>{
   // Without a selector there is nothing to choose; a weapon with one kind of round has no panel at all.
   assert.equal(mixedLoadContext(item({...data,roundSelector:false}),magazineFeeds({...data,roundSelector:false}),{sheetId:"s",active:true,initialized:true,vehicle:true,allowed}).choices,null);
   assert.equal(mixedLoadContext(item(structuredClone(PRESETS.rocket.system)),[{id:"",ammunition:{value:1,max:1}}],{sheetId:"s",active:false,initialized:false,vehicle:true,allowed}),null);
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const control of [`data-action="loadRounds" data-item-id="{{../id}}"`,`data-action="loadRounds" data-paid="true"`,`data-operation="roundSelector"`,`<select data-input="round-{{../id}}"`,`<input type="text" data-input="rounds-{{../id}}"`])assert.ok(template.includes(control),control);
 });
 
 test("a round selector is for a weapon with a choice of rounds, and a grenade launcher is not priced for one",async()=>{

@@ -6,6 +6,8 @@ import {readFile} from "node:fs/promises";
 import {BODIES} from "../module/rules/construction.mjs";
 import {BUSES_OFFERED,BUS_BODIES,BUS_BODY_NAMES,TRUCK_PLANTS,TRUCK_ENGINES,TRUCK_PLANT_NAMES,busDesignerChoices,isTruckPlant} from "../module/rules/oversized.mjs";
 import {purchaseMounts} from "../module/rules/armor-locations.mjs";
+import {BlueprintDraft} from "../module/sheets/blueprint-draft.mjs";
+import {vehicleDestinations} from "../module/sheets/catalogue-vehicle.mjs";
 
 test("all three bus bodies are offered in the body table together",()=>{
   assert.equal(BUSES_OFFERED,true);
@@ -44,10 +46,11 @@ test("a weapon bought for a long bus may go on the back half of a side",()=>{
   assert.deepEqual(purchaseMounts("bus40"),purchaseMounts("bus30"));
 });
 
-test("the sheet takes its mounts and its wheel limit from the record",async()=>{
-  const template=await readFile(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/data-input="purchaseMount">\{\{#each purchaseMounts\}\}/);
-  assert.match(template,/name="system\.design\.wheels" min="2" max="\{\{wheelMax\}\}"/);
+test("the sheet takes its mounts and its wheel limit from the record, and the Blueprint offers the same places",async()=>{
+  const draft=new BlueprintDraft({vehicle:{system:{design:{body:"bus40",chassis:"standard",suspension:"heavy",plant:"truckRegular",tire:"standard",wheels:10,armorType:"plastic"},armor:{},crew:[]}},items:[]});
+  assert.deepEqual(vehicleDestinations(draft).map(({value})=>value).filter(value=>value.startsWith("facing:left")||value.startsWith("facing:right")).sort(),["facing:left","facing:leftBack","facing:right","facing:rightBack"]);
+  draft.proposeBody("midsize");draft.accept();assert.equal(draft.system.design.wheels,4);
+  draft.proposeBody("bus40");draft.accept();assert.equal(draft.system.design.wheels,10,"a bus body brings its own wheels");
   const sheet=await readFile(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/wheelMax:.*oversizedChoices\?oversizedChoices\.wheels:6/);
   const service=await readFile(new URL("../module/services/purchases.mjs",import.meta.url),"utf8");

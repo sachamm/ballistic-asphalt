@@ -11,8 +11,8 @@ import {pointerListeners} from "../scripts/sheet-listeners.mjs";
 import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
 import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
 import {findBrowser,keyEventBase,launch} from "../scripts/rendered-sheet/cdp.mjs";
-import {FIXTURES} from "../scripts/rendered-sheet/fixtures.mjs";
-import {WINDOWS} from "../scripts/rendered-sheet/window-fixtures.mjs";
+import {DRIVER_CONTEXTS} from "../scripts/rendered-sheet/fixtures.mjs";
+import {WINDOWS,builderSession} from "../scripts/rendered-sheet/window-fixtures.mjs";
 import {PSEUDO_EXPANSION,pseudoLocalize,pseudoLocalizeWord} from "../scripts/rendered-sheet/pseudo-locale.mjs";
 import {HOSTS,TEXT_SPACING_CSS,TEXT_SPACING_PROBE,assembleParts,buildPageHtml,formatLocalized,sheetPages} from "../scripts/rendered-sheet/page.mjs";
 
@@ -170,17 +170,18 @@ test("CDP key event payload sends physical Space with key ' ', code 'Space' and 
   assert.deepEqual(keyEventBase("Tab",{shift:true}),{key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers:8});
   assert.deepEqual(keyEventBase("Enter"),{key:"Enter",code:"Enter",windowsVirtualKeyCode:13,modifiers:0});
   assert.deepEqual(keyEventBase("Escape"),{key:"Escape",code:"Escape",windowsVirtualKeyCode:27,modifiers:0});
-  assert.deepEqual(keyEventBase("ArrowDown"),{key:"ArrowDown",code:"ArrowDown",windowsVirtualKeyCode:40,modifiers:0});
+  for(const [key,code] of [["ArrowDown",40],["ArrowRight",39],["Home",36],["End",35]])assert.deepEqual(keyEventBase(key),{key,code:key,windowsVirtualKeyCode:code,modifiers:0});
 });
 
 test("native key verdicts and totals",()=>{
   assert.deepEqual(failuresOf({check:"native-keys",summary:[false,true,false],buttonClicks:2}),[]);
   assert.equal(failuresOf({check:"native-keys",summary:[false,false,false],buttonClicks:1}).length,2);
-  const step=(errors,linked,focus,spaces="13 / 12 spaces")=>({status:`${errors.length} design problems.`,errors,linked,focus,spaces});
-  const both=["A racing body cannot be streamlined.","Budget exceeded."],fields=["streamlined","budget"];
-  const steps=[step(both,fields,"system.design.budget"),step(both,fields,"system.design.streamlined"),step(["Budget exceeded."],["budget"],"system.design.streamlined","13 / 14 spaces"),step(["Budget exceeded."],["budget"],"preset"),step(["Budget exceeded."],["budget"],"equipmentSearch")];
-  assert.deepEqual(failuresOf({check:"designer",steps,searchCleared:true}),[]);
-  assert.equal(failuresOf({check:"designer",steps:steps.map(entry=>({...entry,focus:"",linked:[],spaces:""})),searchCleared:false}).length,6);
+  const builder={typed:{focus:"budget",value:5},listed:{problems:["Budget exceeded."],canSave:false},followed:{focus:"budget",value:"5"},corrected:{problems:[],canSave:true},checked:{sent:true,shown:true}};
+  assert.deepEqual(failuresOf({check:"builder",...builder}),[]);
+  assert.equal(failuresOf({check:"builder",typed:{focus:"",value:null},listed:builder.corrected,followed:{focus:"",value:""},corrected:builder.listed,checked:{sent:true,shown:false}}).length,6);
+  const tabKeys={count:5,focus:[1,4,0,0],stops:1,chosen:[0],stacked:[0,1]};
+  assert.deepEqual(failuresOf({check:"tab-keys",...tabKeys}),[]);
+  assert.equal(failuresOf({check:"tab-keys",count:1,focus:[0,0,0,0],stops:5,chosen:[0,1],stacked:[1,1]}).length,5);
   assert.throws(()=>evaluateRun({check:"other"}),/Unknown check/);
   const results=[{check:"layout",layout:layout()},{check:"layout",layout:layout({titleVisible:false})}].map(run=>({...evaluateRun(run),run}));
   const summary=summarize(results);
@@ -188,21 +189,29 @@ test("native key verdicts and totals",()=>{
   assert.deepEqual([NEED.target,NEED.edge,NEED.forcedText],[24,3,4.5]);
 });
 
-test("the synthetic contexts are plain data with unique ids and no saved or real names",()=>{
-  for(const [label,build] of Object.entries(FIXTURES)) {
+test("the synthetic Driver contexts are plain data with unique ids and no saved or real names",()=>{
+  for(const [label,build] of Object.entries(DRIVER_CONTEXTS)) {
     const context=build(),text=JSON.stringify(context);
     assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
     const ids=[...text.matchAll(/"(?:\w*[Ii]d|id)":"(fx-[^"]+)"/g)].map(match=>match[1]);
-    if(label==="fake weapon fitting") {
-      assert.ok(context.fakePorts.length>1&&!context.combatActor);
-      assert.equal(context.groups[0].fields[0].name,"system.mount");
-    } else assert.ok(context.combatActor&&ids.length>5);
+    assert.ok(context.combatActor&&ids.length>5);
     assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
     for(const value of ids)assert.match(value,/^fx-[a-z0-9-]+$/,`${label}: ${value} is a valid id with no space`);
     assert.ok(context.name.startsWith("Synthetic"));
   }
-  assert.equal(FIXTURES["vehicle in an encounter (observer, read-only)"]().editable,false);
-  assert.equal(FIXTURES["vehicle between encounters (GM)"]().phaseStatus,null);
+  assert.equal(DRIVER_CONTEXTS["character between encounters (GM)"]().phaseStatus,null);
+});
+
+// The keyboard check works this draft through the page; here the same steps run without a browser.
+test("the Builder session draws the real draft, its problems and the control that answers each",()=>{
+  const session=builderSession(),view=()=>session.page().context().view;
+  assert.deepEqual(view().fields.map(field=>field.key),["body","budget"]);
+  session.go(6);assert.deepEqual([view().problems,view().canSave],[[],true]);
+  assert.throws(()=>session.change({key:"budget",value:5}),/no open number/,"a field of another step is refused");
+  session.go(1);session.change({key:"budget",value:5});session.go(6);
+  assert.deepEqual(view().problems,[{message:"Budget exceeded.",step:1,target:"budget"}]);assert.equal(view().canSave,false);
+  session.go(2);session.change({key:"radial",checked:true});
+  assert.equal(view().fields.find(field=>field.key==="radial").checked,true);
 });
 
 // Inventory only the reviewed paths. An unrelated keydown handler elsewhere
@@ -263,7 +272,7 @@ test("pointer guard catches direct, scoped and wrapped pointer-only commands",()
 // native button and the system adds no pointer-only path of its own.
 test("every command control is a native button, and no listener is pointer-only",()=>{
   const templates=walkHbs(new URL("../templates/",import.meta.url));
-  assert.ok(templates.includes("record-sheet.hbs"));
+  assert.ok(templates.includes("vehicle-blueprint-edit.hbs"));
   let actions=0;
   for(const name of templates) {
     const source=readFileSync(new URL(`../templates/${name}`,import.meta.url),"utf8");
@@ -297,10 +306,9 @@ test("a Tab walk ends when focus leaves the page or wraps to its first stop",asy
 test("the other windows' fixtures name real templates, hold plain data and copy the chat markup the system posts",()=>{
   const templates=new Set(walkHbs(new URL("../templates/",import.meta.url)));
   assert.ok(Object.keys(WINDOWS).length>=8);
-  for(const name of Object.keys(WINDOWS))assert.ok(!Object.hasOwn(FIXTURES,name),`${name} is not also a record-sheet fixture`);
   const windowTemplates=entry=>[entry.template,...(entry.parts??[]).map(part=>typeof part==="string"?part:part.template)].filter(Boolean);
-  // Every template the system ships is rendered by at least one fixture.
-  assert.deepEqual([...new Set(["record-sheet.hbs",...Object.values(WINDOWS).flatMap(windowTemplates)])].sort(),[...templates].sort());
+  // Every template a window uses is rendered by at least one fixture. The legacy sheet's has none, and is to be deleted (#978).
+  assert.deepEqual([...new Set(Object.values(WINDOWS).flatMap(windowTemplates))].sort(),[...templates].filter(name=>name!=="record-sheet.hbs").sort());
   for(const [label,entry] of Object.entries(WINDOWS)) {
     assert.equal(typeof entry.classes,"string",label);assert.ok(entry.width>=280,label);
     if(entry.html){assert.equal(entry.template,undefined,label);continue;}
@@ -512,12 +520,12 @@ test("sheetPages isolates Handlebars localize helper state across renderer insta
     `);
     const pseudoRenderer=sheetPages(dir,{pseudoLocale:true});
     const plainRenderer=sheetPages(dir,{pseudoLocale:false});
-    const spec={classes:"ballistic-asphalt",form:false,title:"Test",template:"record-sheet.hbs",context:()=>({})};
+    const spec={classes:"ballistic-asphalt",form:false,title:"Test",template:"item-sheet.hbs",context:()=>({})};
     const pseudoHtml=pseudoRenderer.renderFixture(spec);
     const plainHtml=plainRenderer.renderFixture(spec);
     const pseudoHtmlAgain=pseudoRenderer.renderFixture(spec);
-    assert.ok(plainHtml.includes("<span>Name</span>"),"plain renderer resolves localized label without expansion");
-    assert.ok(pseudoHtml.includes(`<span>${pseudoLocalize("Name")}</span>`),"pseudo-locale renderer expands localized label");
+    assert.ok(plainHtml.includes('class="record-name">Name<'),"plain renderer resolves localized label without expansion");
+    assert.ok(pseudoHtml.includes(`class="record-name">${pseudoLocalize("Name")}<`),"pseudo-locale renderer expands localized label");
     assert.equal(pseudoHtmlAgain,pseudoHtml,"second renderer does not overwrite first renderer's pseudo-locale localize helper");
   }finally{rmSync(dir,{recursive:true,force:true});}
 });

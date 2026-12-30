@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {CONCEALED_RAM_FACE_NAME,canInspectEquipment,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../module/rules/equipment.mjs";
 
 class BaseSheet {
@@ -15,6 +14,7 @@ globalThis.ui={notifications:{warn:message=>warnings.push(message)}};
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false};
 globalThis.game={i18n:{localize:key=>key},user:observer};
 const {BallisticActorSheet,BallisticItemSheet,closeConcealedRecords,inspectionRightsChanged}=await import("../module/sheets/record-sheet.mjs");
+const {ComponentSheet}=await import("../module/sheets/item-sheets.mjs");
 
 // A vehicle Actor whose only OWNER is `owner`; Foundry also grants the GM ownership.
 const vehicle=(items=[])=>{
@@ -88,9 +88,9 @@ test("a non-owner cannot open a ram face's record from the vehicle sheet",()=>{
 
 test("a ram face's own record does not render for a viewer who cannot inspect it",()=>{
   const actor=vehicle([component("decoy","decoyRamplate","Fake ram plate"),component("real","ramplate","Ram plate")]);
-  for(const id of ["decoy","real"]) {
+  for(const Sheet of [BallisticItemSheet,ComponentSheet])for(const id of ["decoy","real"]) {
     warnings.length=0;game.user=observer;
-    const sheet=new BallisticItemSheet();sheet.document=actor.items.get(id);
+    const sheet=new Sheet();sheet.document=actor.items.get(id);
     // An explicit open is refused with a notice that does not name the kind.
     assert.equal(sheet._canRender({force:true}),false);
     assert.deepEqual(sheet.events,["base"]);
@@ -142,11 +142,4 @@ test("ownership changes and the viewer's own role changes trigger the record che
   assert.equal(inspectionRightsChanged.user(observer,{role:1},observer),true);
   assert.equal(inspectionRightsChanged.user(owner,{role:1},observer),false);
   assert.equal(inspectionRightsChanged.user(observer,{name:"New name"},observer),false);
-});
-
-test("the vehicle sheet shows a concealed ram face as text without its record link",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  const row=template.match(/\{\{#each equipment\}\}<li[^>]*>\{\{#if concealed\}\}(.*?)\{\{else\}\}<button class="ba-item" type="button" data-action="editItem"/s);
-  assert.ok(row,"equipment rows branch on concealment before the edit button");
-  assert.equal(row[1],'<span class="ba-item">{{name}}</span>');
 });

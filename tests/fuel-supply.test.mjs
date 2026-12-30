@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Compendium (1990) pp. 52 and 83: fuel burned on a trip, a refuel and a beam battery recharge (issue #28).
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {test,beforeEach} from "node:test";
 import {driver,vehicle,command,scene,token,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {tripFuel,fuelRange,drawFuel,refuel,batteryRecharge,engineMileage,usableTanks,workingBatteries,fuelSupplyView} from "../module/rules/fuel-supply.mjs";
@@ -219,6 +218,4 @@ test("the vehicle sheet shows fuel, its price and the battery under Campaign ser
   assert.deepEqual(fuelSupplyView(f.a.system,f.a.items.contents),{speed:100,cruising:60,mpg:28,fuel:4,capacity:10,room:6,full:false,tanks:1,refuelCost:240,canDrive:true,battery:{full:false,cost:10,minutes:2}});
   f.tank.system.gas.tank="unknown";
   assert.match(fuelSupplyView(f.a.system,f.a.items.contents).error,/cannot be read/);
-  const sheet=readFileSync("templates/record-sheet.hbs","utf8");
-  for(const name of ["refuelTanks","refuelGallons","data-fuel-supply","fuelSupply.battery"])assert.ok(sheet.includes(name),name);
 });

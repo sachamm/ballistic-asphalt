@@ -127,11 +127,11 @@ test("the form gives back the credit of someone who got out and won on foot",()=
   assert.deepEqual(proposal,proposeAwards(facts));assert.equal(row(proposal,"ann").kills,1);
 });
 
-test("every field the window reads is in its template, and the sheet offers the window",()=>{
-  const template=readFileSync(new URL("../templates/fight-awards.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+test("every field the window reads is in its template, and the settings menu offers the window",()=>{
+  const template=readFileSync(new URL("../templates/fight-awards.hbs",import.meta.url),"utf8"),main=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");
   for(const name of ["kind","seen","chance","fight","vehicle.{{index}}.side","vehicle.{{index}}.result","vehicle.{{index}}.by","person.{{index}}.side","person.{{index}}.fate","person.{{index}}.result","person.{{index}}.by","keep.{{../index}}.{{ref}}","judged.{{../index}}.{{key}}","table.{{index}}","adjust.{{index}}.prestige","adjust.{{index}}.general","adjust.{{index}}.specific","adjust.{{index}}.skill"])assert.ok(template.includes(`name="${name}"`),name);
   assert.match(template,/data-fight-error role="alert"/);assert.doesNotMatch(template,/style=/);
-  assert.equal(sheet.split('data-action="fightAwards"').length,2);assert.match(driverTemplates(),/<option value="kills">/);
+  assert.match(main,/registerMenu\(SYSTEM_ID,"fightAwards",\{/);assert.match(driverTemplates(),/<option value="kills">/);
 });
 
 async function finishedDuel({arena=false}={}) {

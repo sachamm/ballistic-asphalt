@@ -19,6 +19,7 @@ globalThis.ui={notifications:{warn:message=>warnings.push(message)}};
 const gm={id:"gm",isGM:true},owner={id:"owner",isGM:false},observer={id:"observer",isGM:false},limited={id:"limited",isGM:false};
 globalThis.game={i18n:{localize:key=>key},user:observer};
 const {BallisticActorSheet,BallisticItemSheet,closeConcealedRecords}=await import("../module/sheets/record-sheet.mjs");
+const {WeaponSheet}=await import("../module/sheets/item-sheets.mjs");
 
 const LEVELS={limited:1,observer:2};
 const vehicle=(items=[])=>{
@@ -180,8 +181,9 @@ test("an outside viewer cannot open a vehicle weapon's record",()=>{
 });
 
 test("a vehicle weapon's own record does not render for an outside viewer, and closes when rights are lost",()=>{
+  for(const Sheet of [BallisticItemSheet,WeaponSheet]) {
   const actor=vehicle([weapon("gun","gun","Machine gun")]);
-  const sheet=new BallisticItemSheet();sheet.document=actor.items.get("gun");
+  const sheet=new Sheet();sheet.document=actor.items.get("gun");
   warnings.length=0;game.user=observer;
   assert.equal(sheet._canRender({force:true}),false);
   assert.deepEqual(warnings,[WEAPON_CONCEALMENT_NOTICE]);
@@ -194,9 +196,10 @@ test("a vehicle weapon's own record does not render for an outside viewer, and c
   // A personal weapon carried by a driver is not a vehicle weapon.
   const person={documentName:"Actor",type:"driver",testUserPermission:()=>false};
   assert.equal(weaponConcealedFrom({...weapon("pistol","gun","Pistol"),documentName:"Item",parent:person},observer),false);
-  const open=new BallisticItemSheet();open.document=actor.items.get("gun");open.rendered=true;
+  const open=new Sheet();open.document=actor.items.get("gun");open.rendered=true;
   assert.equal(closeConcealedRecords(owner,[open]),0);
   assert.equal(closeConcealedRecords(limited,[open]),1);
+  }
   game.user=observer;
 });
 
@@ -206,8 +209,6 @@ test("the vehicle sheet routes its equipment rows through concealment and explai
   assert.match(source,/\}\) \?\? \[\],document\.items\?\.contents\?\?\[\],\{inspector\}\),/);
   assert.match(source,/automaticGroundProfiles:vehicle&&inspector\?/);
   assert.match(source,/linkCommandHelp:vehicle&&inspector\?linkCommandHelp\(/);
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/\{\{#if weaponsConcealed\}\}<p data-weapons-concealed>Only this vehicle's owner and the GM see its exact weapons\./);
 });
 
 // A deployment-only link keeps its mechanism list; a mixed link's is cleared with its weapons.

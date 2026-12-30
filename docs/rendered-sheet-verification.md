@@ -42,26 +42,22 @@ WCAG 1.4.12 text-spacing overrides.
 
 ## What it renders
 
-Five synthetic contexts in `scripts/rendered-sheet/fixtures.mjs`, each with as many
+The pages are in `scripts/rendered-sheet/window-fixtures.mjs`, each with as many
 template branches switched on as it can hold, including refusal explanations, field
-errors, disabled controls and long text:
+errors, disabled controls and long text. The Driver Hub's are drawn from the three
+Driver contexts in `scripts/rendered-sheet/fixtures.mjs`: on foot in an encounter as
+GM and as player, and between encounters as GM. No page uses the legacy vehicle and
+item template, `record-sheet.hbs` (#978). They cover:
 
-- a vehicle in an encounter, as GM, as player and as a read-only observer;
-- a vehicle between encounters, as GM (designer, campaign service, purchases);
-- a fake weapon's fitting.
-
-The same file holds three Driver contexts: on foot in an encounter as GM and as
-player, and between encounters as GM. The record sheet no longer draws a Driver
-(#964), so the Driver Hub's pages below are drawn from them.
-
-The other pages, in `scripts/rendered-sheet/window-fixtures.mjs`, cover the system's
-other windows:
-
+- the Vehicle Blueprint: its view, in and out of an encounter; each step of the Builder,
+  with a body change to review, a save to recover and a draft closed to changes; and the
+  public exterior;
 - the Driver Hub: each of its four views, in and between encounters where they differ,
-  and as a read-only observer;
+  and all four as a read-only observer;
 - the Equipment Catalogue: installing, stopped part-way and with nothing found;
-- an item's sheet three ways: a weapon as GM, an aerodynamic part locked during an
-  encounter, and worn armor as a read-only observer;
+- the weapon and component sheets as GM, locked during an encounter and as a read-only
+  observer, with an imitation weapon, a raised turret and a guard that still needs its
+  settings;
 - campaign record review, with a full record and with nothing to show;
 - the Tactical Bar (its Move tray, also in Deluxe with ten phases at both densities, its Fire tray with a firing arc shown, and its side view at both densities) and the participant drawer, without a window frame, as Foundry shows them;
 - the practice window, idle and busy;
@@ -75,7 +71,8 @@ A radio group counts as one Tab stop, its chosen button, as browsers treat it.
 
 ## What it measures
 
-The run counts are from the 20 pages of the time; each page added since adds the same runs.
+The run counts are from the 20 pages of the time; each page adds the same runs. On
+December 30, 2026 the 59 pages gave 947 runs and no failure.
 
 | Check | Runs | Rule |
 | --- | ---: | --- |
@@ -84,8 +81,9 @@ The run counts are from the 20 pages of the time; each page added since adds the
 | Layout | 140 (20 pages × 7 views) | No sideways scrolling, nothing outside the viewport, no clipped text, the window ends inside the viewport with its title bar visible and its content scrolling, and every control is at least 24 CSS px each way. The two WCAG 1.4.12 text-spacing views also verify `line-height >= 1.5`, `letter-spacing >= 0.12em`, `word-spacing >= 0.16em`, paragraph `margin-bottom >= 2em`, and no vertical clipping. |
 | Keyboard | 80 | Real Tab and Shift+Tab presses reach every enabled control once, in document order and in reverse (at 1280 × 720 dark/light, 400% zoom dark, and 1280 × 720 WCAG 1.4.12 text spacing dark). A scroll area with nothing focusable inside is a Tab stop too, as it is in current browsers. Each stop is scrolled into view, has an outline of at least 2px, has two contrasting bands, and its ring is not clipped. |
 | Forced-colors focus | 20 | The same walk in forced colors: each stop has an outline of at least 2px. |
-| Native keys | 1 | Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
-| Designer and equipment search | 1 | With the sheet's own live-totals code and a stand-in for the construction rules: typing in a field updates the totals and problems, each problem marks and describes its field, its button moves to that field by Enter, changing the field clears the problem, and the search keys move to the presets and clear the box. |
+| Native keys | 1 | On the Driver Hub, Enter and Space toggle a `<summary>`, and each clicks a `<button>`. |
+| Builder | 1 | With a real Blueprint draft and the real construction rules: a budget typed in its field is a problem on the last step and stops the save, Enter on the problem goes back to that field, a larger budget clears it, and Space sets a check box. The page is drawn again from the draft by the check, not by the sheet's own class. |
+| Tab keys | 1 | With the system's own tab code on the Equipment Catalogue: the arrow keys, Home and End move the focus and leave one tab in the Tab order, only Enter chooses, and a stacked list uses Down Arrow. |
 
 The seven views are 1280 × 720 at 100%, the same at 200% zoom (640 × 360 CSS px),
 1280 × 1024 at 400% zoom (320 × 256 CSS px), 320 × 480 at 100%, 1280 × 720 with text
@@ -164,7 +162,7 @@ and that the chat fixture uses the markup the services post.
 
 The system adds no pointer-only path, so there is nothing for a keyboard user to miss:
 
-- All command controls in the four templates are native `<button type="button">`
+- All command controls in the templates are native `<button type="button">`
   elements. Foundry dispatches their `data-action` on click, and a browser clicks a
   button on Enter or Space.
 - The system registers no canvas click, drag or drop workflow. Its only pointer listener

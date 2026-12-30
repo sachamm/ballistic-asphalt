@@ -85,7 +85,7 @@ test("the view of a real pending sweep, sent as the player's own request, resolv
 });
 
 test("the panel uses native controls: a fieldset of checkboxes with a legend, described buttons, and GM-only extras",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=readFileSync(new URL("../templates/driver-hub-health.hbs",import.meta.url),"utf8");
   const start=template.indexOf("{{#each sweepCasualties}}"),panel=template.slice(start,template.indexOf("</section>{{/each}}",start));
   assert.ok(start>=0);assert.equal(template.split("{{#each sweepCasualties}}").length-1,1);
   assert.match(panel,/<p id="\{\{helpId\}\}">\{\{summary\}\}<\/p>/);

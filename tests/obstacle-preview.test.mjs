@@ -4,7 +4,6 @@
 // for the same selection, and nothing is rolled or written.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {obstacleDmMismatch,SIDESWIPE_SIDE_REQUIRED,NO_FIXED_OBSTACLE} from "../module/rules/fixed-obstacle-collision.mjs";
 import {phaseKey,fixedObstaclePreview} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,RegionDocument,mergePath} from "./support/gameplay-fixture.mjs";
@@ -128,14 +127,6 @@ test("without the vehicle's own counter, or outside an encounter, the preview sa
   assert.equal(fixedObstaclePreview(f.car,{tokenUuid:stranger.uuid,mode:"ditch",regionId:f.target.id}).text,"Choose your counter on this scene to preview a ditch fall.");
   saved.active=false;
   assert.equal(f.preview({type:"head-on",obstacleDm:"1"}).ready,false);
-});
-
-test("the sheet shows each preview beside its button and describes the button with it",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/aria-describedby="\{\{fixedObstacles\.statusId\}\} \{\{fixedObstacles\.previewId\}\} \{\{fixedObstacles\.helpId\}\}"/);
-  assert.match(template,/<p id="\{\{fixedObstacles\.previewId\}\}" data-obstacle-preview aria-live="polite"><\/p>/);
-  assert.match(template,/aria-describedby="\{\{ditchFalls\.statusId\}\} \{\{ditchFalls\.previewId\}\} \{\{ditchFalls\.helpId\}\}"/);
-  assert.match(template,/<p id="\{\{ditchFalls\.previewId\}\}" data-ditch-preview aria-live="polite"><\/p>/);
 });
 
 test("the sheet's preview paragraphs follow the chosen Region and selection, and stay empty until one is chosen",async()=>{

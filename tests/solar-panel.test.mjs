@@ -12,7 +12,7 @@ import {targetSizeModifier} from "../module/rules/target-size.mjs";
 import {PANEL_SOURCE,PANEL_KIND,PANEL_AIM_MODIFIER,PANEL_MOVE_PHASES,PANEL_UNITS_PER_HOUR,PANEL_SKIES,PANEL_MAX_HOURS,fittedPanels,workingPanels,panelStatus,panelExposed,panelPhasesLeft,panelMoveRecord,exposedPanel,panelErrors,panelCharge,solarPanelView} from "../module/rules/solar-panel.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {resetGameplay,driver,vehicle,token,command,saved,scene,gun,phases} from "./support/gameplay-fixture.mjs";
-import {actorTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 const BOOK="compendium-2e-1990";
@@ -268,14 +268,9 @@ test("between fights a combustion-engined vehicle's panels charge its laser batt
   await assert.rejects(charge(1),/none working/);
 });
 
-test("the sheet offers the panel as a target, its controls and the charge step",()=>{
-  const sheet=actorTemplates(),code=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  assert.equal(sheet.split('<option value="solarPanel">Solar panel (out)</option>').length-1,2,"vehicle and hand weapon target lists");
-  // The charge step sits with the other between-encounters power steps, inside Campaign service, which is itself
-  // hidden while any encounter runs.
-  const service=sheet.indexOf('{{#unless encounterActive}}<details class="ba-panel"><summary data-focus-key="campaign-service">'),charge=sheet.indexOf('data-solar-charge'),closed=sheet.indexOf('</details>',service);
-  assert.ok(service>0&&charge>service&&charge<closed&&charge>sheet.indexOf('data-capacitor-recharge'),"inside Campaign service");
-  for(const text of ['data-solar-panels','data-action="deployPanels" data-out="true"','data-action="deployPanels" data-out="false"','data-solar-charge','data-input="solarHours"','data-input="solarSky"','data-action="solarCharge"'])assert.ok(sheet.includes(text),text);
+test("a hand weapon may aim at the panel, and the sheet sends its commands",()=>{
+  const code=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  assert.equal(driverTemplates().split('<option value="solarPanel">Solar panel (out)</option>').length-1,1);
   assert.match(code,/deployPanels: function\(event,target\) \{return this\._command\("deployPanels",\{person:this\._input\("firer"\),out:target\.dataset\.out==="true"\}\);\}/);
   assert.match(code,/solarCharge: function\(\) \{return this\._command\("service",\{operation:"solarCharge",hours:this\._input\("solarHours",true\),sky:this\._input\("solarSky"\)\}\);\}/);
 });

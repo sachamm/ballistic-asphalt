@@ -3,7 +3,6 @@
 // Dueltrack 1986 p. 9).
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {resetGameplay,driver,vehicle,command} from "./support/gameplay-fixture.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {gasEngineOf,engineFaults,tankState} from "../module/rules/gasoline.mjs";
@@ -155,6 +154,4 @@ test("the sheet lists an engine's faults with their repair and the upkeep",async
   assert.equal(view.upkeep,100);assert.equal(engineCareView(f.engine,{enginePrice:6600}).upkeep,null);assert.equal(engineCareView(null),null);
   f.engine.system.gas.faults=[{key:"oil",ran:2,slick:false}];f.engine.system.gas.ruined=true;assert.match(engineCareView(f.engine,{enginePrice:6600}).faults[0].label,/ruined or destroyed: no repair/);f.engine.system.gas.ruined=false;
   f.engine.system.gas.faults=[{key:"oil"}];assert.match(engineCareView(f.engine,{enginePrice:6600}).error,/cannot be read/);
-  const sheet=readFileSync("templates/record-sheet.hbs","utf8");
-  for(const name of ["repairEngineFault","engineFaultEngine","payEngineUpkeep","upkeepMonths"])assert.ok(sheet.includes(name),name);
 });

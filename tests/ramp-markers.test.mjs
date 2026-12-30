@@ -173,7 +173,6 @@ test("the takeoff form's angle starts with the marker under the counter's centre
   const sheet=new BallisticActorSheet();sheet.document=record;sheet._tokenUuid=()=>counter.uuid;
   sheet.element={querySelector:selector=>selector==='[data-input="jumpAngle"]'?input:null};
   assert.equal(sheet._jumpMarkerAngle(),30,"the context value the template renders");
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/value="\{\{jumpMarkerAngle\}\}" placeholder="Degrees" data-input="jumpAngle"/);
   // The marker changes (or the counter moves): an unedited field follows it.
   kicker.source.flags["ballistic-asphalt"].terrain.angle=35;sheet._refreshJumpMarkerAngle();
   assert.equal(input.value,"35");

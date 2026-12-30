@@ -69,7 +69,6 @@ test("other encounters, packed and personal weapons, and malformed records name 
 });
 
 test("the sheet lists them for every viewer",()=>{
-  const source=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const source=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(source,/knownWeapons:vehicle\?knownWeapons\(document\.items\.contents,state\):\[\]/);
-  assert.match(template,/\{\{#if knownWeapons\.length\}\}<section class="ba-panel" data-known-weapons>/);
 });

@@ -9,7 +9,7 @@ import {construction} from "../module/rules/construction.mjs";
 import {execute,encounter} from "../module/services/gameplay.mjs";
 import {struckBoxes} from "../module/services/grenade-box.mjs";
 import {damageCarrier} from "../module/services/car-top-carrier.mjs";
-import {actorTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 const mixed=["6 smoke","6 fragmentation:impact"];
@@ -199,6 +199,5 @@ test("the sheet lists each box for people aboard and sends the chosen grenade",a
   assert.equal(row.left,12);assert.equal(row.vehicleUuid,f.a.uuid);
   assert.deepEqual(row.rounds,boxCounts(f.box));assert.deepEqual(row.rounds.map(({token,count})=>[token,count]),[["smoke",6],["fragmentation:impact",6]]);
   assert.equal(struckBoxText([]),"");
-  const template=actorTemplates();
-  for(const action of ["addGrenadeBox","takeGrenadeFromBox"])assert.match(template,new RegExp(`data-action="${action}"`));
+  assert.match(driverTemplates(),/data-action="takeGrenadeFromBox"/);
 });

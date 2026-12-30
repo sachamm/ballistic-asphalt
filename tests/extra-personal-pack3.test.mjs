@@ -2,7 +2,6 @@
 // #27 Track B Pack 3: homing beacon (2036 p. 33), tripod WGM (2038 p. 37), pedestrian discharger mount (CfH p. 141).
 import {test, beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PRESETS} from "../module/data/equipment.mjs";
 import {PUBLICATIONS, publicationSettingKey, sourceOf} from "../module/rules/publications.mjs";
@@ -41,14 +40,6 @@ function scriptDice({ones = [], twos = [], threes = [], fallback = 4} = {}) {
   };
 }
 beforeEach(resetGameplay);
-
-test("the vehicle encounter panel lists attached beacons without pedestrian switches", () => {
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
-  const panel = hbs.match(/{{#if vehicle}}\s*<section[^>]*><h2>Encounter<\/h2>([\s\S]*?)<\/section>/)?.[1];
-  assert.ok(panel);
-  assert.match(panel, /data-limpet-beacons>[\s\S]*?{{#each limpetBeacons}}[\s\S]*?{{label}}/);
-  assert.doesNotMatch(panel, /toggleLimpetBeacon/);
-});
 
 test("homing beacon pure rules match 2036 Catalog p. 33", () => {
   const p = PERSONAL_PRESETS.limpetBeacon;
