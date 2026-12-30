@@ -316,6 +316,10 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
   });
 }
 
+// DriverHubSheet inherits the actor form and its actions. Neither base sheet is
+// registered or has a template. Vehicle Blueprint, Weapon and Component sheets
+// own their rendering and field locks. Direct callers still use selected vehicle
+// actions, context and purchase controls, and the Item concealment lifecycle.
 function recordSheet(Base) {
   return class extends RecordFormMixin(HandlebarsApplicationMixin(Base)) {
     static DEFAULT_OPTIONS = {
@@ -1588,8 +1592,9 @@ function recordSheet(Base) {
       this._bindReloadInputs(listenerOptions);
       this._bindActionControlDrafts(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
-      if(this.document?.type==="driver")bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls(),announce:text=>announceLiveText(this.element,text)});
+      bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls(),announce:text=>announceLiveText(this.element,text)});
       this._bindRecordForm(listenerOptions);
+      assignRecordFocusIds(this.element,this.id);
       if(this.document?.type!=="driver"&&this.document?.documentName!=="Item")this._bindVehiclePurchases(listenerOptions);
       this._restoreRecordFocus();this._restoreRecordSelection();
     }
