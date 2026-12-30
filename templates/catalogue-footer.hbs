@@ -1,8 +1,8 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 <footer class="ba-catalogue-footer">
   <p class="ba-catalogue-preview" data-catalogue-preview hidden></p>
-  <p class="ba-catalogue-chosen"><strong>{{footer.summary}}</strong> <span class="ba-badge ba-badge--info">{{localize 'BA.Catalogue.Immediately'}}</span>{{#if target.waiting}} <span>{{target.waiting}}</span>{{/if}}</p>
+  <p class="ba-catalogue-chosen" data-keyboard-focus="true"><strong>{{footer.summary}}</strong> <span class="ba-badge ba-badge--info">{{#if staging}}{{localize 'BA.Catalogue.DraftBadge'}}{{else}}{{localize 'BA.Catalogue.Immediately'}}{{/if}}</span>{{#if target.waiting}} <span>{{target.waiting}}</span>{{/if}}</p>
   {{#with selection}}{{#if wearable}}<label class="ba-sr-only" for="{{../sheetId}}-destination">{{localize 'BA.Catalogue.DestinationLabel'}}</label><select class="ba-field" id="{{../sheetId}}-destination" data-catalogue-option="destination">{{#each destinations}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>{{/if}}{{/with}}
-  <button type="button" class="ba-btn" id="{{sheetId}}-add" data-action="addChosen" data-keyboard-focus="true"{{#if footer.disabled}} disabled aria-describedby="{{sheetId}}-reason"{{/if}}>{{footer.add}}</button>
+  <button type="button" class="ba-btn" id="{{sheetId}}-add" data-action="addChosen" data-keyboard-focus="true"{{#if vehicle}} data-catalogue-staged="{{staging}}"{{/if}}{{#if footer.disabled}} disabled aria-describedby="{{sheetId}}-reason"{{/if}}>{{footer.add}}</button>
   {{#if footer.reason}}<span class="ba-sr-only" id="{{sheetId}}-reason">{{footer.reason}}</span>{{/if}}
 </footer>

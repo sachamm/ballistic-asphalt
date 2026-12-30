@@ -190,8 +190,37 @@
       "Tabs": {
         "all": "All", "hand-weapons": "Hand Weapons", "grenades-explosives": "Grenades & Explosives", "tripods-heavy": "Tripods & Heavy",
         "armor-protection": "Armor & Protection", "carrying-kits": "Carrying & Kits", "vision-electronics": "Vision & Electronics",
-        "aquatic-escape": "Aquatic & Escape", "melee-gear": "Melee & Gear"
+        "aquatic-escape": "Aquatic & Escape", "melee-gear": "Melee & Gear",
+        "direct-weapons": "Direct Weapons", "rockets-missiles": "Rockets & Missiles",
+        "energy-flame": "Energy & Flame", "dropped-hazards": "Dropped & Hazards",
+        "turrets-mounts": "Turrets & Mounts", "defense-hull": "Defense & Hull",
+        "electronics-crew": "Electronics & Crew", "power-drive-craft": "Power, Drive & Craft"
       },
+      "Vehicle": {
+        "Heading": "Vehicle equipment",
+        "For": "Vehicle equipment for {name}",
+        "none": "No target open. Open the catalogue from a vehicle.",
+        "closed": "Closed target. Open the catalogue from another vehicle.",
+        "locked": "Target locked. {reason}",
+        "observer": "Browse only. Choose an owned vehicle to install equipment.",
+        "draft": "Finish editing the blueprint before installing equipment directly."
+      },
+      "Mount": {
+        "front": "Front arc", "rear": "Rear arc", "top": "Top mount",
+        "underbody": "Underbody mount", "equipment": "Equipment"
+      },
+      "VehicleSearch": "Search vehicle equipment",
+      "Bay": "Destination",
+      "DefaultBay": "Default mount or interior",
+      "FuelTank": "Fuel tanks use the dedicated tank command. Choose a type and capacity there.",
+      "NoBay": "No compatible bay. Choose a different destination or equipment.",
+      "Dedicated": "Use the dedicated installation command for this equipment.",
+      "Install": "Add to vehicle",
+      "Stage": "Add to draft",
+      "Staging": "Staged changes stay in the blueprint until you save the build.",
+      "Staged": "Added {label} to the draft.",
+      "DraftBadge": "Stages in draft",
+      "VehiclePreview": "{name} · Spaces {spaces} · Weight {weight} lb · Cost {cost} dollars",
       "Search": "Search equipment",
       "ClearSearch": "Clear search",
       "Found": {"One": "{count} entry", "Many": "{count} entries"},
