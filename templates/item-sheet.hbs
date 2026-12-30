@@ -1,7 +1,8 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 <section class="record-body">
   <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
-  <p class="ba-danger" data-sheet-alert data-record-save-status role="alert" aria-live="assertive" aria-atomic="true"></p>
+  <p class="ba-sr-only" data-sheet-alert role="alert" aria-live="assertive" aria-atomic="true"></p>
+  <p class="ba-danger" data-record-save-status></p>
   <div class="ba-danger" data-record-conflicts></div>
   <div class="ba-save-errors" data-record-save-errors></div>
   <header>
@@ -25,7 +26,7 @@
       {{#if hostLocked}}
         {{#if host.name}}<button type="button" data-keyboard-focus="true" data-action="openHost">{{localize "BA.Item.OpenHost"}} · {{host.name}}</button>{{/if}}
       {{else if host.options.length}}
-        <button type="button" data-keyboard-focus="true" data-action="openHost" {{#unless host.hostItemId}}disabled{{/unless}}>{{localize "BA.Item.OpenHost"}}</button>
+        <button type="button" data-keyboard-focus="true" data-action="openHost" {{#unless host.hasSelection}}disabled{{/unless}}>{{localize "BA.Item.OpenHost"}}</button>
       {{/if}}
     </div>
   {{/if}}

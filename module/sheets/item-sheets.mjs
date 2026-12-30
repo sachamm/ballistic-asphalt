@@ -150,6 +150,7 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
     if(event.target?.matches?.("[data-host-item-id]")){
       const button=this.element.querySelector("[data-action=openHost]");
       if(button)button.disabled=!event.target.value;
+      this._pendingHost={value:event.target.value,original:hostView(this.document)?.hostItemId};
       return;
     }
     return super._onChangeForm(config,event);
@@ -171,6 +172,7 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
     if(!this._mayWrite()||encounter().active||!editableStats(this.document)||this._assigning)return;
     const selection=this._selectedHost();
     if(!selection?.command||selection.needsCrew||!selection.id&&selection.command==="assignAiming")return;
+    if(!selection.id&&!this.document.system.attachedTo&&!this.document.system.assignedWeapon)return;
     this._assigning=true;
     try {
       await this.submit();
@@ -199,18 +201,24 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
         fields:group.rows.filter(([path])=>!bodyPriced||!["weight","cost"].includes(path)).map(([path,label,type,min,step])=>{
           const value=foundry.utils.getProperty(data,path);
           const options=Object.hasOwn(choices,path)?optionsFor(choices[path],value):null;
-          return {name:"system."+path,label:t(label),type,min,step,value,options,
+          return {name:"system."+path,label:t(options?"BA.Item.Field."+path:label),type,min,step,value,options,
             display:options?.find(option=>option.selected)?.label??value,locked:resourcesLocked||wornArmorItem&&path.startsWith("durability.")};
         })
       }));
     const flags=weapon?["automatic","explosive","burst","disposable","infrared","rocketPod","onSidecar","sponson"]:data.personal?[]:["onSidecar"];
     const burst=item.type==="weapon"&&this._rulesSupported?burstSpecification(data):null;
     const fakeWeapon=item.type==="component"&&data.kind==="fakeWeapon";
+    const host=hostView(item),hostLocked=!editable||active||partStatsLocked;
+    const pending=this._pendingHost;
+    if(!hostLocked&&pending&&host&&host.hostItemId===pending.original&&host.options.some(option=>option.value===pending.value)){
+      for(const option of host.options)option.selected=option.value===pending.value;
+    }else this._pendingHost=undefined;
+    if(host)host.hasSelection=host.options.some(option=>option.selected&&option.value);
     return {...context,sheetId:this.id,editable,weapon,groups,partStatsLocked,resourcesLocked,encounterActive:active,
       profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",name:item.name,notes:data.notes,
       rulesReference:sourceLabel(item.getFlag?.("ballistic-asphalt","source")),
       parentLabel:parent&&parent.visible!==false?t(parent.type==="vehicle"?"BA.Item.Blueprint":"BA.Item.Hub"):null,
-      host:hostView(item),hostLocked:!editable||active||partStatsLocked,
+      host,hostLocked,
       itemFlags:flags.map(name=>({name,label:t("BA.Item.Field."+name),checked:Boolean(data[name])})),
       fakeTurret:data.kind==="fakeTurret",fakePorts:fakeWeapon?optionsFor(choices.portClass,data.portClass):null,
       hardwareStatus:configuration&&!data.personal?t(data.durability?.value>0?"BA.Item.Installed":"BA.Item.Disabled"):null,
@@ -231,6 +239,7 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
   }
 
   _discardDrafts() {
+    this._pendingHost=undefined;
     this._recordDrafts=this._recordBaselines=this._renderedRecordValues=this._recordRenderedControls=undefined;
     this._recordSaveErrors=this._recordInvalidFields=this._recordSaveStatus=undefined;
   }

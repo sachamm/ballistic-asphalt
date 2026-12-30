@@ -12,10 +12,10 @@ const equipmentGroups = [
     ["cost", "BA.Cost", "number", 0, "any"],
     ["spaces", "BA.Spaces", "number", 0, "any"],
     ["quantity", "BA.Item.Field.quantity", "number", 1, 1],
-    ["mount", "BA.Item.Field.mount", "text"],
-    ["location", "BA.Item.Field.location", "text"],
+    ["mount", "BA.Item.Legacy.mount", "text"],
+    ["location", "BA.Item.Legacy.location", "text"],
     ["kind", "BA.Item.Field.kind", "text"],
-    ["repairClass", "BA.Item.Field.repairClass", "text"],
+    ["repairClass", "BA.Item.Legacy.repairClass", "text"],
     ["capacity", "BA.Item.Field.capacity", "number", 0, 1]
   ] },
   { label: "BA.Durability", rows: resourceRows("durability") }

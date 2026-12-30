@@ -35,7 +35,7 @@ function itemWindow(type,mode) {
   return {template:"item-sheet.hbs",classes:RECORD_SHEET+" ba-item-sheet",form:true,width:520,context:()=>{
     const view=item({editable,gm:mode==="GM",sheetId:id(type+"-"+mode),encounterActive:locked,resourcesLocked:locked,
       parentLabel:weapon?"Open Vehicle Blueprint":"Open Driver Hub",weapon,hostLocked:locked||!editable,
-      host:{name:"Primary rifle",options:options("Primary rifle","Spare rifle"),command:"attachBayonet"},
+      host:{name:"Primary rifle",hasSelection:true,options:options("Primary rifle","Spare rifle"),command:"attachBayonet"},
       itemFlags:[{name:"onSidecar",label:"Mount on sidecar",checked:false},...(weapon?[{name:"sponson",label:"Sponson mount",checked:true}]:[])]});
     view.groups[0].fields.push({label:"Mount",name:"system.mount",value:"front",options:options("Front","Back turret","Legacy mount")});
     view.groups[2].fields.pop();

@@ -94,6 +94,7 @@ test("typed selects retain unknown and empty values and submit only edited field
     for(const options of [...names.map(name=>rows[name].options),view.fakePorts]){
       assert.deepEqual(options.filter(o=>o.selected).map(o=>o.value),[legacy]);
     }
+    assert.ok(view.fakePorts.every(o=>!o.label.startsWith("BA.")));
     assert.ok(PORT_CLASSES.every(value=>view.fakePorts.some(o=>o.value===value)));
     const controls=[...names,"system.portClass","system.notes"].map(name=>input(name,getProperty(app.document,name)));
     bind(app,controls);
@@ -250,4 +251,38 @@ test("a failed editable close recovers the active part, then visibility loss dis
   await app.close();
   assert.equal(app._recordDrafts,undefined);
   assert.equal(app.events.at(-1),"close");
+});
+
+test("host changes survive unrelated redraws and yield to a new saved assignment",async()=>{
+  const vehicle=actor();
+  for(const id of ["first","second","third"])sheet(WeaponSheet,{},vehicle,id);
+  const app=sheet(ComponentSheet,{kind:"singleComputer",assignedWeapon:"first"},vehicle);
+  const selected=async()=>(await app._prepareContext({})).host.options.find(o=>o.selected)?.value;
+  assert.equal(await selected(),"first");
+  app.element={querySelector:()=>null};
+  app._onChangeForm({}, {target:{matches:()=>true,value:"second"}});
+  assert.equal(await selected(),"second");
+  await action(app,"assignHost");assert.equal(requests.length,0);
+  app.document.system.assignedWeapon="third";app.document.system.assignedCrew="driver";
+  assert.equal(await selected(),"third");
+  app.element.querySelector=selector=>selector==="[data-host-item-id]"?{value:"second"}:null;
+  await action(app,"assignHost");
+  const command=requests[0].flags["ballistic-asphalt"].command;
+  assert.equal(command.action,"assignAiming");assert.equal(command.payload.person,"driver");assert.equal(command.payload.weaponId,"second");
+});
+
+test("detach commands send empty identifiers through each parent workflow",async()=>{
+  for(const [type,system,command,key] of [
+    ["driver",{personal:true,personalMelee:true,attachedTo:"gun"},"attachBayonet","rifleId"],
+    ["driver",{personal:true,personalProfile:"underRifleGrenadeLauncher",attachedTo:"gun"},"attachUnderRifle","hostId"],
+    ["vehicle",{kind:"computerGunner",assignedWeapon:"gun"},"linkComputerGunner","weaponId"]
+  ]){
+    const parent=actor(type);
+    sheet(WeaponSheet,{personal:type==="driver",personalProfile:"rifle"},parent,"gun");
+    const app=sheet(type==="vehicle"?ComponentSheet:WeaponSheet,system,parent);
+    app.element={querySelector:selector=>selector==="[data-host-item-id]"?{value:""}:null};
+    await action(app,"assignHost");
+    const sent=requests.at(-1).flags["ballistic-asphalt"].command;
+    assert.equal(sent.action,command);assert.equal(sent.payload[key],"");
+  }
 });

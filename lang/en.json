@@ -247,6 +247,11 @@
       "Preview": "{name}: load {now} to {after} of {limit} GE"
     },
     "Item": {
+      "Legacy": {
+        "mount": "Weapon facing, turret (turretBack for a back turret) or drop corner (frontLeft, frontRight, rearLeft, rearRight)",
+        "location": "equipment / cargo / frontPlant / rearPlant",
+        "repairClass": "Repair category (standard, rocket, laser, radio, computer, tire, plant)"
+      },
       "WeaponSheet": "Weapon sheet",
       "ComponentSheet": "Component sheet",
       "Blueprint": "Open Vehicle Blueprint",

@@ -3,6 +3,7 @@
 import {validateRulesContext} from "../rules/profiles.mjs";
 import {setCraftWheels} from "./craft-designer.mjs";
 import {assignRecordFocusIds,restoreRecordFocus} from "./record-focus.mjs";
+import {announceLiveText} from "./sheet-lifecycle.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 
 export const recordFormActions={
@@ -144,7 +145,11 @@ export function RecordFormMixin(Base) {
       const message=failed.length?game.i18n.localize(this._recordSavePending?"BA.Drafts.Saving":"BA.Drafts.SaveFailed"):editable&&!this._recordSaveErrors.size&&this._recordSaveStatus?game.i18n.localize("BA.Drafts.Resolved"):"";
       // Full values stay outside the live region. Suppress unchanged notices
       // when Foundry replaces the part during a synchronized render.
-      if(!status.hasAttribute?.("data-sheet-alert"))status.setAttribute("aria-live",message===this._recordSaveStatus?"off":"polite");if(status.textContent!==message)status.textContent=message;this._recordSaveStatus=message;
+      if(this.element.querySelector("[data-sheet-alert]")){
+        if(message&&message!==this._recordSaveStatus)announceLiveText(this.element,message,{selector:failed.length?"[data-sheet-alert]":"[data-sheet-announcer]"});
+      }else status.setAttribute("aria-live",message===this._recordSaveStatus?"off":"polite");
+      if(status.textContent!==message)status.textContent=message;
+      this._recordSaveStatus=message;
       assignRecordFocusIds(this.element,this.id);
       restoreRecordFocus(this.element,focus);
       if((failed.length||hadErrors)&&active&&this.element.contains(active)){const port=this.element.querySelector(".record-body"),a=active.getBoundingClientRect(),p=port?.getBoundingClientRect();if(p&&(a.top<p.top||a.bottom>p.bottom))active.scrollIntoView({block:"nearest"});}
