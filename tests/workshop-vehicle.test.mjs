@@ -81,6 +81,82 @@ test("authenticated access, stale edits, locked structure, and GM reset",async()
   assert.equal((await send(request())).status,"complete");assert.equal(car.items.filter(i=>i.system.kind==="plant").length,1);
 });
 
+test("a GM budget change preserves a right-hand driving position and its lock",async()=>{
+  car.system.design.driverSide="right";
+  await command("build",car);
+  const original=structuredClone(car.system.originalConstruction);
+  assert.equal(original.driverSide,"right");
+  assert.equal((await send(request({design:{budget:50000}}),"workshopSave",gm)).status,"complete");
+  assert.equal(car.system.design.driverSide,"right");
+  assert.equal(car.system.design.budget,50000);
+  assert.deepEqual(car.system.originalConstruction,original);
+  await assert.rejects(send(request({design:{driverSide:"left"}})),/side the driver/);
+  await command("build",car);
+});
+
+async function towBuild(design){
+  const get=game.settings.get;
+  game.settings.get=(scope,key)=>key.startsWith("publication-")||get(scope,key);
+  Object.assign(car.system.design,design);
+  await command("build",car);
+}
+const refit=async design=>assert.equal((await send(request({design}),"workshopSave",gm)).status,"complete");
+
+test("replacing a light hitch installs heavy hitch DP and armor without losing tow data",async()=>{
+  await towBuild({hitch:"light",hitchArmor:0});
+  assert.equal(car.system.tow.hitchDP,1);
+  Object.assign(car.system.tow,{hitch:"light",release:"",jackknifePhases:2});
+  await refit({hitch:"heavy",hitchArmor:10});
+  const tow=car.system.tow;
+  assert.deepEqual([tow.hitch,tow.hitchDP,tow.hitchMax,tow.hitchArmor,tow.hitchArmorMax],["heavy",2,2,10,10]);
+  assert.equal(tow.jackknifePhases,2);
+  Object.assign(tow,{hitchDP:1,hitchArmor:7});
+  await refit({budget:50000});
+  assert.deepEqual([tow.hitchDP,tow.hitchArmor],[1,7]);
+  await refit({hitchArmor:8,hitchRelease:"quickRelease"});
+  assert.deepEqual([tow.hitchDP,tow.hitchArmor,tow.hitchArmorMax,tow.release],[1,5,8,"quickRelease"]);
+  Object.assign(tow,{hitchDP:0,hitchBroken:true});
+  await refit({hitchArmor:10});
+  assert.deepEqual([tow.hitchDP,tow.hitchBroken,tow.hitchArmor],[0,true,7]);
+  await refit({hitch:"",hitchArmor:0,hitchRelease:""});
+  assert.deepEqual([tow.hitchMax,tow.hitchArmor,tow.hitchArmorMax,tow.hitchBroken,tow.release],[0,0,0,false,""]);
+});
+
+test("refitting a guard preserves damage to the tractor's fifth wheel and guard",async()=>{
+  await towBuild({body:"tractorCabover",plant:"truckRegular",wheels:10,tire:"standard",fifthWheelGuard:5});
+  const tow=car.system.tow;
+  Object.assign(tow,{fifthWheelDP:0,fifthWheelBroken:true,fifthWheelGuard:2});
+  await refit({fifthWheelGuard:10});
+  assert.deepEqual([tow.fifthWheelDP,tow.fifthWheelBroken,tow.fifthWheelGuard,tow.fifthWheelGuardMax],[0,true,7,10]);
+});
+
+test("a car trailer keeps tongue damage until a chassis refit changes its rating",async()=>{
+  car.system.crew=[];
+  for(const cell of Object.values(car.system.armor))cell.value=cell.max=5;
+  await towBuild({body:"trailer6Van",plant:"",wheels:2,tire:"standard"});
+  const tow=car.system.tow;
+  Object.assign(tow,{tongueDP:0,tongueBroken:true});
+  await refit({budget:50000});
+  assert.deepEqual([tow.tongueDP,tow.tongueMax,tow.tongueBroken],[0,2,true]);
+  await refit({chassis:"heavy"});
+  assert.deepEqual([tow.tongueDP,tow.tongueMax,tow.tongueBroken],[3,3,false]);
+});
+
+test("semi refits replace only changed kingpin, legs and emergency plate records",async()=>{
+  car.system.crew=[];
+  await towBuild({body:"semiVan",plant:"",wheels:8,tire:"standard",kingpin:"standard",trailerFrontWheels:0});
+  const tow=car.system.tow;
+  Object.assign(tow,{kingpinBroken:true,landingLegDP:0,landingLegsBroken:true});
+  await refit({emergencyPlate:true});
+  assert.ok(tow.emergencyPlateMax>0);
+  assert.equal(tow.emergencyPlateDP,tow.emergencyPlateMax);
+  assert.deepEqual([tow.kingpinBroken,tow.landingLegDP,tow.landingLegsBroken],[true,0,true]);
+  Object.assign(tow,{emergencyPlateDP:0,emergencyPlateBroken:true,emergencyPlateDeployed:true});
+  await refit({kingpin:"quickRelease",emergencyPlate:false,trailerFrontWheels:2,wheels:10});
+  assert.deepEqual([tow.kingpin,tow.kingpinBroken,tow.landingLegMax,tow.landingLegsBroken],["quickRelease",false,0,false]);
+  assert.deepEqual([tow.emergencyPlateMax,tow.emergencyPlateBroken,tow.emergencyPlateDeployed],[0,false,false]);
+});
+
 test("a reset permits first-build roll cages despite the retained power unit",async()=>{
   await command("build",car);
   assert.throws(()=>draft().stage({presetKey:"rollCage"}),/first build/);

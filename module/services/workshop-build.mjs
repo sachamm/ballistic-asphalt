@@ -146,20 +146,43 @@ export function resetRecords(system,plant) {
 
 function initialTow(design){
   const rig=rigTowInit(design);
-  if(rig)return rig["system.tow"];
+  if(rig)return isSemiTrailer(design.body)?{...rig["system.tow"],landingLegsBroken:false}:rig["system.tow"];
   if(isCarTrailer(design.body)){
     const dp=trailerTongueDP(design.body,design.chassis);
-    return {tongueDP:dp,tongueMax:dp};
+    return {tongueDP:dp,tongueMax:dp,tongueBroken:false};
   }
   if(!design.hitch)return {};
   const dp=TRAILER_HITCHES[design.hitch][3],armor=design.hitchArmor??0;
-  return {hitchDP:dp,hitchMax:dp,hitchArmor:armor,hitchArmorMax:armor};
+  return {hitch:design.hitch,release:design.hitchRelease||"",hitchDP:dp,hitchMax:dp,hitchBroken:false,hitchArmor:armor,hitchArmorMax:armor};
+}
+
+// Compare the two designs, not the damaged live values. Only write fields of
+// changed fittings, leaving coupling links, carried vehicles and damage alone.
+function towChanges({design,tow={},initialized},previousDesign){
+  const next=initialTow(design),old=initialTow(previousDesign);
+  if(!initialized||old.hitch!==next.hitch||Object.keys(old).some(key=>!(key in next)))
+    return {...blank(old),...next};
+  const patch={};
+  for(const [key,value] of Object.entries(next))if(value!==old[key])patch[key]=value;
+  if(next.kingpin!==old.kingpin)patch.kingpinBroken=false;
+  if(next.landingLegMax!==old.landingLegMax)patch.landingLegsBroken=false;
+  if(next.emergencyPlateMax!==old.emergencyPlateMax){
+    patch.emergencyPlateBroken=false;
+    patch.emergencyPlateDeployed=false;
+  }
+  if(next.tongueMax!==old.tongueMax)patch.tongueBroken=false;
+  for(const key of ["hitchArmor","fifthWheelGuard"]){
+    if(next[key]===old[key]||old[key]===undefined)continue;
+    const damage=old[key]-(tow[key]??old[key]);
+    patch[key]=Math.max(0,Math.min(next[key],next[key]-damage));
+  }
+  return patch;
 }
 
 export function buildRecords(system,items,stats,{canEditStructure,newId,installOnly=false,previousDesign}) {
   const {design,armor,sidecarArmor,bedBoxArmor}=system,{body}=design,fresh=!system.initialized;
-  const locked=canEditStructure?{}:originalConstruction(previousDesign,system.originalConstruction,true);
-  const original=originalConstruction(design,locked,!fresh);
+  const original=canEditStructure?originalConstruction(design):
+    originalConstruction(design,originalConstruction(previousDesign,system.originalConstruction,true),!fresh);
   if(!original.driverSide)design.driverSide="";
   for(const trigger of items.filter(bumperTrigger))checkBumper(system,items,trigger,trigger.system.mount,trigger.system.linkMembers,{allowEmpty:!trigger.system.triggerArmed,saved:true});
   for(const unit of items.filter(antiTheft))checkAlarm(items,unit,unit.system.linkMembers);
@@ -208,7 +231,7 @@ export function buildRecords(system,items,stats,{canEditStructure,newId,installO
       ruleset:system.originalConstruction?.ruleset,camperShell:system.originalConstruction?.camperShell}:original,
     originalPlant:system.originalPlant||installedPlant,
     originalGear:originalGear(items,system.originalGear),...performance};
-  if(fresh)initial.tow={...system.tow,...initialTow(design)};
+  initial.tow=towChanges(system,previousDesign);
   if(!system.originalWeapons?.recorded)initial.originalWeapons=weaponPlan(items);
   if(!system.originalMagazines?.recorded)initial.originalMagazines=magazinePlan(items);
   if(!system.originalAccessories?.recorded)initial.originalAccessories=accessoryPlan(items,{design});
