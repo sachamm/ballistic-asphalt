@@ -225,6 +225,20 @@ function assertPointerParity(file, source) {
   } else if (file === "sheets/tactical-bar-app.mjs") {
     assert.match(source, /bind\("keydown",\s*event => this\._keydown\(event\)\)/);
     expected.push(["bind", "", "click", "pointer"], ["bind", "", "auxclick", "pointer"]);
+  } else if (file === "sheets/canvas-gizmo.mjs") {
+    // The map's handles only draft a move, and each draft has its control in the Move tray (SC 2.5.7).
+    const tray = readFileSync(new URL("../templates/tactical-bar.hbs", import.meta.url), "utf8");
+    const app = readFileSync(new URL("../module/sheets/tactical-bar-app.mjs", import.meta.url), "utf8");
+    for (const action of ["barSelectMoveSlot", "barSelectSkid", "barChange"]) assert.ok(app.includes('send("' + action + '"'), action);
+    assert.match(tray, /<button type="button"[^>]*data-action="barSelectSkid"/);
+    assert.match(tray, /data-move-slot=/);
+    assert.match(tray, /tray\.move\.inputs\.fields/);
+    assert.doesNotMatch(source, /requestAction|\.update\(\{/);
+    expected.push(["on", "display", "pointerdown", "event=>this.#begin(display,handle,event)"],
+      ["on", "display", "globalpointermove", "event=>this.#move(display,event)"],
+      ["on", "display", "pointerup", "event=>this.#end(event)"],
+      ["on", "display", "pointerupoutside", "event=>this.#end(event)"],
+      ["on", "win", "pointercancel", "({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();}"]);
   }
   assert.deepEqual(listeners, expected, file + ": unreviewed pointer listener or missing keyboard pair");
 }

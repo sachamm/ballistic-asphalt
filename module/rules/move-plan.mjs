@@ -36,6 +36,18 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
+/** Whether a body (as sailingBody gives it) moves as a boat: `heli` is its saved flight, if any. */
+export const movesAfloat=(body,heli)=>body==="dinghy"&&!heli?.airborne;
+/**
+ * Where an ordinary maneuver ends. A bend afloat turns about the stern, and a hovercraft with a vector heading
+ * (`vectorHeading`, for a straight move only) goes that way while it keeps its facing.
+ */
+export function ordinaryMoveEnd({pose,length,width},payload,{reverse=false,sailing=false,vectorHeading=null}={}) {
+  const move={...payload,length,width,reverse};
+  if(sailing&&payload.kind==="bend")return boatBendPose(pose,move);
+  if(Number.isFinite(vectorHeading)&&payload.kind==="straight")return {...movementPreview({...pose,rotation:vectorHeading},move),rotation:pose.rotation};
+  return movementPreview(pose,move);
+}
 export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionProjection,conditions,items=[],participants=[],obstacles=[],zones=[],terrainRegions=[],unmarkedGround=null,atlasAllowed=false,support=null,elevation=0,height,reversed=false,slick=false,towing=false,trailerReady=false,hitchArmor=0,fifthWheelGuard=0,driverAvailable=true,driverBusy=false,driverBlinded=false,substituteRefusal=null,substituteDifficulty=0,wheelDisabled=false,reflexes,ruleset=CLASSIC_RULESET},payload) {
   const perTurn=phasesPerTurn(ruleset);
   finite(phase,"Phase",{min:1,max:perTurn,integer:true});
@@ -55,7 +67,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
   const early=movementOrderRefusal(participants,{speed:Math.abs(speed),onFoot:false,reflexes});if(early)throw new MovePlanRejection(early.code,early.message);
   const poweredFlight=Boolean(local.heli?.airborne);
-  const sailing=body==="dinghy"&&!poweredFlight;
+  const sailing=movesAfloat(body,local.heli);
   if(sailing) {
     const limit=boatManeuverLimit(body,payload.kind,0);
     if(!limit.allowed)throw new MovePlanRejection("boat-maneuver",limit.reason);
@@ -94,7 +106,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
       :payload.kind==="eveningOut"?{...payload,kind:"straight"}
       :payload)
     :payload;
-  let continuousPreview=sailing&&previewPayload.kind==="bend"?boatBendPose(geometry.pose,{...previewPayload,length:geometry.length,width:geometry.width,reverse:speed<0}):special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):hoverStraight?{...movementPreview({...geometry.pose,rotation:local.hover.vectorHeading},{...previewPayload,length:geometry.length,width:geometry.width,reverse:speed<0}),rotation:geometry.pose.rotation}:movementPreview(geometry.pose,{...previewPayload,length:geometry.length,width:geometry.width,reverse:speed<0});
+  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid&&!(sailing&&previewPayload.kind==="bend")?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):ordinaryMoveEnd(geometry,previewPayload,{reverse:speed<0,sailing,vectorHeading:hoverStraight?local.hover.vectorHeading:null});
   if(sliding)continuousPreview=slideEndpoint(geometry.pose,continuousPreview,sliding);
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;

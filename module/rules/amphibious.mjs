@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {boatPerformance,boatMaxDeceleration,BOAT_REVERSE_ACCELERATION,BOAT_REVERSE_TOP_SPEED} from "./boats.mjs";
+import {normalizeAngle} from "./geometry.mjs";
 import {isHoverBody} from "./hovercraft.mjs";
 import {changeSpeed} from "./movement.mjs";
 import {CLASSIC_RULESET,phasesPerTurn} from "./ruleset.mjs";
@@ -9,6 +10,8 @@ const cars=["subcompact","compact","midsize","sedan","luxury","wagon","pickup","
 export const amphibiousHost=body=>cars.includes(body)||/^trike(Light|Medium|Heavy|XL)$/.test(body)||isHoverBody(body);
 export const afloat=system=>system?.amphibious?.water===true&&amphibiousHost(system.design?.body)&&!system.turnState?.heli?.airborne;
 export const sailingBody=system=>afloat(system)?"dinghy":system?.design?.body;
+/** The heading a hovercraft's straight move goes along, whatever way it faces; null for one without, or afloat. */
+export const hoverHeading=system=>{const heading=system?.turnState?.hover?.vectorHeading;return isHoverBody(sailingBody(system))&&Number.isFinite(heading)?normalizeAngle(heading):null;};
 export const waterPerformance=stats=>({...stats,...boatPerformance(stats.power,stats.weight,{gas:Boolean(stats.engine)}),handlingClass:1});
 
 export function hullChange(system,{id,stamp,working,ruleset=CLASSIC_RULESET}) {
