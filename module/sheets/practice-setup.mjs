@@ -26,13 +26,14 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
     },
     restoreCounters:function(event,{dataset}){return this._send("restorePractice",{sceneId:dataset.sceneId});},
     viewArena:async function(event,{dataset}){await game.scenes.get(dataset.sceneId)?.view();this._refresh();},
-    startPractice:function(event,{dataset}){
-      return runPracticeRequest(this,async()=>{
+    startPractice:async function(event,{dataset}){
+      await runPracticeRequest(this,async()=>{
         needGM();
         // The encounter runs on the scene the resolving GM is viewing (#158).
         if(!this._viewed(dataset.sceneId))throw new Error(t("BA.Practice.ViewFirst"));
         await requestAction("start",null,{});return t("BA.Practice.Started");
       },{notify,keepOpen:true});
+      this._refresh();
     },
     openBar:function(){return game.ballisticAsphalt.openTacticalBar();},
     openRecord:function(event,{dataset}){fromUuidSync(dataset.uuid)?.sheet.render({force:true});}
@@ -75,7 +76,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
     applyPracticeRequestState(this.element,practiceRequestState(this));
     if(this._lifecycleHooks&&!this._lifecycleHooks.disposed)return;
     const hooks=this._lifecycleHooks=new HookRegistry({doc:this.element?.ownerDocument}),refresh=()=>this._refresh();
-    hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged","createToken","deleteToken","deleteActor","canvasReady","userConnected"],refresh,{coalesce:true});
+    hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged","createToken","deleteToken","deleteActor","updateScene","canvasReady","userConnected"],refresh,{coalesce:true});
   }
   _onClose(options) {
     super._onClose(options);

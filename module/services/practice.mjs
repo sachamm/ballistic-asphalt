@@ -14,7 +14,7 @@ const HINT="Use Start practice encounter in the practice window, or the Tactical
 const list=collection=>[...(collection?.contents??collection??[])];
 export const practiceStamp=document=>document?.flags?.[ID]?.practice??null;
 /** The practice arenas in this world, oldest first. */
-export const practiceScenes=(scenes=game.scenes)=>list(scenes).filter(scene=>practiceStamp(scene));
+export const practiceScenes=(scenes=game.scenes)=>list(scenes).filter(scene=>practiceStamp(scene)).sort((a,b)=>(practiceStamp(a).at??0)-(practiceStamp(b).at??0));
 /** One arena's own vehicles and the ones without a counter on it: {vehicles, missing, lost}. lost: records deleted. */
 export function practiceState(scene,{actors=game.actors}={}) {
   const stamp=practiceStamp(scene),vehicles=list(actors).filter(actor=>actor.type==="vehicle"&&!actor.isToken&&stamp&&practiceStamp(actor)?.id===stamp.id).sort((a,b)=>practiceStamp(a).side-practiceStamp(b).side);
@@ -61,7 +61,7 @@ export async function createPractice(payload,{build,ruleset}) {
       if(items.length)await actor.createEmbeddedDocuments("Item",items);
       await build(actor);vehicles.push(actor);
     }
-    scene=await Scene.create({name:"Practice arena",width:1600,height:1000,padding:0.1,backgroundColor:"#26313b",grid:{type:0,size:100,distance:15,units:"ft"},tokenVision:false,flags:{[ID]:{practice:{id}}}});
+    scene=await Scene.create({name:"Practice arena",width:1600,height:1000,padding:0.1,backgroundColor:"#26313b",grid:{type:0,size:100,distance:15,units:"ft"},tokenVision:false,flags:{[ID]:{practice:{id,at:Date.now()}}}});
     if(!scene)throw new Error("The practice arena was not created.");
     keep([scene]);
     const counters=[];
@@ -70,7 +70,7 @@ export async function createPractice(payload,{build,ruleset}) {
   } catch(error) {
     const left=[];
     for(const document of made.reverse())try{await document.delete();}catch{left.push(document.name);}
-    throw new Error(`The practice duel was not created: ${error.message} ${left.length?`Delete these records by hand: ${left.join(", ")}.`:"Nothing was left behind."}`);
+    throw new Error(`The practice duel was not created: ${String(error.message).replace(/[.\s]*$/,"")}. ${left.length?`Delete these records by hand: ${left.join(", ")}.`:"Nothing was left behind."}`);
   }
   let opened=true;
   try{await scene.activate();}catch(error){opened=false;gmNotice(`${scene.name} could not be activated (${error.message}).`);}

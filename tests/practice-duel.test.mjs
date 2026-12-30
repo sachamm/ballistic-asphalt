@@ -40,7 +40,7 @@ test("a repeated request finds the duel it made, and a player can own a side",as
 });
 
 test("a duel that fails part-way removes what it made, or names what it could not",async()=>{
-  failAt="tokens";await assert.rejects(make(),/disk full\.? Nothing was left behind/);
+  failAt="tokens";await assert.rejects(make(),/disk full\. Nothing was left behind/);
   assert.equal(game.actors.length,0);assert.equal(scenes.length,0);assert.equal(removed.length,5);
   failAt="cleanup";await assert.rejects(make(),/Delete these records by hand: Amber pilot\./);assert.deepEqual(Array.from(game.actors,actor=>actor.name),["Amber pilot"]);
 });
