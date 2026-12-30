@@ -448,6 +448,53 @@ test("seedWorldSamples fails closed on incomplete batches and serializes concurr
   }
 });
 
+const starterBackground = "nue/defaultscene/fvtt-background.webp";
+for (const [worldRuleset, src] of [
+  ["deluxe-1985", starterBackground],
+  ["classic-2014", starterBackground],
+  ["deluxe-1985", `/${starterBackground}`],
+  ["deluxe-1985", ""]
+]) {
+  test(`seedWorldSamples seeds ${worldRuleset} on first launch with starter background "${src}"`, async t => {
+    const mock = createFoundryMock({worldRuleset});
+    t.after(mock.restore);
+    mock.scenes.push({
+      name: "Foundry Virtual Tabletop",
+      levels: [{background: {src}}],
+      get background() { throw new Error("Deprecated Scene#background accessed"); }
+    });
+
+    const result = await seedWorldSamples();
+    const catalog = await loadSampleCatalog(worldRuleset);
+    assert.equal(result.seeded, true);
+    assert.equal(result.driversCreated, catalog.drivers.length);
+    assert.equal(result.vehiclesCreated, catalog.vehicles.length);
+    assert.equal(result.mapsCreated, catalog.maps.length);
+    assert.equal(mock.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), worldRuleset);
+  });
+}
+
+test("seedWorldSamples protects a starter scene with a custom background", async () => {
+  const background = {src: "worlds/my-world/arena.webp"};
+  for (const scene of [
+    {levels: [{background}]},
+    {levels: {contents: [{background: {src: starterBackground}}, {background}]}},
+    {levels: [], _source: {background}},
+    {background}
+  ]) {
+    const mock = createFoundryMock();
+    try {
+      mock.scenes.push({name: "Foundry Virtual Tabletop", ...scene});
+      assert.deepEqual(await seedWorldSamples(), {skipped: "existing-world"});
+      assert.equal(mock.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "skipped-existing");
+      assert.equal(mock.folders.length + mock.actors.length, 0);
+      assert.equal(mock.scenes.length, 1);
+    } finally {
+      mock.restore();
+    }
+  }
+});
+
 test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter scene, handles menu opt-in, and deduplicates missing sampleRuleset", async () => {
   // Existing world with a user actor skips auto-seeding until GM explicitly opts in.
   const existingActorWorld = createFoundryMock({worldRuleset: "deluxe-1985"});
