@@ -6,28 +6,51 @@ import {DELUXE_EXPANDED_MAPS, DELUXE_MAPS, DELUXE_MAP_BY_KEY} from "../module/da
 import {DELUXE_MAP_ROSTER, MAP_SIZE_ORDER, MAP_SIZE_TIERS} from "../module/data/samples/deluxe/catalog-roster.mjs";
 import {edgeFromWall} from "../module/rules/edges.mjs";
 import {pointInPolygon} from "../module/rules/terrain.mjs";
+import {readJpegSize} from "./samples-map-checks.mjs";
 
-const EXPANDED_TIERS = ["large", "panoramic", "grandSquare", "colossal"];
+const R14_TIERS = ["large", "panoramic", "grandSquare", "colossal"];
+const R15_TIERS = ["mega", "grandCorridor", "titan"];
+const EXPANDED_TIERS = [...R14_TIERS, ...R15_TIERS];
 
-test("expanded map catalog defines 20 maps across 4 strictly larger tiers (<= 8000 px per side)", () => {
-  assert.equal(DELUXE_EXPANDED_MAPS.length, 20);
-  assert.equal(DELUXE_MAPS.length, 36);
+function rectToPoly(r, scale) {
+  const {x, y, width, height} = r.shapes[0];
+  return [
+    {x: x / scale, y: y / scale},
+    {x: (x + width) / scale, y: y / scale},
+    {x: (x + width) / scale, y: (y + height) / scale},
+    {x: x / scale, y: (y + height) / scale}
+  ];
+}
+
+test("expanded map catalog defines 38 maps across 7 strictly larger tiers with lean exact-aspect JPEGs", () => {
+  assert.equal(DELUXE_EXPANDED_MAPS.length, 38);
+  assert.equal(DELUXE_MAPS.length, 54);
   const expandedKeys = new Set(DELUXE_EXPANDED_MAPS.map(m => m.key));
-  assert.equal(expandedKeys.size, 20);
+  assert.equal(expandedKeys.size, 38);
 
   const standardMaps = DELUXE_MAPS.filter(m => !expandedKeys.has(m.key));
   assert.equal(standardMaps.length, 16);
-  const maxStandardArea = Math.max(...standardMaps.map(m => m.width * m.height));
+  const maxStandardAreaSqIn = Math.max(...standardMaps.map(m => (m.width / (m.grid?.size ?? 100)) * (m.height / (m.grid?.size ?? 100))));
+  const maxColossalAreaSqIn = (MAP_SIZE_TIERS.colossal.width / 100) * (MAP_SIZE_TIERS.colossal.height / 100);
 
   for (const tier of EXPANDED_TIERS) {
     const spec = MAP_SIZE_TIERS[tier];
-    assert.ok(spec && spec.width <= 8000 && spec.height <= 8000, `${tier} exceeds 8000 px cap`);
-    assert.ok(spec.width * spec.height > maxStandardArea, `${tier} must exceed every standard map area (${maxStandardArea})`);
+    const isR15 = R15_TIERS.includes(tier);
+    const expectedGrid = isR15 ? 50 : 100;
+    const expectedCount = isR15 ? 6 : 5;
+    const expectedWave = isR15 ? "R1-5" : "R1-4";
+    assert.ok(spec && spec.width <= 8000 && spec.height <= 8000, `${tier} exceeds 8000 px scene cap`);
+    assert.equal(spec.gridSize, expectedGrid, tier);
+    const areaSqIn = (spec.width / spec.gridSize) * (spec.height / spec.gridSize);
+    assert.ok(areaSqIn > (isR15 ? maxColossalAreaSqIn : maxStandardAreaSqIn), `${tier} area ${areaSqIn} sq in must strictly exceed prior tier cap`);
     const maps = DELUXE_EXPANDED_MAPS.filter(m => m.sizeTier === tier);
-    assert.equal(maps.length, 5, `${tier} must contain 5 maps`);
+    assert.equal(maps.length, expectedCount, `${tier} must contain ${expectedCount} maps`);
     for (const map of maps) {
       assert.equal(map.width, spec.width, map.key);
       assert.equal(map.height, spec.height, map.key);
+      assert.equal(map.grid.size, expectedGrid, map.key);
+      assert.equal(map.grid.distance, 15, map.key);
+      assert.equal(map.grid.units, "ft", map.key);
       assert.equal(DELUXE_MAP_BY_KEY[map.key], map);
       assert.equal(Object.hasOwn(map, "markings"), false, `${map.key} must not embed decorative markings`);
       assert.ok(typeof map.summary === "string" && map.summary.length > 40, map.key);
@@ -38,27 +61,25 @@ test("expanded map catalog defines 20 maps across 4 strictly larger tiers (<= 80
       const imgUrl = new URL(rel, import.meta.url);
       const bytes = statSync(imgUrl).size;
       assert.ok(bytes < 2_600_000, `${map.key} JPEG exceeds 2.6 MB cap (${bytes} bytes)`);
-      const data = readFileSync(imgUrl);
-      assert.equal(data.readUInt16BE(0), 0xffd8, map.key);
-      let frame = 2;
-      while (frame < data.length && ![0xffc0, 0xffc2].includes(data.readUInt16BE(frame))) {
-        frame += 2 + data.readUInt16BE(frame + 2);
-      }
-      assert.ok(frame < data.length, map.key);
-      const imgH = data.readUInt16BE(frame + 5);
-      const imgW = data.readUInt16BE(frame + 7);
+      const {width: imgW, height: imgH} = readJpegSize(readFileSync(imgUrl), map.key);
       assert.ok(imgW <= 4000 && imgH <= 4000, `${map.key} exceeds 4000 px side cap (${imgW}x${imgH})`);
+      assert.ok(imgW * 2 >= map.width && imgH * 2 >= map.height, `${map.key} too low resolution (${imgW}x${imgH} vs ${map.width}x${map.height})`);
       assert.equal(imgW * map.height, imgH * map.width, `${map.key} exact aspect ratio mismatch (${imgW}x${imgH} vs ${map.width}x${map.height})`);
       const roster = DELUXE_MAP_ROSTER.find(entry => entry.key === map.key);
-      assert.ok(roster && roster.sizeTier === tier && roster.wave === "R1-4", `${map.key} roster entry`);
+      assert.ok(roster && roster.sizeTier === tier && roster.wave === expectedWave, `${map.key} roster entry`);
     }
   }
-  assert.deepEqual(MAP_SIZE_ORDER, ["standard", "large", "panoramic", "grandSquare", "colossal"]);
+  assert.deepEqual(MAP_SIZE_ORDER, ["standard", "large", "panoramic", "grandSquare", "colossal", "mega", "grandCorridor", "titan"]);
 });
 
-test("expanded maps cover 6 themes with off-road grounds, edge drops, collapsible city blocks, and 6-spawn colossal arenas", () => {
+test("expanded maps cover 6 themes with off-road grounds, edge drops, collapsible city blocks, and tier spawn counts", () => {
   const categories = new Set(DELUXE_EXPANDED_MAPS.map(m => m.category));
   assert.deepEqual([...categories].sort(), ["arena", "city", "military", "offroad", "road", "stop"]);
+
+  for (const tier of R15_TIERS) {
+    const tierCats = new Set(DELUXE_EXPANDED_MAPS.filter(m => m.sizeTier === tier).map(m => m.category));
+    assert.deepEqual([...tierCats].sort(), ["arena", "city", "military", "offroad", "road", "stop"], `${tier} must cover all 6 themes`);
+  }
 
   for (const map of DELUXE_EXPANDED_MAPS) {
     if (map.category === "offroad") {
@@ -70,12 +91,18 @@ test("expanded maps cover 6 themes with off-road grounds, edge drops, collapsibl
         `${map.key} must include collapsible buildings`
       );
     }
-    if (map.sizeTier === "colossal") {
-      assert.equal(map.spawns.length, 6, `${map.key} colossal map must define 6 spawns`);
+    if (map.sizeTier === "colossal" || map.sizeTier === "mega" || map.sizeTier === "grandCorridor") {
+      assert.equal(map.spawns.length, 6, `${map.key} must define 6 spawns`);
+    }
+    if (map.sizeTier === "titan") {
+      assert.equal(map.spawns.length, 8, `${map.key} titan map must define 8 spawns`);
     }
   }
 
-  for (const edgeKey of ["m-city-harborfront-ave", "m-road-twin-viaduct", "m-off-badlands-valley"]) {
+  for (const edgeKey of [
+    "m-city-harborfront-ave", "m-road-twin-viaduct", "m-off-badlands-valley",
+    "m-road-triway-interchange", "m-city-canal-boulevard", "m-road-canyon-causeway"
+  ]) {
     const map = DELUXE_MAP_BY_KEY[edgeKey];
     assert.ok(
       map.walls.some(w => (w.flags?.["ballistic-asphalt"]?.edge ?? 0) > 0),
@@ -86,12 +113,7 @@ test("expanded maps cover 6 themes with off-road grounds, edge drops, collapsibl
 
 test("every edge wall drop normal points away from the drivable paved surface", () => {
   const harbor = DELUXE_MAP_BY_KEY["m-city-harborfront-ave"];
-  const piers = harbor.regions
-    .filter(r => /loading pier/i.test(r.name))
-    .map(r => {
-      const {x, y, width, height} = r.shapes[0];
-      return [{x: x / 100, y: y / 100}, {x: (x + width) / 100, y: y / 100}, {x: (x + width) / 100, y: (y + height) / 100}, {x: x / 100, y: (y + height) / 100}];
-    });
+  const piers = harbor.regions.filter(r => /loading pier/i.test(r.name)).map(r => rectToPoly(r, 100));
   for (const [idx, wall] of harbor.walls.entries()) {
     const flag = wall.flags?.["ballistic-asphalt"]?.edge;
     if (!flag) continue;
@@ -103,12 +125,7 @@ test("every edge wall drop normal points away from the drivable paved surface", 
   }
 
   const viaduct = DELUXE_MAP_BY_KEY["m-road-twin-viaduct"];
-  const decks = viaduct.regions
-    .filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "paved")
-    .map(r => {
-      const {x, y, width, height} = r.shapes[0];
-      return [{x: x / 100, y: y / 100}, {x: (x + width) / 100, y: y / 100}, {x: (x + width) / 100, y: (y + height) / 100}, {x: x / 100, y: (y + height) / 100}];
-    });
+  const decks = viaduct.regions.filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "paved").map(r => rectToPoly(r, 100));
   for (const [idx, wall] of viaduct.walls.entries()) {
     const flag = wall.flags?.["ballistic-asphalt"]?.edge;
     if (!flag) continue;
@@ -126,5 +143,22 @@ test("every edge wall drop normal points away from the drivable paved surface", 
     const mid = {x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2};
     const dropSide = {x: mid.x + edge.normal.x * 0.25, y: mid.y + edge.normal.y * 0.25};
     assert.ok(dropSide.y < 4.8 || dropSide.y > 59.2, `badlands edge ${idx} drop side must face away from valley floor (y=${dropSide.y})`);
+  }
+
+  for (const key of ["m-road-triway-interchange", "m-city-canal-boulevard", "m-road-canyon-causeway"]) {
+    const map = DELUXE_MAP_BY_KEY[key];
+    const scale = map.grid.size;
+    assert.equal(scale, 50, key);
+    const paved = map.regions
+      .filter(r => ["paved", "shoulder"].includes(r.flags?.["ballistic-asphalt"]?.terrain?.kind))
+      .map(r => rectToPoly(r, scale));
+    for (const [idx, wall] of map.walls.entries()) {
+      const flag = wall.flags?.["ballistic-asphalt"]?.edge;
+      if (!flag) continue;
+      const edge = edgeFromWall({...wall, id: String(idx), flag}, scale);
+      const mid = {x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2};
+      const dropSide = {x: mid.x + edge.normal.x * 0.25, y: mid.y + edge.normal.y * 0.25};
+      assert.equal(paved.some(poly => pointInPolygon(dropSide, poly)), false, `${key} edge ${idx} drop side must not point onto paved/shoulder surface`);
+    }
   }
 });

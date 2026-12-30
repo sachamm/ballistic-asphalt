@@ -145,13 +145,16 @@ export const DELUXE_DRIVER_ROSTER = Object.freeze([
 
 export const MAP_SIZE_TIERS = Object.freeze({
   standard: Object.freeze({ key: "standard", label: 'Standard (32"–64")', minWidth: 3200, maxWidth: 6400, minHeight: 2200, maxHeight: 4200 }),
-  large: Object.freeze({ key: "large", label: 'Large (60"×44")', width: 6000, height: 4400 }),
-  panoramic: Object.freeze({ key: "panoramic", label: 'Panoramic (80"×40")', width: 8000, height: 4000 }),
-  grandSquare: Object.freeze({ key: "grandSquare", label: 'Grand Square (64"×64")', width: 6400, height: 6400 }),
-  colossal: Object.freeze({ key: "colossal", label: 'Colossal (80"×64")', width: 8000, height: 6400 })
+  large: Object.freeze({ key: "large", label: 'Large (60"×44")', width: 6000, height: 4400, gridSize: 100, inchesWidth: 60, inchesHeight: 44 }),
+  panoramic: Object.freeze({ key: "panoramic", label: 'Panoramic (80"×40")', width: 8000, height: 4000, gridSize: 100, inchesWidth: 80, inchesHeight: 40 }),
+  grandSquare: Object.freeze({ key: "grandSquare", label: 'Grand Square (64"×64")', width: 6400, height: 6400, gridSize: 100, inchesWidth: 64, inchesHeight: 64 }),
+  colossal: Object.freeze({ key: "colossal", label: 'Colossal (80"×64")', width: 8000, height: 6400, gridSize: 100, inchesWidth: 80, inchesHeight: 64 }),
+  mega: Object.freeze({ key: "mega", label: 'Mega (100"×80")', width: 5000, height: 4000, gridSize: 50, inchesWidth: 100, inchesHeight: 80 }),
+  grandCorridor: Object.freeze({ key: "grandCorridor", label: 'Grand Corridor (140"×70")', width: 7000, height: 3500, gridSize: 50, inchesWidth: 140, inchesHeight: 70 }),
+  titan: Object.freeze({ key: "titan", label: 'Titan (128"×128")', width: 6400, height: 6400, gridSize: 50, inchesWidth: 128, inchesHeight: 128 })
 });
 
-export const MAP_SIZE_ORDER = Object.freeze(["standard", "large", "panoramic", "grandSquare", "colossal"]);
+export const MAP_SIZE_ORDER = Object.freeze(["standard", "large", "panoramic", "grandSquare", "colossal", "mega", "grandCorridor", "titan"]);
 
 export const DELUXE_MAP_ROSTER = Object.freeze([
   // Arenas (4)
@@ -198,7 +201,28 @@ export const DELUXE_MAP_ROSTER = Object.freeze([
   Object.freeze({ key: "m-arena-grand-coliseum", name: "Grand Circuit Coliseum", category: "arena", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "m-stop-continental-hub", name: "Continental Freight Hub", category: "truckStop", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "m-off-badlands-valley", name: "Highline Badlands Valley", category: "offroad", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-road-cloverleaf-exchange", name: "Crossroads Cloverleaf Exchange", category: "road", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" })
+  Object.freeze({ key: "m-road-cloverleaf-exchange", name: "Crossroads Cloverleaf Exchange", category: "road", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
+  // Wave R1-5: Mega (100"×80", 5000×4000, grid.size 50) (6)
+  Object.freeze({ key: "m-city-foundry-core", name: "Foundry Core District", category: "city", sizeTier: "mega", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-iron-circuit", name: "Ironworks Grand Circuit", category: "arena", sizeTier: "mega", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-milepost-depot", name: "Milepost Convoy Depot", category: "truckStop", sizeTier: "mega", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-timber-gorge", name: "Timberline Gorge Basin", category: "offroad", sizeTier: "mega", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-blockhouse-proving", name: "Blockhouse Proving Complex", category: "military", sizeTier: "mega", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-triway-interchange", name: "Triway Skyway Interchange", category: "road", sizeTier: "mega", wave: "R1-5", ruleset: "deluxe-1985" }),
+  // Wave R1-5: Grand Corridor (140"×70", 7000×3500, grid.size 50) (6)
+  Object.freeze({ key: "m-city-canal-boulevard", name: "Canalfront Boulevard", category: "city", sizeTier: "grandCorridor", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-double-gauntlet", name: "Double-Length Gauntlet Bowl", category: "arena", sizeTier: "grandCorridor", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-interstate-strip", name: "Interstate Mile Strip", category: "truckStop", sizeTier: "grandCorridor", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-saltflat-run", name: "Alkali Saltflat Run", category: "offroad", sizeTier: "grandCorridor", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-airstrip-corridor", name: "Longbow Airstrip Corridor", category: "military", sizeTier: "grandCorridor", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-canyon-causeway", name: "Redrock Canyon Causeway", category: "road", sizeTier: "grandCorridor", wave: "R1-5", ruleset: "deluxe-1985" }),
+  // Wave R1-5: Titan (128"×128", 6400×6400, grid.size 50) (6)
+  Object.freeze({ key: "m-city-metro-sector-nine", name: "Metro Sector Nine", category: "city", sizeTier: "titan", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-championship-dome", name: "Championship Octadome", category: "arena", sizeTier: "titan", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-crossroads-megahub", name: "Crossroads Megahub", category: "truckStop", sizeTier: "titan", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-riverlands-frontier", name: "Riverlands Frontier", category: "offroad", sizeTier: "titan", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-starfort-citadel", name: "Starfort Proving Citadel", category: "military", sizeTier: "titan", wave: "R1-5", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-ringway-exchange", name: "Metro Ringway Exchange", category: "road", sizeTier: "titan", wave: "R1-5", ruleset: "deluxe-1985" })
 ]);
 
 export const DELUXE_VEHICLE_KEYS = Object.freeze(DELUXE_VEHICLE_ROSTER.map(entry => entry.key));

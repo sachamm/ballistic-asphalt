@@ -1671,8 +1671,8 @@ export function verifyDeluxeMap(map) {
   if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
     errors.push("Map width and height must be positive finite numbers.");
   }
-  if (scale !== 100 || Number(map.grid?.distance) !== 15 || map.grid?.units !== "ft") {
-    errors.push("Map grid must use size 100, distance 15, units 'ft'.");
+  if (![100, 50].includes(scale) || Number(map.grid?.distance) !== 15 || map.grid?.units !== "ft") {
+    errors.push("Map grid must use size 100 or 50, distance 15, units 'ft'.");
   }
   if (!["road", "offroad"].includes(map.unmarkedGround)) {
     errors.push(`unmarkedGround must be "road" or "offroad"; got "${map.unmarkedGround}".`);

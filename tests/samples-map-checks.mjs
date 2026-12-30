@@ -10,6 +10,26 @@ import {detectTerrainRegions, pointInPolygon, polygonsOverlapInterior} from "../
 import {edgeCrossing, edgeFromWall} from "../module/rules/edges.mjs";
 
 const system = "ballistic-asphalt";
+const SOF_MARKERS = new Set([0xffc0, 0xffc1, 0xffc2, 0xffc3]);
+
+export function readJpegSize(data, label = "jpeg") {
+  assert.ok(data.length >= 4 && data.readUInt16BE(0) === 0xffd8, `${label} is not a JPEG`);
+  let frame = 2;
+  while (frame + 4 <= data.length) {
+    const marker = data.readUInt16BE(frame);
+    if (SOF_MARKERS.has(marker)) {
+      assert.ok(frame + 9 <= data.length, `${label} truncated SOF frame`);
+      const height = data.readUInt16BE(frame + 5);
+      const width = data.readUInt16BE(frame + 7);
+      assert.ok(width > 0 && height > 0, `${label} invalid JPEG dimensions ${width}x${height}`);
+      return {width, height};
+    }
+    const segLen = data.readUInt16BE(frame + 2);
+    assert.ok(segLen >= 2, `${label} invalid JPEG segment length`);
+    frame += 2 + segLen;
+  }
+  assert.fail(`${label} missing SOF marker`);
+}
 
 export function checkMapCatalog(maps, edition, checkTerrain) {
   test("map backgrounds have native scene dimensions and unique provenance", () => {
@@ -19,19 +39,13 @@ export function checkMapCatalog(maps, edition, checkTerrain) {
       const path = "assets/samples/" + edition + "/maps/" + map.key + ".jpg";
       assert.equal(map.background, "systems/" + system + "/" + path);
       const data = readFileSync(new URL("../" + path, import.meta.url));
-      assert.equal(data.readUInt16BE(0), 0xffd8);
-      let frame = 2;
-      while (frame < data.length && ![0xffc0, 0xffc2].includes(data.readUInt16BE(frame))) {
-        frame += 2 + data.readUInt16BE(frame + 2);
-      }
-      assert(frame < data.length, path);
-      const imgHeight = data.readUInt16BE(frame + 5);
-      const imgWidth = data.readUInt16BE(frame + 7);
+      const {width: imgWidth, height: imgHeight} = readJpegSize(data, path);
       if (!map.sizeTier || map.sizeTier === "standard") {
         assert.equal(imgHeight, map.height, path);
         assert.equal(imgWidth, map.width, path);
       } else {
-        assert.ok(imgWidth > 0 && imgHeight > 0 && imgWidth <= map.width && imgHeight <= map.height, path);
+        assert.ok(imgWidth <= map.width && imgHeight <= map.height, path);
+        assert.ok(imgWidth * 2 >= map.width && imgHeight * 2 >= map.height, `${path} too low resolution (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
         assert.equal(imgWidth * map.height, imgHeight * map.width, `${path} aspect mismatch (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
       }
       const hash = createHash("sha256").update(data).digest("hex");
