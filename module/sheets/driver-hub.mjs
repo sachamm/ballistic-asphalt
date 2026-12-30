@@ -43,6 +43,8 @@ export class DriverHubSheet extends BallisticActorSheet {
       placeCounter:function(event,{dataset}){return this._ask("deployOwnedToken",dataset.uuid,{});},
       createAsset:function(event,{dataset}){return this._create(dataset.asset);},
       checkRoster:function(){return this._checkRoster();},
+      // The campaign entry has its own skill choice; the one on Health & Skills is for checks and training.
+      recordCampaign:function(){return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("campaignSkill"),note:this._input("campaignNote")});},
       applyRepairs:function(event,{dataset}){return this._applyRepairs(dataset.revision);}
     }
   };
@@ -105,10 +107,16 @@ export class DriverHubSheet extends BallisticActorSheet {
     return {...card,handlingClass:figures.handlingClass,topSpeed:figures.topSpeed,sidecarSeat:Boolean(system.design.sidecar)&&system.sidecar?.attached!==false,
       crew:seatRows(vehicle).map(({id:person,role})=>({id:person,role,name:game.actors.get(person)?.name??t("BA.Hub.Seats.Nobody")}))};
   }
-  // The preview names only records this user can see; a repair elsewhere is mentioned without its name.
+  // The preview names only what this user may see: a seat repair names crew, and a starting seat its vehicle. Any other
+  // repair is mentioned without a name.
   _repairs() {
-    const {repairs,kept,revision}=rosterRepairs(this.document),seen=uuid=>may(fromUuidSync(uuid),"OBSERVER"),inside=uuid=>{const vehicle=fromUuidSync(uuid);return Boolean(vehicle)&&canInspectEquipment(vehicle,game.user);};
-    return {revision,repairs:repairs.map(row=>seen(row.documentUuid)?row:{...row,text:t("BA.Hub.Repair.Unseen")}),kept:kept.filter(row=>inside(row.vehicleUuid))};
+    const {repairs,kept,revision}=rosterRepairs(this.document),inside=uuid=>{const vehicle=fromUuidSync(uuid);return Boolean(vehicle)&&canInspectEquipment(vehicle,game.user);};
+    const seen=({kind,documentUuid})=>{
+      if(kind==="seats")return inside(documentUuid);
+      const record=fromUuidSync(documentUuid),vehicle=kind==="starting-seat"?fromUuidSync(record?.system.seatedVehicle):null;
+      return may(record,"OBSERVER")&&(!vehicle||may(vehicle,"OBSERVER"));
+    };
+    return {revision,repairs:repairs.map(row=>seen(row)?row:{...row,text:t("BA.Hub.Repair.Unseen")}),kept:kept.filter(row=>inside(row.vehicleUuid))};
   }
 
   // --- Tabs -------------------------------------------------------------------------------------------------------------

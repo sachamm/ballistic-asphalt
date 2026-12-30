@@ -103,7 +103,7 @@
       },
       "Health": {
         "Heading": "Health and skills",
-        "Improve": "Skill points are spent under campaign records on the Notes & Records tab.",
+        "Improve": "Points and money are kept under campaign records on the Notes & Records tab.",
         "OnFoot": "Moves and actions",
         "Conditions": "Light, weather and buildings (GM)",
         "BarHint": "The action bar has the usual moves and attacks. Everything else is here.",
@@ -111,6 +111,7 @@
       },
       "Notes": {
         "Campaign": "Campaign records",
+        "Skill": "Skill for selected skill's points",
         "CampaignHint": "Prestige, money and event history, for groups that track them.",
         "Private": "Notes and records are shown to this Driver's owners and the GM."
       }

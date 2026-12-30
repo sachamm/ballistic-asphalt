@@ -97,6 +97,8 @@ test("a viewer who can't inspect a vehicle is told nothing of its crew, in the g
   const app=hubOf(pat,observer),shown=JSON.stringify(view(app));
   assert.ok(shown.includes("Car"));assert.ok(!shown.includes("Gus"));assert.ok(!shown.includes("top speed"));
   assert.deepEqual(app._placeOf(gunner,game.actors.contents),{place:"foot"});
+  car.system.crew.push({actorId:gunner.id,role:"passenger"});
+  const repairs=app._repairs();assert.equal(repairs.repairs.length,1);assert.ok(!JSON.stringify([repairs.repairs[0].text,repairs.kept]).includes("Gus"));game.user=gm;assert.match(app._repairs().repairs[0].text,/Gus's second seat/);game.user=observer;
   gunner.system.onFoot=false;gunner.system.seatedVehicle=car.uuid;assert.equal(app._placeOf(gunner,game.actors.contents).vehicle,"a vehicle");
 });
 
@@ -144,4 +146,10 @@ test("a new record's request keeps its id until it is answered",async()=>{
   answer=()=>({status:"complete",text:"Van created."});
   await act(app,"createAsset",{asset:"vehicle"});assert.equal(app._hubStatus,"Van created.");
   assert.equal(sent.length,2);assert.equal(sent[0].payload.operationId,sent[1].payload.operationId);assert.equal(app._hubCreate,null);
+});
+
+test("a campaign entry takes the skill chosen beside it",()=>{
+  const pat=driver("Pat"),app=hubOf(pat,gm,{campaignKind:"specific",campaignAmount:"2",campaignSkill:"driving",campaignNote:"",characterSkill:"running"}),sent=[];
+  app._command=(action,payload)=>sent.push([action,payload.skill]);act(app,"recordCampaign");assert.deepEqual(sent,[["recordCampaign","driving"]]);
+  assert.match(read("notes"),/data-input="campaignSkill"/);
 });
