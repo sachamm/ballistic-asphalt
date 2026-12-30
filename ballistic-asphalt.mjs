@@ -15,6 +15,7 @@ import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/ser
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
 import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
+import {VehicleBlueprintSheet} from "./module/sheets/vehicle-blueprint.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
 import {registerSampleWorldSettings,runSampleLibraryMenu,seedWorldSamples} from "./module/services/world-samples.mjs";
@@ -45,6 +46,10 @@ Hooks.once("init", () => {
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, BallisticActorSheet, {
     types: ["vehicle"], makeDefault: true, label: "BA.Sheet"
+  });
+  // Offered beside the record sheet until its Builder can edit a design (#979).
+  foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, VehicleBlueprintSheet, {
+    types: ["vehicle"], makeDefault: false, label: "BA.Blueprint.Title"
   });
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, DriverHubSheet, {
     types: ["driver"], makeDefault: true, label: "BA.Hub.Title"

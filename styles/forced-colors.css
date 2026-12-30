@@ -23,6 +23,7 @@
   .ballistic-asphalt .record-body :is(input,select,textarea)[aria-invalid="true"] { border: 3px double CanvasText; }
   .ballistic-asphalt .record-body [data-practice-error]:not(:empty),
   .ballistic-asphalt .record-body :is(p,div):is(.ba-danger,.ba-error):not(:empty),
+  .ballistic-asphalt .ba-blueprint .ba-danger,
   .ballistic-asphalt .record-body .ba-save-errors:not(:empty) { color: CanvasText; background: Canvas; border-inline-start: 3px solid CanvasText; padding-inline-start: 0.5rem; }
   .ballistic-asphalt .ba-banner { color: CanvasText; background: Canvas; border: 1px solid CanvasText; border-inline-start-width: 5px; }
   .ballistic-asphalt .record-body :is([data-input="boardingHarness"],[data-link-member]) { background: Canvas; border-color: ButtonText; }
@@ -120,6 +121,12 @@
   .ballistic-asphalt .ba-wireframe__armor--danger,
   .ballistic-asphalt .ba-wireframe__armor--zero,
   .ballistic-asphalt .ba-wireframe__armor--metal { stroke: CanvasText; }
+  .ballistic-asphalt :is(.ba-blueprint__bay,.ba-blueprint__board,.ba-blueprint__confirm) { background: Canvas; color: CanvasText; border-color: CanvasText; }
+  .ballistic-asphalt .ba-blueprint .ba-btn[aria-pressed="true"] { background: SelectedItem; color: SelectedItemText; border-color: Highlight; }
+  .ballistic-asphalt :is(.ba-wireframe__selection,.ba-wireframe__decoy) { stroke: Highlight; }
+  .ballistic-asphalt .ba-wireframe__tire { fill: CanvasText; stroke: CanvasText; }
+  .ballistic-asphalt :is(.ba-wireframe__detail,.ba-wireframe__divider,.ba-wireframe__edge,.ba-wireframe__hatch,.ba-wireframe__rotor,.ba-wireframe__skirt,.ba-wireframe__exposed,.ba-wireframe__fitting--stowed,.ba-wireframe__detached) { stroke: CanvasText; }
+  .ballistic-asphalt :is(.ba-wireframe__turret,.ba-wireframe__fitting,.ba-wireframe__port) { fill: Canvas; stroke: CanvasText; }
   .ballistic-asphalt .ba-arc-inset { background: Canvas; border-color: CanvasText; }
   .ballistic-asphalt .ba-arc__wedge--active { fill: Canvas; stroke: Highlight; }
   .ballistic-asphalt .ba-arc__wedge--blocked { stroke: CanvasText; }

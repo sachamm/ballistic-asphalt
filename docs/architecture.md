@@ -802,6 +802,16 @@ route and its one queue, between encounters only.
   the window adds the Driver, focus, the load preview and the redraws, and sends
   installs only through the coordinator. When the Driver is deleted or may no
   longer be seen, it drops the target and its queue at once.
+- `module/sheets/vehicle-blueprint.mjs` is the Vehicle Blueprint, offered for
+  vehicles beside the record sheet, which stays the default until the Blueprint
+  can edit a design. It has two parts and only ever holds one: `view` for those
+  who may inspect the vehicle (`view-models/blueprint-view-vm.mjs` over the
+  schematic view model), and `public` for everyone else, which is given
+  `buildPublicVehicleVM`'s result and nothing beside it. `blueprint-svg.mjs`
+  draws both pictures and the firing-arc inset. When inspection is taken away
+  the private part is removed before anything is awaited, and a page or an answer
+  still on its way is dropped. This hides data in the window; Foundry still sends
+  the record to every client that may see it.
 - Linking a vehicle or crew member needs edit access to the record and to both
   Drivers involved (`driver-pointers.mjs`). A change of seats needs it for the
   vehicle and everyone seated, displaced or removed (`seat-guard.mjs`). The same

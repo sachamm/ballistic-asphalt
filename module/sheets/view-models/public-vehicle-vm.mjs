@@ -9,11 +9,11 @@ import {DECLARATION_CLASSES,PORT_CLASSES,declaredWeaponPorts,knownWeapons} from 
 import {cornerLabel,isCorner} from "../../rules/corner-mounts.mjs";
 import {RAM_FACE_KINDS} from "../../rules/equipment.mjs";
 import {HUB_KIND} from "../../rules/armored-hubs.mjs";
-import {vehicleFamily} from "../../rules/vehicles.mjs";
+import {vehicleFamily,wheelPositions} from "../../rules/vehicles.mjs";
 import {bodyFacings,isTruckBody,placeLabel,tallBed} from "../../rules/armor-locations.mjs";
-import {bedArmorPlaces,isTruckCab} from "../../rules/oversized.mjs";
+import {OVERSIZED_WHEELS,bedArmorPlaces,isBusBody,isTruckCab} from "../../rules/oversized.mjs";
 import {isCarTrailer,isFlatbedTrailer,trailerArmorPlaces} from "../../rules/car-trailers.mjs";
-import {isSemiFlatbed,isSemiTrailer,semiArmorPlaces} from "../../rules/big-rigs.mjs";
+import {isSemiFlatbed,isSemiTrailer,isTractorBody,semiArmorPlaces} from "../../rules/big-rigs.mjs";
 import {isBoatHull} from "../../rules/boats.mjs";
 import {BACK_TURRET,turretPlace} from "../../rules/turrets.mjs";
 
@@ -193,6 +193,13 @@ function buildPublicPorts(items,revealDecoys) {
   return placed;
 }
 
+// Where the wheels are, which anyone can count. A record's own wheel number matters only on a body that has a choice.
+function publicWheels(design,body,family) {
+  if(isBusBody(body)||isTruckCab(body)||isTractorBody(body))return wheelPositions(design,OVERSIZED_WHEELS);
+  if(isCarTrailer(body)||isSemiTrailer(body))return wheelPositions(design);
+  return wheelPositions(design,family==="cycle"?2:family==="trike"?3:Number(design.wheels)===6?6:4);
+}
+
 export function buildPublicVehicleVM({vehicle={},items=[],state=null,sceneContext=null,targetToken=null,observerTokens=[],seesDecoysOverride=null,localize=text=>text}={}) {
   const system=vehicle?.system??vehicle??{};
   const design=system.design??{};
@@ -222,10 +229,13 @@ export function buildPublicVehicleVM({vehicle={},items=[],state=null,sceneContex
     seesDecoys:closeInspection,
     portClasses:[...CLASS_ORDER],
     facings,
+    wheels:publicWheels({...design,body},body,family),
+    bed:isTruckCab(body)?String(design.bed??""):"",
     ports,
     knownWeapons:fired,
     fittings,
     hasSidecar:Boolean(design.sidecar)&&system.sidecar?.attached!==false,
+    sidecarSide:system.sidecar?.side||design.sidecarSide||"right",
     hasBedBox:Boolean(design.bedBox)&&((isTruckCab(body)&&design.bed==="open")||isFlatbedTrailer(body)||isSemiFlatbed(body))
   };
 }

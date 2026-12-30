@@ -189,7 +189,7 @@ import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {weaponDeclaration,knownWeapons,PORT_CLASSES,DECLARATION_CLASSES} from "../rules/weapon-declaration.mjs";
 import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,concealWheelguardRows,neutralizeDecoyName,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
-import {announceLiveText} from "./sheet-lifecycle.mjs";
+import {VEHICLE_REFIT_SHEET,announceLiveText} from "./sheet-lifecycle.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
 import {bindDesignTotals,bindEquipmentKeys,designStatus,goToDesignCause} from "./design-totals.mjs";
@@ -3062,7 +3062,7 @@ export function closeConcealedRecords(user=game.user,apps=foundry.applications.i
 // a user connects or disconnects or a role changes. Returns how many it re-rendered.
 export function refreshRefitNotice(apps=foundry.applications.instances?.values?.()??[],connected=Boolean(game.users?.activeGM)) {
   let refreshed=0;
-  for(const app of apps)if(app instanceof BallisticActorSheet&&app.rendered&&app.document?.type==="vehicle"&&app._gmConnected!==connected){app.render();refreshed++;}
+  for(const app of apps)if((app instanceof BallisticActorSheet||app[VEHICLE_REFIT_SHEET])&&app.rendered&&app.document?.type==="vehicle"&&app._gmConnected!==connected){app.render();refreshed++;}
   return refreshed;
 }
 export const inspectionRightsChanged={

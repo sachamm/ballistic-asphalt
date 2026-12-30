@@ -19,6 +19,9 @@ export const BODY_DOCK_CSS_VARS=Object.freeze([
   "--ba-expanded-bottom-offset","--ba-expanded-left-inset","--ba-expanded-right-inset","--ba-expanded-max-height"
 ]);
 
+/** Marks a window that shows refit controls: it is redrawn when a GM connects or leaves (refreshRefitNotice). */
+export const VEHICLE_REFIT_SHEET=Symbol("ballistic-asphalt.vehicleRefitSheet");
+
 export function announceLiveText(root,text,{selector="[data-sheet-announcer]"}={}) {
   const region=root?.querySelector?.(selector),next=String(text??"").trim();
   if(!region||!next||region.textContent===next)return false;
