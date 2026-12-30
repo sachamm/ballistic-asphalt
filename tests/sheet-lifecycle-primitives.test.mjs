@@ -3,6 +3,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {sheetListenerIssues} from "../scripts/sheet-listeners.mjs";
 import {BODY_DOCK_CLASS,BODY_DOCK_CSS_VARS,DomBindingScope,HOOK_REGISTRY_DOM_CHANNELS,HOOK_REGISTRY_EVENTS,HookRegistry,SheetLifecycleMixin,announceLiveText} from "../module/sheets/sheet-lifecycle.mjs";
 
 const makeHooks=()=>{let s=0;const active=new Map(),removed=[];return {on(e,cb){const id=++s;active.set(id,{e,cb});return id;},off(e,id){removed.push({e,id});active.delete(id);},emit(e,...a){for(const r of [...active.values()])if(r.e===e)r.cb(...a);},active,removed};};
@@ -136,15 +137,75 @@ test("SheetLifecycleMixin handles overlapping renders, failed close recovery, th
   } finally {if(prev===undefined)delete globalThis.Hooks;else globalThis.Hooks=prev;}
 });
 
-test("static checks: quote listenerOptions, zero <output>, rescued craft controls, disclosure keys, single announcer, and sheetId IDs",()=>{
+test("direct sheet listeners require a signal in their own options", () => {
+  const name = "module/sheets/example.mjs";
+  const check = source => sheetListenerIssues(name, source);
+  assert.deepEqual(check(`
+    // tile.addEventListener("keydown", handler)
+    this.domScope.on(tile, "click", handler);
+    const shared = {capture:true, signal: controller.signal};
+    tile.addEventListener("input", handler, shared);
+    tile?.addEventListener?.("change", event => {
+      save(event, read(a, b));
+    }, {signal});
+  `), []);
+  for (const source of [
+    'tile.addEventListener("keydown", handler)',
+    'tile?.addEventListener?.("keydown", handler, options)',
+    'function other() { const options = {signal}; } tile.addEventListener("keydown", handler, options)',
+    'tile.addEventListener("keydown", handler, {nested:{signal}})',
+    'tile.addEventListener("keydown", () => save({signal}), {once:true})',
+    'tile.addEventListener("keydown", handler); tile.addEventListener("focus", handler, {signal})'
+  ]) {
+    const issues = check(source);
+    assert.equal(issues.length, 1, source);
+    assert.match(issues[0], /example\.mjs:1: addEventListener needs \{ signal \}/);
+  }
+  const sheet = "module/sheets/record-sheet.mjs";
+  const source = readFileSync(new URL("../" + sheet, import.meta.url), "utf8");
+  assert.deepEqual(sheetListenerIssues(sheet, source), []);
+  assert.ok(sheetListenerIssues(sheet, source.replace("const listenerOptions={signal:this._controlListeners.signal}", "const listenerOptions={}")).length);
+  assert.ok(sheetListenerIssues(sheet, source.replace("this._bindTripMass(listenerOptions)", "this._bindTripMass({})")).length);
+});
+
+test("registry subscriptions must keep their matching disposal callbacks", () => {
+  for (const [file, cleanup] of [
+    ["sheet-lifecycle", "target.removeEventListener(type,handler,options)"],
+    ["sheet-lifecycle", 'list.removeEventListener("change",handler)'],
+    ["equipment-catalogue", 'this.coordinator.removeEventListener("notice",notice)']
+  ]) {
+    const name = "module/sheets/" + file + ".mjs";
+    const source = readFileSync(new URL("../" + name, import.meta.url), "utf8");
+    assert.deepEqual(sheetListenerIssues(name, source), []);
+    assert.equal(sheetListenerIssues(name, source.replace(cleanup, "")).length, 1, cleanup);
+  }
+});
+
+function summaryKeys(hbs) {
+  const keys = new Set();
+  for (const [tag] of hbs.matchAll(/<summary\b[^>]*>/g)) {
+    const key = tag.match(/\sdata-focus-key="([^"]+)"/)?.[1];
+    assert.ok(key?.trim(), tag);
+    assert.ok(!keys.has(key), "Duplicate summary key " + key);
+    keys.add(key);
+  }
+  return keys;
+}
+
+test("record sheet summaries have distinct focus keys", () => {
+  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
+  assert.ok(summaryKeys(hbs).size >= 21);
+  const repeated = '<summary data-focus-key="designer">Section</summary>';
+  assert.throws(() => summaryKeys(repeated + repeated), /Duplicate summary key designer/);
+});
+
+test("static checks: quote listenerOptions, zero <output>, rescued craft controls, single announcer, and sheetId IDs",()=>{
   const sheetJs=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   for(const prefix of ["tireChange","suspension","sidecarFrame"])assert.match(sheetJs,new RegExp(`querySelectorAll\\('\\[data-input\\^="${prefix}"\\]'\\)\\)input\\.addEventListener\\("change",announce,listenerOptions\\)`),prefix);
   assert.match(sheetJs,/wheelguards:vehicle\?concealWheelguardRows\(/);
   for(const p of ["record-sheet.hbs","terrain-region-config.hbs","practice-setup.hbs","fight-awards.hbs"])assert.doesNotMatch(readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8"),/<output\b/i,p);
   const hbs=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   assert.match(hbs,/data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"/);
-  const summaries=[...hbs.matchAll(/<summary\b[^>]*>/g)];assert.ok(summaries.length>=21);
-  for(const m of summaries)assert.match(m[0],/data-focus-key="/,m[0]);
   const s=hbs.indexOf('<summary data-focus-key="designer">Vehicle designer</summary>'),block=hbs.slice(s,hbs.indexOf("</fieldset></details>",s));
   for(const t of ["changeHull","boatStatus","hoverStatus","helicopterStatus","hasBombs","heliSystemToggle"]){assert.ok(hbs.includes(t),t);assert.equal(block.includes(t),false,t);}
   for(const p of ["practice-setup.hbs","fight-awards.hbs"]){
