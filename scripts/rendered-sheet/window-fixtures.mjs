@@ -135,7 +135,7 @@ const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue
 const queued=(label,status,text="")=>({operationId:label,label,status,text});
 
 // The Driver Hub draws its own team view over the character fixtures of fixtures.mjs.
-const HUB={parts:["head","team","notes"].map(name=>`driver-hub-${name}.hbs`),partsClasses:"ba-driver-hub",classes:"sheet ballistic-asphalt record-sheet ba-driver-hub-window",form:true,width:820,title:"Synthetic driver"};
+const HUB={parts:["head","team","gear","health","notes"].map(name=>`driver-hub-${name}.hbs`),partsClasses:"ba-driver-hub",classes:"sheet ballistic-asphalt record-sheet ba-driver-hub-window",form:true,width:820,title:"Synthetic driver"};
 const LONG_NAME="Synthetic roadster with a fairly long name";
 const HUB_TEAM={driver:{},owner:true,locked:false,mayCreate:true,mayPlace:true,employer:{uuid:"Actor.boss",name:"Synthetic employer"},
   team:[{id:"p2",uuid:"Actor.p2",name:"Synthetic gunner with a long name",owner:true,direct:true,place:"reserved",vehicle:LONG_NAME},{id:"p3",uuid:"Actor.p3",name:"Synthetic mechanic",owner:false,direct:false,place:"foot"}],
@@ -156,8 +156,12 @@ const observed=(name,tab)=>()=>({...hub({name,tab,from:"character between encoun
 export const WINDOWS={
   "driver hub: team and garage":{...HUB,context:hub({name:"hub-team",tab:"team",from:"character between encounters (GM)"})},
   "driver hub: team and garage, working in an encounter, narrow":{...HUB,width:420,context:hub({name:"hub-locked",tab:"team",from:"character on foot in an encounter (player)",team:{locked:true,busy:true,team:[],garage:[],employer:null,repair:null}})},
+  "driver hub: gear":{...HUB,context:hub({name:"hub-gear",tab:"gear",from:"character between encounters (GM)"})},
+  "driver hub: health in an encounter":{...HUB,context:hub({name:"hub-health",tab:"health",from:"character on foot in an encounter (GM)"})},
   "driver hub: notes":{...HUB,context:hub({name:"hub-notes",tab:"notes",from:"character between encounters (GM)"})},
   "driver hub: team (observer)":{...HUB,context:observed("hub-observer","team")},
+  "driver hub: gear (observer)":{...HUB,context:observed("hub-observer-gear","gear")},
+  "driver hub: health (observer)":{...HUB,context:observed("hub-observer-health","health")},
   "equipment catalogue":{...CATALOGUE,width:620,context:catalogue({name:"catalogue",selected:GRENADE,fuse:"timer",expanded:new Set(Object.keys(CATALOGUE_PRESETS)),pinned:Object.keys(CATALOGUE_PRESETS).slice(0,3),queue:{busy:true,entries:[queued("Synthetic radio","sending"),queued("Synthetic goggles","queued")]}})},
   "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},

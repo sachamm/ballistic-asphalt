@@ -47,7 +47,7 @@ export class DriverHubSheet extends BallisticActorSheet {
     }
   };
   // Every tab's panel stays in the window, hidden, so the commands find their inputs and nothing typed is lost.
-  static PARTS={head:part("head"),team:part("team"),notes:part("notes")};
+  static PARTS={head:part("head"),team:part("team"),gear:part("gear"),health:part("health"),notes:part("notes")};
 
   _hubTab="team";_hubBusy=false;_hubStatus="";_hubFailed=false;_hubRepair=false;_hubScope=null;_lifecycleHooks=null;_hubCreate=null;
 

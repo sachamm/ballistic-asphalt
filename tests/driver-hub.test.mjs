@@ -19,9 +19,9 @@ const read=name=>readFileSync(new URL(`../templates/driver-hub-${name}.hbs`,impo
 const input=(extra={})=>({t,sheetId:"hub",owner:true,locked:false,mayCreate:true,mayPlace:true,employer:null,team:[],garage:[],people:[],parentsOf:()=>[],linkable:{vehicles:[],drivers:[]},repair:null,...extra});
 const CAR={id:"v",uuid:"Actor.v",name:"Car",body:"Midsize",inspect:true,owner:true,handlingClass:3,topSpeed:100,crew:[{id:"a",name:"Ann",role:"driver"},{id:"b",name:"Bob",role:"gunner"}]};
 
-test("the tabs, one chosen, each naming its panel; every text the templates use exists",()=>{
-  const {tabs,open}=hubTabs({t,sheetId:"hub",tab:"notes"});
-  assert.deepEqual(tabs.map(tab=>tab.id),[...HUB_TABS]);assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.id),["notes"]);assert.equal(open.notes,true);
+test("four tabs, one chosen, each naming its panel; every text the templates use exists",()=>{
+  const {tabs,open}=hubTabs({t,sheetId:"hub",tab:"health"});
+  assert.deepEqual(tabs.map(tab=>tab.id),[...HUB_TABS]);assert.deepEqual(tabs.filter(tab=>tab.tabIndex===0).map(tab=>tab.id),["health"]);assert.equal(open.health,true);
   assert.equal(hubTabs({t,sheetId:"hub",tab:"nothing"}).tab,"team");
   for(const id of HUB_TABS){const source=read(id);assert.match(source,new RegExp(`-panel-${id}" role="tabpanel" aria-labelledby="[^"]*-tab-${id}"`));assert.match(source,/tabindex="0"/);}
   for(const name of ["head",...HUB_TABS])for(const [,key] of read(name).matchAll(/localize ['"](BA\.Hub\.[\w.]+)['"]/g))assert.equal(typeof key.split(".").reduce((at,part)=>at?.[part],STRINGS),"string",key);
