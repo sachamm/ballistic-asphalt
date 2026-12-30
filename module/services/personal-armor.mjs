@@ -2,47 +2,70 @@
 import {divingGear,wornTank} from "../rules/aquatic-gear.mjs";
 import {armoredVestCompatible,flakJacketCompatible,flakJacketItem,flakJacketRefusal,JACKET_OVER_IMPROVED} from "../rules/personal-vests.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
-import {personalLoad} from "../rules/personal-equipment.mjs";
-import {personalCarryLimit,PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
+import {PERSONAL_ARMOR_TYPES} from "../rules/personal-armor.mjs";
 import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
 import {choice} from "../rules/validation.mjs";
 import {savePerson,itemPatch} from "./person-update.mjs";
+import {closeUndone,runOperation,stepApplied} from "./operation-receipts.mjs";
 import {reasonedError,amendError} from "./gm-notice.mjs";
-export async function wearPersonalArmor(actor,payload,state,user) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change worn armor.");
-  if(state.active)throw new Error("Change worn body armor between encounters.");
-  const armor=payload.itemId?actor.items.get(payload.itemId):null;
-  if(payload.itemId&&(armor?.system.kind!=="personalArmor"||!armor.system.personal||(armor.system.quantity??1)!==1))throw new Error("Choose an individual personal armor record.");
+const wornFields=(system,after)=>["wornArmor","bodyArmorType"].map(key=>({path:`system.${key}`,before:system[key]??"",after:after[key]}))
+  .concat(["value","max"].map(key=>({path:`system.bodyArmor.${key}`,before:system.bodyArmor[key],after:after.bodyArmor[key]})));
+/**
+ * The rules and writes of a change of worn body armor. `armor` is the Item put on (null for none); it may be one about to
+ * be added, given as {id, type, name, system}, with `items` the loadout including it. Returns the character's fields, the
+ * Item of the armor taken off with its kept condition, and `legacy`: Item data for armor recorded on the character
+ * without an Item of its own (an older record), which has to become one before it is taken off.
+ */
+export function armorChange(actor,armor,items=actor.items.contents) {
   const type=choice(armor?.system.armorProtection??"legacy",PERSONAL_ARMOR_TYPES,"body armor profile");
-  if(!armoredVestCompatible({bodyArmorType:type})&&actor.items.some(item=>item.system.kind==="personalVest"&&item.system.vestArmored&&item.system.wearMode==="worn"))throw new Error("Take off the armored vest before wearing heavy or impact body armor.");
-  if(!flakJacketCompatible({bodyArmorType:type})&&actor.items.some(item=>flakJacketItem(item)&&item.system.wearMode==="worn"))throw new Error("Take off the flak jacket before wearing improved body armor.");
-  assertCarriedLoadLegal(actor,actor.items.contents,{mode:"addition",system:{...actor.system,bodyArmorType:type},geError:"Reduce the carried load before wearing this bulky armor (five-GE limit)."});
+  if(!armoredVestCompatible({bodyArmorType:type})&&items.some(item=>item.system.kind==="personalVest"&&item.system.vestArmored&&item.system.wearMode==="worn"))throw new Error("Take off the armored vest before wearing heavy or impact body armor.");
+  if(!flakJacketCompatible({bodyArmorType:type})&&items.some(item=>flakJacketItem(item)&&item.system.wearMode==="worn"))throw new Error("Take off the flak jacket before wearing improved body armor.");
+  assertCarriedLoadLegal(actor,items,{mode:"addition",system:{...actor.system,bodyArmorType:type},geError:"Reduce the carried load before wearing this bulky armor (five-GE limit)."});
   const prior=actor.items.get(actor.system.wornArmor);
   if((divingGear(prior)||divingGear(armor))&&actor.system.waterExposure?.mode&&actor.system.waterExposure.mode!=="dry")
     throw new Error("Change diving gear ashore.");
   if(divingGear(armor)&&wornTank(actor.items.contents,actor.system)&&!divingGear(prior))
     throw new Error("Remove the other diving set first.");
   if(prior&&prior.id===armor?.id)throw new Error("This armor is already worn.");
+  const {value,max}=actor.system.bodyArmor;
+  const fields=wornFields(actor.system,{wornArmor:armor?.id??"",bodyArmorType:type,bodyArmor:{value:armor?.system.durability.value??0,max:armor?.system.durability.max??0}});
+  const taken=prior?[{_id:prior.id,fields:["value","max"].map(key=>({path:`system.durability.${key}`,before:prior.system.durability[key],after:actor.system.bodyArmor[key]}))}]:[];
+  const legacy=!prior&&max>0?{name:"Previously recorded body armor",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",system:{personal:true,kind:"personalArmor",armorProtection:actor.system.bodyArmorType||"legacy",ge:0,durability:{value,max}}}:null;
+  return {fields,items:taken,legacy};
+}
+export const armorWornText=(actor,armor)=>`${actor.name}: ${armor?`${armor.name} worn with ${armor.system.durability.value}/${armor.system.durability.max} armor DP`:"body armor removed"}; previous armor condition preserved.`;
+export async function wearPersonalArmor(actor,payload,state,user) {
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change worn armor.");
+  if(state.active)throw new Error("Change worn body armor between encounters.");
+  const armor=payload.itemId?actor.items.get(payload.itemId):null;
+  if(payload.itemId&&(armor?.system.kind!=="personalArmor"||!armor.system.personal||(armor.system.quantity??1)!==1))throw new Error("Choose an individual personal armor record.");
+  const change=armorChange(actor,armor),text=armorWornText(actor,armor);
   // The armor taken off keeps its condition and the character's record changes in one update of the character, read back (#35).
-  const kept={value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max},worn={value:armor?.system.durability.value??0,max:armor?.system.durability.max??0};
-  // Armor recorded on the character without an Item of its own (an older record) first becomes an Item, which an Actor update cannot create.
-  // It is confirmed before the change, and deleted again if the change is not saved, so a repeat never makes a second copy.
-  let legacy=null;
-  if(!prior&&actor.system.bodyArmor.max>0) {
-    const had=new Set(actor.items.map(item=>item.id));
-    let failure=null;try{await actor.createEmbeddedDocuments("Item",[{name:"Previously recorded body armor",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",system:{personal:true,kind:"personalArmor",armorProtection:actor.system.bodyArmorType||"legacy",ge:0,durability:{value:actor.system.bodyArmor.value,max:actor.system.bodyArmor.max}}}]);}catch(error){failure=error??new Error("unknown error");}
-    legacy=actor.items.find(item=>!had.has(item.id)&&item.system.kind==="personalArmor")??null;
-    if(!legacy){const text=reason=>`${actor.name}: the record of the armor being taken off could not be saved (${reason}); nothing changed.`;throw failure?reasonedError(failure,text):new Error(text("its creation was refused"));}
+  if(!change.legacy) {
+    const step={kind:"update",fields:change.fields,items:change.items},values=fields=>Object.fromEntries(fields.map(field=>[field.path,field.after]));
+    await savePerson(actor,{...values(step.fields),...(step.items.length?{items:step.items.map(row=>itemPatch({id:row._id},values(row.fields)))}:{})},()=>stepApplied(step,actor),"the change of body armor");
+    return text;
   }
-  const change=()=>savePerson(actor,{"system.wornArmor":armor?.id??"","system.bodyArmorType":type,"system.bodyArmor":worn,...(prior?{items:[itemPatch(prior,{"system.durability":kept})]}:{})},
-    ()=>(actor.system.wornArmor??"")===(armor?.id??"")&&actor.system.bodyArmorType===type&&actor.system.bodyArmor.value===worn.value&&actor.system.bodyArmor.max===worn.max&&(!prior||(prior.system.durability.value===kept.value&&prior.system.durability.max===kept.max)),"the change of body armor");
-  if(!legacy)await change();
-  else try{await change();}catch(error) {
-    try{await actor.deleteEmbeddedDocuments("Item",[legacy.id]);}catch(caught){console.warn("ballistic-asphalt | previous armor record cleanup failed",caught);}
-    if(!actor.items.get(legacy.id))throw error;
-    throw amendError(error,text=>`${text.replace(/; nothing changed\.$/,".")} A "${legacy.name}" item was added and could not be removed again: the GM deletes it before the armor is changed again.`);
+  // Armor recorded without an Item takes a second write, which an Actor update cannot make: a receipt is saved first
+  // (#965), so an interruption between the two is found and settled instead of leaving a second copy.
+  const operationId=foundry.utils.randomID(20),legacyId=foundry.utils.randomID();
+  const result=await runOperation(actor,{operationId,action:"wearPersonalArmor",requester:user,proposal:{itemId:payload.itemId??""},prepare:()=>({
+    label:"the change of body armor",text,
+    steps:[{id:"legacy",label:"the record of the armor being taken off",kind:"create",items:[{_id:legacyId,...change.legacy}]},
+      {id:"wear",label:"the change of body armor",kind:"update",fields:change.fields,items:change.items}]
+  })});
+  if(result.status==="complete")return text;
+  const what=result.failedStep==="legacy"?"the record of the armor being taken off":"the change of body armor";
+  const failed=reason=>`${actor.name}: ${what} could not be saved (${reason}); nothing changed.`;
+  const error=result.failure?reasonedError(result.failure,failed):new Error(failed(result.failedStep==="legacy"?"its creation was refused":"the update was refused"));
+  if(result.status==="failed")throw error;
+  // The Item is deleted again if the change is not saved, so a repeat never makes a second copy.
+  try{await actor.deleteEmbeddedDocuments("Item",[legacyId]);}catch(caught){console.warn("ballistic-asphalt | previous armor record cleanup failed",caught);}
+  if(!actor.items.get(legacyId)) {
+    await closeUndone(actor,operationId,error.publicMessage??error.message);
+    throw error;
   }
-  return `${actor.name}: ${armor?`${armor.name} worn with ${armor.system.durability.value}/${armor.system.durability.max} armor DP`:"body armor removed"}; previous armor condition preserved.`;
+  throw amendError(error,text=>`${text.replace(/; nothing changed\.$/,".")} A "${change.legacy.name}" item was added and could not be removed again: the GM deletes it before the armor is changed again.`);
 }
 export async function wearFireSuit(actor,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the worn fire suit.");

@@ -173,7 +173,7 @@ class Semaphore {
   constructor(max=1){this.max=max;this.queue=Promise.resolve();}
   add(fn,...args){const run=this.queue.then(()=>fn(...args));this.queue=run.catch(()=>{});return run;}
 }
-let hitIds=0;
+let hitIds=0,operationIds=10000000;
 export function resetGameplay(options={}){
   const hasRuleset=Boolean(options&&typeof options==="object"&&Object.hasOwn(options,"ruleset"));
   const ruleset=hasRuleset?options.ruleset:"classic-2014";
@@ -183,7 +183,7 @@ export function resetGameplay(options={}){
   worldRulesetValue=ruleset;worldRulesetConfigured=rulesetConfigured;worldDeluxeFireTable=deluxeFireTable;
   saved={active:false,id:"",turn:1,phase:1,pending:[],participants:[],...(ruleset!==undefined?{rules:{...legacyRules(),options:{},informationMode:"public",ruleset}}:{})};
   globalThis.CONST={TOKEN_SHAPES:{RECTANGLE:4}};
-  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
+  globalThis.foundry={documents:{RegionDocument},canvas:{placeables:{Token}},data:{fields:{NumberField,AngleField},operators:{ForcedReplacement,ForcedDeletion}},utils:{deepClone:structuredClone,Semaphore,randomID:length=>length===16?`hit${++hitIds}`:length===20?`operation${++operationIds}`:"duel",escapeHTML:value=>value,fromUuidSync:uuid=>documents.get(uuid)}};
   globalThis.game={user:gm,users:{activeGM:gm,get:id=>[gm,owner,observer].find(user=>user.id===id)},actors:new Collection(),settings:{get:(scope,key)=>key==="carriedObstacles"?structuredClone(carried):key==="phaseDebris"?structuredClone(phaseDebris):key==="personalOperations"?structuredClone(operations):key===RULESET_SETTING?worldRulesetValue:key===RULESET_CONFIGURED_SETTING?worldRulesetConfigured:key===DELUXE_FIRE_TABLE_SETTING?worldDeluxeFireTable:saved,set:async(scope,key,value)=>{const text=value===undefined?undefined:JSON.parse(JSON.stringify(value));if(key==="carriedObstacles")carried=text;else if(key==="phaseDebris")phaseDebris=text;else if(key==="personalOperations")operations=text;else if(key===RULESET_SETTING)worldRulesetValue=text;else if(key===RULESET_CONFIGURED_SETTING)worldRulesetConfigured=text;else if(key===DELUXE_FIRE_TABLE_SETTING)worldDeluxeFireTable=text;else saved=text;},register:()=>{}},ballisticAsphalt:{},journal:new Collection()};
   // Foundry's batch over world actors: every id is looked up before anything is saved.
   globalThis.Actor={implementation:{updateDocuments:async updates=>{const rows=updates.map(({_id,...change})=>{const actor=game.actors.get(_id);if(!actor)throw new Error(`No actor ${_id}`);return [actor,change];});for(const [actor,change] of rows)await actor.update(change);return rows.map(([actor])=>actor);}}};

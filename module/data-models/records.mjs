@@ -6,6 +6,7 @@ import {RawLedgerField} from "./ledger-field.mjs";
 import {FUNDS_LEDGER_VERSION,migrateFundsRecord} from "../rules/funds-ledger.mjs";
 import {checkVehicleSave,clearCreatedService} from "../services/record-locks.mjs";
 import {checkActorPointerSave,sanitizeCreatedPointer} from "../services/driver-pointers.mjs";
+import {checkSeatSave,sanitizeCreatedSeats} from "../services/seat-guard.mjs";
 import {INTERIOR_ORDERS} from "../rules/interior-layout.mjs";
 import {ARMOR_RECORD_FACINGS} from "../rules/armor-locations.mjs";
 import {ARMOR_TYPES} from "../rules/armor-types.mjs";
@@ -46,10 +47,12 @@ export class VehicleData extends foundry.abstract.TypeDataModel {
     if((await super._preCreate?.(data,options,user))===false)return false;
     clearCreatedService(this.parent,user);
     sanitizeCreatedPointer(this.parent,user);
+    sanitizeCreatedSeats(this.parent,user);
   }
   async _preUpdate(changes,options,user) {
     if((await super._preUpdate?.(changes,options,user))===false)return false;
     if(checkActorPointerSave(this.parent,changes,options,user)===false)return false;
+    if(checkSeatSave(this.parent,changes,options,user)===false)return false;
     return checkVehicleSave(this.parent,changes,options,user);
   }
   static defineSchema() {

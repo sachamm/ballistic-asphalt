@@ -14,6 +14,8 @@ import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./modul
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
+import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
+import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 let tacticalBar;
@@ -21,6 +23,9 @@ let tacticalBar;
 Hooks.once("init", () => {
   registerGameplay();
   tacticalBar=registerTacticalBar();
+  // Before any window registers its own hooks, so a window that redraws on a change reads a fresh index (#965).
+  registerDriverIndexHooks();
+  workshopCoordinator.registerHooks();
   class FightAwardsMenu extends foundry.applications.api.ApplicationV2 {
     async render(){FightAwards.open();return this;}
   }
