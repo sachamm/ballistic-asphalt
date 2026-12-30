@@ -19,6 +19,13 @@ export const checkItemPresence=(item,dataOrOptions,optionsOrUserId,userId)=>refu
 // VehicleData._preCreate: a non-GM's new vehicle (compendium import, duplicate, Actor.create) starts with an empty
 // service record instead of being refused. The GM's creations, and the system's own, which run on the GM, keep theirs.
 export function clearCreatedService(actor,user) {
+  if(!user?.isGM) {
+    const flags=actor?._source?.flags?.["ballistic-asphalt"];
+    if(flags&&(Object.hasOwn(flags,"operations")||Object.hasOwn(flags,"workshopOpen"))) {
+      const {operations,workshopOpen,...kept}=flags;
+      actor.updateSource({"flags.ballistic-asphalt":new foundry.data.operators.ForcedReplacement(kept)});
+    }
+  }
   const service=createdVehicleService(actor?._source?.system,user);
   if(service) {
     actor.updateSource({"system.service":new foundry.data.operators.ForcedReplacement(service)});
