@@ -80,6 +80,18 @@ test("authenticated access, stale edits, locked structure, and GM reset",async()
   assert.equal((await send(request())).status,"complete");assert.equal(car.items.filter(i=>i.system.kind==="plant").length,1);
 });
 
+test("clearing the rear axle override clears both the saved design and the tire lock",async()=>{
+  car.system.design.rearTires={tire:"standard",steelbelt:true};
+  await command("build",car);
+  assert.equal(car.system.installedTires.rearTires.tire,"standard");
+  const result=await send(request({design:{rearTires:{}}}));
+  assert.equal(result.status,"complete");
+  assert.equal(car.system.design.rearTires.tire,"");
+  assert.equal(car.system.design.rearTires.steelbelt,false);
+  assert.deepEqual(car.system.installedTires.rearTires,{});
+  await command("build",car);
+});
+
 test("a first build can lock the Workshop without losing its answer",async()=>{
   policy="campaign-locked";
   const payload=request(),first=await send(payload);

@@ -5,7 +5,7 @@ import {BODIES,originalConstruction,PLASTIC_CORE} from "../rules/construction.mj
 import {armorRecordWith} from "../rules/record-locks.mjs";
 import {builtArmorTypes} from "../rules/armor-type-change.mjs";
 import {builtTires,checkTireSources} from "../rules/tire-change.mjs";
-import {tireFact,wheelSpecs} from "../rules/tire-fit.mjs";
+import {tireFact,tireType,wheelSpecs} from "../rules/tire-fit.mjs";
 import {tireCondition} from "../rules/tires.mjs";
 import {terrainHandling} from "../rules/conditions.mjs";
 import {afloat,waterPerformance} from "../rules/amphibious.mjs";
@@ -72,6 +72,9 @@ export function workshopDesign(system,patch={}) {
     if(!valid)throw new Error("Choose a valid Workshop design field and value.");
   }
   const design={...system.design,...patch};
+  // rearTires is a SchemaField. A request to clear the axle override must write its
+  // empty tire and every false option, otherwise a recursive update retains old values.
+  if(patch.rearTires)design.rearTires=tireType(patch.rearTires.tire?patch.rearTires:null);
   if(!Object.hasOwn(BODIES,design.body))throw new Error("Choose a vehicle body.");
   if(design.hitch&&!Object.hasOwn(TRAILER_HITCHES,design.hitch))throw new Error("Choose a trailer hitch.");
   if(design.sidecar&&!Object.hasOwn(SIDECAR_FRAMES,design.sidecar))throw new Error("Choose a sidecar frame.");
