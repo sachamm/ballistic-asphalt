@@ -245,6 +245,7 @@ function assertPointerParity(file, source) {
       ["on", "display", "globalpointermove", "event=>this.#move(display,event)"],
       ["on", "display", "pointerup", "event=>this.#end(event)"],
       ["on", "display", "pointerupoutside", "event=>this.#end(event)"],
+      ["on", "win", "pointerup", "({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();}"],
       ["on", "win", "pointercancel", "({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();}"]);
   }
   assert.deepEqual(listeners, expected, file + ": unreviewed pointer listener or missing keyboard pair");

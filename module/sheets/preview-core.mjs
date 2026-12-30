@@ -82,8 +82,11 @@ export function filterVisibleDrawings(drawings,viewer,options={}) {
 // rules to wrapper records and plain region snapshots.
 function isRegionRecordAccessible(record,viewer,checkAvailable) {
   if(typeof record.toObject==="function") {
-    if(!checkAvailable(record,viewer,false))return false;
+    // In Foundry v14 RegionDocument.visible only tests Observer ownership.
+    if(record.hidden===true||record.viewerVisible===false)return false;
+    return checkAvailable(record,viewer,false);
   } else {
+    if(isRecordFlagHidden(record))return false;
     const access=record.ownership?.[viewer?.id];
     if(record.visibility===1||(typeof access==="number"&&access<=0))return false;
     if(record.visibility===3) {
@@ -101,10 +104,8 @@ function isRegionRecordAccessible(record,viewer,checkAvailable) {
 export function isRegionVisibleToViewer(region,viewer,{availableTo:checkAvailable=availableTo,regionById}={}) {
   if(!region||typeof region!=="object")return false;
   if(isViewerGm(viewer))return true;
-  if(isRecordFlagHidden(region))return false;
-  const target=region.region&&typeof region.region==="object"?region.region:region;
-  if(target!==region&&isRecordFlagHidden(target))return false;
   if(!isRegionRecordAccessible(region,viewer,checkAvailable))return false;
+  const target=region.region&&typeof region.region==="object"?region.region:region;
   if(target!==region&&!isRegionRecordAccessible(target,viewer,checkAvailable))return false;
   if(isReferencedEntityHidden([region.uuid,region.id,target.uuid,target.id],viewer,regionById,(entry,v)=>isRegionVisibleToViewer(entry,v,{availableTo:checkAvailable})))return false;
   return true;

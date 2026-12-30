@@ -68,6 +68,20 @@ function minimalMoveSnapshot(overrides={}) {
   };
 }
 
+test("v14 RegionDocument.visible reports Observer permission even for player-visible terrain (#980)",()=>{
+  const doc=(visibility,options={})=>{
+    const source={visibility,ownership:{default:0},...options};
+    return {...source,visible:false,toObject:()=>source,testUserPermission:()=>false};
+  };
+  const accessible=[doc(0),doc(2),doc(4)];
+  const denied=[doc(1),doc(3),doc(2,{hidden:true}),doc(4,{ownership:{default:0,p1:0}}),doc(2,{viewerVisible:false})];
+  const regions=[...accessible,...denied];
+  assert.deepEqual(filterVisibleRegions(regions,PLAYER),accessible);
+  assert.deepEqual(filterVisibleRegions(regions.map(region=>({region})),PLAYER).map(row=>row.region),accessible);
+  assert.equal(isRegionVisibleToViewer({visibility:2,visible:false},PLAYER),false);
+  assert.equal(isRegionVisibleToViewer({region:doc(2),visible:false},PLAYER),false);
+});
+
 test("gather-time filtering removes hidden Tokens, Drawings, road zones, Regions (honoring availableTo), movement obstacles, pushes, and participants for non-GMs",()=>{
   const visibleToken={id:"t1",uuid:"Scene.s1.Token.t1",name:"Roadster",hidden:false,x:100,y:200};
   const hiddenToken={id:"t2",uuid:"Scene.s1.Token.t2",name:"Ambush Van",hidden:true,x:350,y:420};

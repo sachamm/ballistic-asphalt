@@ -387,6 +387,9 @@ export class CanvasGizmo {
     this.lod.hold();
     const {x,y}=event.getLocalPosition(canvas.controls),scope=new DomBindingScope(),win=this.win??globalThis.window;
     this.gesture={pointerId:event.pointerId,display,handle,start:{x,y},draft:null,scope,area:display.hitArea,onChange:this.onChange};
+    // Foundry v14's PIXI dispatches in window capture. #release removes this bubble listener
+    // unless PIXI missed the release (e.g. the last mouse button came up over HTML).
+    scope.on(win,"pointerup",({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();});
     // PIXI does not pass on a pointer the browser takes back.
     scope.on(win,"pointercancel",({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();});
     scope.on(win,"blur",()=>this.cancel());

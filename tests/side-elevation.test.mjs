@@ -84,8 +84,9 @@ function setup({isGM=false,speed=20,turnState={},type="vehicle",pedestrian,body=
   const scene={id:"s",grid:{size:100,distance:15},walls:{contents:walls},regions:{get:id=>regions.get(id),get contents(){return [...regions.values()];}}};
   const token={id:"t",uuid:"Scene.s.Token.t",parent:scene,elevation:0,toObject(){return {elevation:this.elevation,level:null};}};
   const actor={type,system:type==="vehicle"?{speed,design:{body},turnState}:{pedestrian}};
-  const place=(id,terrain,[x,y,width,height],{hidden=false,elevation={bottom:null,top:null}}={})=>regions.set(id,{id,hidden,ownership:{},testUserPermission:()=>true,
-    toObject:()=>({_id:id,name:"Secret "+id,hidden,ownership:{},elevation,shapes:[{type:"rectangle",x:x*100,y:y*100,width:width*100,height:height*100}],
+  const place=(id,terrain,[x,y,width,height],{hidden=false,visibility=0,ownership={default:0},elevation={bottom:null,top:null}}={})=>regions.set(id,{
+    id,hidden,visibility,ownership,visible:false,testUserPermission:()=>false,
+    toObject:()=>({_id:id,name:"Secret "+id,hidden,visibility,ownership,elevation,shapes:[{type:"rectangle",x:x*100,y:y*100,width:width*100,height:height*100}],
       flags:{"ballistic-asphalt":{terrain}}})});
   const wall=(id,y,dir=1,height=1,[left,right]=[2,4])=>walls.push({id,toObject:()=>({_id:id,c:[left*100,y*100,right*100,y*100],dir,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}})});
   const input=(rotation=0)=>sideElevationInput({token,actor,user,state:{active:true,id:"e",turn:2,phase:1,rules:{ruleset}},shape:{pose:{x:3,y:5,rotation},length:1,width:.5,scale:100}});
@@ -156,6 +157,19 @@ test("a ceiling without a top is drawn and gives its height (#980)",()=>{
   checkDrawing(drawn);
   assert.ok(drawn.shapes.some(({role})=>role==="danger"),JSON.stringify(drawn.shapes));
   assert.deepEqual(said(drawn).map(line=>line.split(":")[0]),["Ceiling, 20 ft up"]);
+});
+
+test("side elevation includes public v14 Regions for a player without Observer permission (#980)",()=>{
+  const {place,input}=setup();
+  const water=(id,options)=>place(id,{kind:"water",depthFeet:2},[2,3,2,1],options);
+  water("layer",{visibility:0});
+  water("always",{visibility:2});
+  water("unlocked",{visibility:4});
+  water("gm",{visibility:1});
+  water("observer",{visibility:3});
+  water("hidden",{visibility:2,hidden:true});
+  water("denied",{visibility:4,ownership:{default:0,p:0}});
+  assert.deepEqual(input().features.map(row=>row.id).sort(),["always","layer","unlocked"]);
 });
 
 test("a player is told nothing of a Region they may not see or an edge their vehicle is not already over, and no names",()=>{
