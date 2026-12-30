@@ -64,3 +64,18 @@ test("the arena can start only when it is on view, whole and accepted by the enc
   for(const extra of [{viewed:false,launcher:null},{missing:["Slate"]},{lost:1},{running:true},{launcher:{canStart:false,refusals:[{text:"No."}]}}]){const arena=view(extra);assert.equal(arena.canStart,false);assert.ok(arena.reason);}
   assert.equal(view({missing:["Slate"]}).mayRestore,true);assert.equal(view({missing:["Slate"],running:true}).mayRestore,false);
 });
+
+test("the window shares the encounter launcher's checks, so a vehicle that doesn't match its build isn't called ready",async()=>{
+  class Base {static DEFAULT_OPTIONS={};rendered=true;}
+  const before={foundry:globalThis.foundry,canvas:globalThis.canvas};
+  globalThis.foundry={...before.foundry,applications:{api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class}}};
+  try {
+    await make();const [scene]=scenes;game.user=gm;game.i18n={localize:key=>key,format:(key,data)=>`${key} ${JSON.stringify(data)}`};
+    for(const token of scene.tokens.contents)token.actor=game.actors.find(actor=>actor.id===token.actorId);
+    globalThis.canvas={...before.canvas,scene};
+    const {PracticeSetup}=await import("../module/sheets/practice-setup.mjs"),app=new PracticeSetup();
+    const ready=app._arena();assert.deepEqual(ready.notes,[]);assert.equal(ready.canStart,true);
+    const car=scene.tokens.contents[0].actor;car.system.armorTypes={...car.system.armorTypes,body:car.system.armorTypes?.body==="fireproof"?"ablative":"fireproof"};
+    const blocked=app._arena();assert.equal(blocked.canStart,false);assert.ok(blocked.notes.some(note=>note.startsWith(car.name)),blocked.notes.join());
+  } finally {for(const [key,value] of Object.entries(before))if(value===undefined)delete globalThis[key];else globalThis[key]=value;}
+});

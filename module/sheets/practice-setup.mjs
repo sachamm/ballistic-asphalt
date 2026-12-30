@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The GM's practice window (UI/UX Workbench spec §7.5): makes a duel, says what it still needs, and starts it.
 import {DEFAULT_PRACTICE_DESIGN,stockDesignChoices} from "../data/stock-designs.mjs";
-import {encounter,requestAction,requestGmQueryResult,startEncounterAdmission} from "../services/gameplay.mjs";
+import {encounter,requestAction,requestGmQueryResult} from "../services/gameplay.mjs";
 import {practiceScenes,practiceState} from "../services/practice.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {applyPracticeRequestState,practiceRequestState,resetPracticeRequestState,runPracticeRequest} from "./practice-request.mjs";
 import {HookRegistry} from "./sheet-lifecycle.mjs";
+import {launcherInput} from "./tactical-bar-context.mjs";
 import {buildInactiveLauncherContext} from "./tactical-bar-vm.mjs";
 import {practiceArena} from "./view-models/practice-vm.mjs";
 const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
@@ -57,7 +58,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
     const all=practiceScenes(),scene=all.find(entry=>this._viewed(entry.id))??all.at(-1);
     if(!scene)return null;
     const {vehicles,missing,lost}=practiceState(scene),state=encounter(),viewed=this._viewed(scene.id);
-    const launcher=viewed&&!state.active?buildInactiveLauncherContext({state,user:game.user,scene,candidates:startEncounterAdmission({scene,state}).candidates,actors:game.actors.contents}):null;
+    const launcher=viewed&&!state.active?buildInactiveLauncherContext({state,user:game.user,scene,...launcherInput(scene,new Map(game.actors.contents.map(actor=>[actor.id,actor])))}):null;
     return practiceArena({t,scene:{id:scene.id,name:scene.name},viewed,running:state.active===true,lost,launcher,missing:missing.map(vehicle=>vehicle.name),vehicles:vehicles.map(({uuid,name})=>({uuid,name}))});
   }
   async _prepareContext(options) {
@@ -76,7 +77,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
     applyPracticeRequestState(this.element,practiceRequestState(this));
     if(this._lifecycleHooks&&!this._lifecycleHooks.disposed)return;
     const hooks=this._lifecycleHooks=new HookRegistry({doc:this.element?.ownerDocument}),refresh=()=>this._refresh();
-    hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged","createToken","deleteToken","deleteActor","updateScene","deleteScene","canvasReady","userConnected"],refresh,{coalesce:true});
+    hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged","createToken","deleteToken","updateActor","deleteActor","createItem","updateItem","deleteItem","updateScene","deleteScene","canvasReady","userConnected"],refresh,{coalesce:true});
   }
   _onClose(options) {
     super._onClose(options);
