@@ -207,13 +207,13 @@ polyRegion(gorge, "Upper creek deep channel", [
   [2180, 0], [2620, 0], [2726, 660], [2317, 660]
 ], {kind: "water", depthFeet: 4}, "#1e3a5f");
 polyRegion(gorge, "Mid creek deep channel", [
-  [2388, 1000], [2780, 1000], [2820, 1250], [2680, 1880], [2300, 1880], [2440, 1250]
+  [2388, 1000], [2780, 1000], [2820, 1250], [2693, 1820], [2313, 1820], [2440, 1250]
 ], {kind: "water", depthFeet: 4}, "#1e3a5f");
 polyRegion(gorge, "Lower creek deep channel", [
-  [2189, 2380], [2569, 2380], [2520, 2600], [2780, 4000], [2400, 4000], [2140, 2600]
+  [2158, 2520], [2538, 2520], [2520, 2600], [2780, 4000], [2400, 4000], [2140, 2600]
 ], {kind: "water", depthFeet: 4}, "#1e3a5f");
 rectRegion(gorge, "North shallow ford", 2280, 660, 540, 340, {kind: "water", depthFeet: 1}, "#38bdf8");
-rectRegion(gorge, "Central shallow ford", 2150, 1880, 610, 500, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(gorge, "Central shallow ford", 2120, 1820, 660, 700, {kind: "water", depthFeet: 1}, "#38bdf8");
 solidRect(gorge, "West timber mill", 420, 520, 640, 360, {...heavy, dp: 40, heightFeet: 16}, "#785a3a", 20);
 solidRect(gorge, "East logging cabin", 4020, 500, 580, 340, {...heavy, dp: 40, heightFeet: 16}, "#785a3a", 20);
 rectRegion(gorge, "SW logpile rubble", 980, 2860, 620, 380, {kind: "rubble"}, "#92400e");

@@ -69,7 +69,11 @@ const ramp = {kind: "ramp", angle: 20};
 
 // 1. Canalfront Boulevard (city, 7000×3500 = 140"×70", 6 spawns, outward edge: 2 drops)
 const canal = base("m-city-canal-boulevard", "Canalfront Boulevard", "city", "road");
-rectRegion(canal, "Canal deep water", 0, 2820, W, 680, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(canal, "West canal cove", 0, 2820, 1000, 480, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(canal, "West-center canal basin", 1820, 2820, 1270, 480, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(canal, "East-center canal basin", 3910, 2820, 1270, 480, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(canal, "East canal cove", 6000, 2820, 1000, 480, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(canal, "South canal channel", 0, 3300, W, 200, {kind: "water", depthFeet: 12}, "#163f63");
 rectRegion(canal, "Canal quayside shoulder", 0, 2640, W, 180, {kind: "shoulder"}, "#64748b");
 // Three concrete loading piers jutting south into deep canal water
 edgeWall(canal, 0, 2820, 1000, 2820, 1, 2);
@@ -191,8 +195,8 @@ solidRect(saltflat, "NW mesa spine", 780, 220, 1320, 480, {...heavy, dp: 120, he
 solidRect(saltflat, "NE mesa spine", 4900, 220, 1320, 480, {...heavy, dp: 120, heightFeet: 42}, "#9a3412", 20);
 solidRect(saltflat, "SW mesa spine", 1420, 2760, 1360, 500, {...heavy, dp: 120, heightFeet: 42}, "#9a3412", 20);
 solidRect(saltflat, "SE mesa spine", 4220, 2760, 1360, 500, {...heavy, dp: 120, heightFeet: 42}, "#9a3412", 20);
-rectRegion(saltflat, "West dry sinkhole ditch", 1860, 2200, 740, 80, {kind: "ditch", widthFeet: 12, hasRamp: false}, "#835c38");
-rectRegion(saltflat, "East dry sinkhole ditch", 4400, 2200, 740, 80, {kind: "ditch", widthFeet: 12, hasRamp: false}, "#835c38");
+rectRegion(saltflat, "West dry sinkhole ditch", 1860, 2220, 740, 40, {kind: "ditch", widthFeet: 12, hasRamp: false}, "#835c38");
+rectRegion(saltflat, "East dry sinkhole ditch", 4400, 2220, 740, 40, {kind: "ditch", widthFeet: 12, hasRamp: false}, "#835c38");
 rectRegion(saltflat, "North scree rubble", 3120, 760, 760, 440, {kind: "rubble"}, "#78716c");
 rectRegion(saltflat, "South scree rubble", 3120, 2720, 760, 440, {kind: "rubble"}, "#78716c");
 saltflat.spawns = [

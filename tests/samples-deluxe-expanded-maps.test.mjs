@@ -233,3 +233,43 @@ test("grid.size 50 ultra-large scenes convert pixels to exact inches via tableto
   assert.equal(regions[0].points[2].x, (x + width) / 50);
   assert.equal(regions[0].points[2].y, (y + height) / 50);
 });
+
+test("R1-5 maps keep paved piers/shoulders dry and gravel crossings clear of deep water", () => {
+  for (const map of DELUXE_EXPANDED_MAPS.filter(m => R15_TIERS.includes(m.sizeTier))) {
+    const scale = map.grid.size;
+    const sources = map.regions.map((r, i) => ({
+      id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
+    })).filter(r => r.terrain);
+    const {regions} = sceneTerrainRegions(sources, scale);
+    const water = regions.filter(r => r.kind === "water");
+    const dryLand = regions.filter(r => ["paved", "shoulder"].includes(r.kind));
+    const gravel = regions.filter(r => r.kind === "gravel");
+    for (const w of water) {
+      for (const l of dryLand) {
+        assert.equal(polygonsOverlapInterior(w.points, l.points), false, `${map.key}: ${l.name} must not overlap water ${w.name}`);
+      }
+      if (w.depthFeet > 1) {
+        for (const g of gravel) {
+          assert.equal(polygonsOverlapInterior(w.points, g.points), false, `${map.key}: ${g.name} must not overlap deep water ${w.name}`);
+        }
+      }
+    }
+  }
+  const canal = DELUXE_MAP_BY_KEY["m-city-canal-boulevard"];
+  const cScale = canal.grid.size;
+  const cSources = canal.regions.map((r, i) => ({
+    id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
+  })).filter(r => r.terrain);
+  const {regions: cRegions} = sceneTerrainRegions(cSources, cScale);
+  const cWater = cRegions.filter(r => r.kind === "water");
+  for (const px of [1410, 3500, 5590]) {
+    const pt = {x: px / cScale, y: 3060 / cScale};
+    assert.deepEqual(cWater.filter(w => pointInPolygon(pt, w.points)), [], `canal pier center (${px}, 3060) must be dry`);
+  }
+  for (const [wx, wy] of [[500, 3060], [2450, 3060], [3500, 3400]]) {
+    const pt = {x: wx / cScale, y: wy / cScale};
+    const hits = cWater.filter(w => pointInPolygon(pt, w.points));
+    assert.equal(hits.length, 1, `canal water (${wx}, ${wy}) must match one water region`);
+    assert.equal(hits[0].depthFeet, 12, `canal water (${wx}, ${wy}) must be 12 ft deep`);
+  }
+});

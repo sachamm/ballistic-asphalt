@@ -108,7 +108,7 @@ sectorNine.scenario = {
     "All thirty-two surrounding commercial buildings are collapsible (3–4 breaches)."
   ],
   tacticalNotes: [
-    "Wide 560 px avenues comfortably fit convoy formations. Interior block cross-alleys break sight lines against heavy sniper builds."
+    "Wide 11-inch avenues comfortably fit convoy formations. Interior block cross-alleys break sight lines against heavy sniper builds."
   ]
 };
 
@@ -224,14 +224,14 @@ riverlands.spawns = [
   {id: "sw-2", x: 640, y: 5420, rotation: 90},
   {id: "se-2", x: 5760, y: 5420, rotation: 270}
 ];
-riverlands.summary = "Wide curved deep rivers flank a sprawling central frontier island linked by twin shallow cobblestone fords, dry gravel dikes, and fortified outpost bunkers.";
+riverlands.summary = "Wide curved deep river oxbows flank a sprawling central frontier basin crossed by twin shallow cobblestone fords, dry north and south gravel trails, and fortified outpost bunkers.";
 riverlands.scenario = {
-  brief: "Eight off-road scouts and hovercraft fight over two concrete relay bunkers perched on the central island.",
+  brief: "Eight off-road scouts and hovercraft fight over two concrete relay bunkers anchored in the central basin between the curved river channels.",
   objectives: [
     "Control the central gravel ridge (x 2160–4240, y 3000–3400) uncontested at end of turns 12, 14, and 16."
   ],
   tacticalNotes: [
-    "Amphibious and hover vehicles cross the 4-ft deep channels freely; wheeled vehicles must push through the north/south dikes or shallow fords."
+    "Amphibious and hover vehicles cross the 4-ft deep oxbow channels freely; wheeled vehicles bypass along the open north/south gravel trails or push through the twin shallow flank fords."
   ]
 };
 
