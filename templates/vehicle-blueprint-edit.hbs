@@ -5,6 +5,7 @@
   <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
   <header class="ba-blueprint__head">
     <h2 id="{{sheetId}}-builder-title">{{name}}</h2><p>{{summary}}</p>
+    <span class="ba-badge ba-badge--info" data-ruleset-badge title="{{ruleset.title}}">{{ruleset.label}}</span>
     <span class="ba-badge ba-badge--info">{{localize 'BA.Blueprint.Builder.Draft'}}</span>
     {{#if locked}}<p>{{localize 'BA.Blueprint.Builder.Locked'}}</p>{{/if}}
   </header>

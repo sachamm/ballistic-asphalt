@@ -21,11 +21,16 @@ import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {VehicleBlueprintSheet} from "./module/sheets/vehicle-blueprint.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
-import {registerSampleWorldSettings,runSampleLibraryMenu,seedWorldSamples} from "./module/services/world-samples.mjs";
+import {isRulesetConfigured} from "./module/services/ruleset.mjs";
+import {SAMPLES_SEEDED_SETTING,registerSampleWorldSettings,runSampleLibraryMenu,seedWorldSamples} from "./module/services/world-samples.mjs";
 import {applyDefaultSceneGrid,registerQuarterInchGridStyle} from "./module/services/quarter-inch-grid.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 let tacticalBar;
+
+const seedSamples=()=>seedWorldSamples({getEncounter:encounter}).catch(error=>console.error("ballistic-asphalt | world sample seeding failed",error));
+// A GM can dismiss the first prompt and finish the same choice from the settings menu.
+const deferredSeed=()=>!isRulesetConfigured()&&!game.settings.get(SYSTEM_ID,SAMPLES_SEEDED_SETTING)?seedSamples:null;
 
 Hooks.once("init", () => {
   registerGameplay();
@@ -43,7 +48,7 @@ Hooks.once("init", () => {
     async render(){await runSampleLibraryMenu({getEncounter:encounter});return this;}
   }
   class RulesetMenu extends foundry.applications.api.ApplicationV2 {
-    async render(){RulesetSetup.open();return this;}
+    async render(){RulesetSetup.open({onConfigured:deferredSeed()});return this;}
   }
   game.settings.registerMenu(SYSTEM_ID,"rulesetManager",{name:"BA.Ruleset.MenuName",label:"BA.Ruleset.MenuLabel",hint:"BA.Ruleset.MenuHint",icon:"fa-solid fa-scale-balanced",type:RulesetMenu,restricted:true});
   game.settings.registerMenu(SYSTEM_ID,"practice",{name:"Practice duel",label:"Create practice scene",hint:"Create two original vehicles, drivers and an arena in this world.",icon:"fa-solid fa-car-burst",type:PracticeSetup,restricted:true});
@@ -75,9 +80,9 @@ Hooks.once("init", () => {
 Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region),openTacticalBar:()=>tacticalBar.showBar(),seedWorldSamples:options=>seedWorldSamples({...options,getEncounter:encounter})};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
-  seedWorldSamples({getEncounter:encounter}).catch(error=>console.error("ballistic-asphalt | world sample seeding failed",error));
-  // A world that has not chosen its rules edition asks the active GM (#828).
-  maybeOpenRulesetSetup();
+  const onConfigured=deferredSeed();
+  if(!onConfigured)void seedSamples();
+  maybeOpenRulesetSetup({onConfigured});
 });
 // The edition's fields on the settings form follow the encounter and a choice made in its own window.
 Hooks.on("renderSettingsConfig",(app,element)=>syncRulesetSettings(element));

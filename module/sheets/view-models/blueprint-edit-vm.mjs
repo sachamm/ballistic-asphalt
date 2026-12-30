@@ -16,6 +16,8 @@ import {isDragster} from "../../rules/drag-racing.mjs";
 import {boatDesignerChoices,watercraftDesignerChoices,isBoatHull,isWatercraftFrame,BOAT_PLANT_NAMES} from "../../rules/boats.mjs";
 import {hoverDesignerChoices,isHoverBody} from "../../rules/hovercraft.mjs";
 import {helicopterDesignerChoices,isHelicopterBody,isGrasshopperEligibleBody,GRASSHOPPER_SPEC} from "../../rules/helicopters.mjs";
+import {bodyOffered,rulesetBadge} from "../ruleset-view.mjs";
+import {constructionFamily} from "../../rules/vehicles.mjs";
 import {allowedFamilies} from "../../rules/publications.mjs";
 import {isDeluxeRuleset} from "../../rules/ruleset.mjs";
 import {isDeluxeSemiTrailer} from "../../rules/deluxe/construction-heavy.mjs";
@@ -45,10 +47,9 @@ function choices(d,ruleset){
 
 export function designFields({system,access,publications,ruleset,t}) {
   const d=system.design,{body}=d,family=blueprintFamily(body),allowed=allowedFamilies(publications,ruleset);
-  const families=new Set([...allowed,...(allowed.has("trailer")?["carTrailer"]:[]),...(allowed.has("tractor")?["bigRig"]:[])]);
   const list=[],c=choices(d,ruleset),deluxe=isDeluxeRuleset(ruleset);
-  const bodies=Object.keys(BODIES).filter(key=>key===body||families.has(blueprintFamily(key))&&
-    (!deluxe||!isSemiTrailer(key)||isDeluxeSemiTrailer(key)));
+  const bodies=Object.keys(BODIES).filter(key=>deluxe?bodyOffered(key,{ruleset,families:allowed,publications,saved:body}):
+    key===body||allowed.has(constructionFamily(key)));
   const field=(key,opts={},step=2,fixed=true)=>list.push({key,step,label:t(B+"Field."+key),
     locked:fixed&&!access.canEditStructure,value:d[key]??0,...opts});
   function select(key,values,step=2,fixed=true,label=v=>title(t,v),fallback=""){
@@ -204,7 +205,7 @@ export function blueprintEditView(input){
   }));
   const problems=errors.map(message=>({message,...(message===input.reservationError
     ?{step:4,target:boards[0].cells[0]?.key+"-max"}:problemTarget(message,fields,boards,bays))}));
-  return {sheetId,name,steps,heading:selected.label,step,dirty,busy,readOnly,blocked,recovery,
+  return {sheetId,name,ruleset:rulesetBadge(ruleset),steps,heading:selected.label,step,dirty,busy,readOnly,blocked,recovery,
     status:input.status,failed:input.failed,locked:access.originalConstructionLocked,
     summary:t(L+"Summary",{family:t(L+"Family."+vm.family),body:bodyDisplayName(vm.body)}),
     fields:fields.filter(row=>row.step===step),armor:step===4,equipment:step===5,crew:step===3,validate:step===6,

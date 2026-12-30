@@ -5,6 +5,7 @@
   <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
   <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
   <header class="ba-blueprint__head"><h2 id="{{sheetId}}-view-heading">{{name}}</h2><p>{{summary}}</p>
+    <span class="ba-badge ba-badge--info" data-ruleset-badge title="{{ruleset.title}}">{{ruleset.label}}</span>
     <span class="ba-badge ba-badge--{{workshop.badge}}">{{workshop.text}}</span>
     <div class="ba-blueprint__actions">
       {{#if editLabel}}<button type="button" class="ba-btn" id="{{sheetId}}-edit-build" data-action="editBuild" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{editLabel}}</button>{{/if}}

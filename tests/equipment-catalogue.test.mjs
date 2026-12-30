@@ -3,7 +3,7 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {resetGameplay,driver,documents,owner,gm,observer,command,token,vehicle,scene} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,setRuleset,driver,documents,owner,gm,observer,command,token,vehicle,scene} from "./support/gameplay-fixture.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {personalTerms} from "../module/data/also-called.mjs";
 import {PUBLICATIONS,presetAllowed} from "../module/rules/publications.mjs";
@@ -116,6 +116,26 @@ test("choosing and adding sends the chosen entry, its options and its place to t
   assert.deepEqual(sent,[{uuid:actor.uuid,presetKey:GRENADE,destinationId:"carried",options:{grenadeDelay:1},label:PERSONAL_PRESETS[GRENADE].name}]);
   await press(app,"chooseTab",{tabId:"armor-protection"});assert.deepEqual(redraws.at(-1),["tabs","results","footer"]);assert.equal(app.context.tab,"armor-protection");
   await app.close();assert.equal(app.coordinator.targetUuid,"");
+});
+
+test("the Catalogue keeps a Deluxe zero-second timer through Add and rechecks the minimum in Classic",async()=>{
+  setRuleset("deluxe-1985");
+  const {app,sent}=await openOn(driver("Pat"));
+  await press(app,"choosePreset",{presetKey:GRENADE});
+  const delays=()=>app.context.cards.find(card=>card.fuse).fuse.delays;
+  assert.deepEqual(delays().map(row=>row.value),[0,1,2,3,4,5]);
+  app.element=Object.assign(new EventTarget(),{dataset:{catalogueOption:"delay"},value:"0",ownerDocument:{activeElement:null,defaultView:{}},
+    contains:()=>false,querySelector:()=>null,querySelectorAll:()=>[]});
+  await app._onRender(app.context,{});
+  app.element.dispatchEvent(new Event("change"));await new Promise(setImmediate);
+  assert.deepEqual(delays().find(row=>row.selected),{value:0,label:"0 seconds",selected:true});
+  press(app,"addChosen");assert.deepEqual(sent[0].options,{grenadeDelay:0});
+  setRuleset("classic-2014");
+  press(app,"addChosen");assert.deepEqual(sent[1].options,{grenadeDelay:1});
+  await app.render();
+  assert.deepEqual(delays().map(row=>row.value),[1,2,3,4,5]);
+  assert.equal(delays().find(row=>row.selected).label,"1 second");
+  await app.close();
 });
 
 test("closing gives the focus back, also to a button that was redrawn meanwhile",async()=>{

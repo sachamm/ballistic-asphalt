@@ -143,6 +143,38 @@ test("the audit reports only what the change does, and a record it cannot work o
   assert.equal(rulesetImpact([],DELUXE_RULESET).compatible,true);
 });
 
+// Exercise the actual ready hook. Stop at the seeder's Foundry availability check before it creates any documents.
+test("ready defers only the first seed, which runs after the GM saves the selected edition",async context=>{
+  let ready;
+  Hooks.once=(event,fn)=>{if(event==="ready")ready=fn;};
+  foundry.abstract={TypeDataModel:class {}};
+  foundry.data.fields.AnyField=class {};
+  foundry.applications.sheets={ActorSheetV2:Base,ItemSheetV2:Base};
+  await import("../ballistic-asphalt.mjs");
+  const renders=context.mock.method(Base.prototype,"render");
+  const seeds=[];
+  const previous=Object.getOwnPropertyDescriptor(globalThis,"Folder");
+  context.after(()=>{if(previous)Object.defineProperty(globalThis,"Folder",previous);else delete globalThis.Folder;});
+  Object.defineProperty(globalThis,"Folder",{configurable:true,get(){
+    seeds.push([stored(RULESET_SETTING),stored(RULESET_CONFIGURED_SETTING)]);return null;
+  }});
+  async function launch(configured,seeded){
+    world({rulesetConfigured:configured});
+    const get=game.settings.get;
+    game.settings.get=(scope,key)=>key==="samplesSeeded"?seeded:get(scope,key);
+    ready();await new Promise(setImmediate);
+  }
+  await launch(false,"");
+  const app=renders.mock.calls.at(-1).this;
+  await app._prepareContext({});await select(app,CLASSIC_RULESET);
+  assert.deepEqual(seeds,[]);
+  await apply.call(app);await new Promise(setImmediate);
+  assert.deepEqual(seeds,[[CLASSIC_RULESET,true]]);
+  await launch(true,"");
+  await launch(false,"skipped-existing");
+  assert.deepEqual(seeds,[[CLASSIC_RULESET,true],[DELUXE_RULESET,true],[DELUXE_RULESET,false]]);
+});
+
 // --- Applying ---------------------------------------------------------------------------------------------------------
 test("applying saves the edition once, marks the world as chosen and closes the window",async()=>{
   unchosen();
@@ -203,7 +235,6 @@ test("a change made in the window replaces what an open settings form shows",()=
 test("the entry point registers the GM's menu, asks on ready and keeps the settings form in step",()=>{
   const entry=read("ballistic-asphalt.mjs");
   assert.match(entry,/registerMenu\(SYSTEM_ID,"rulesetManager",\{[^}]*restricted:true\}/);
-  assert.match(entry.slice(entry.indexOf('Hooks.once("ready"')),/maybeOpenRulesetSetup\(\)/);
   assert.match(entry,/Hooks\.on\("renderSettingsConfig",/);
   for(const key of ["MenuName","MenuLabel","MenuHint"])assert.ok(t(key).length>0);
   assert.match(read("scripts/check-foundry.mjs"),/ruleset-setup\.hbs/);
