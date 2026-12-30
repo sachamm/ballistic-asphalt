@@ -118,6 +118,14 @@ test("choosing and adding sends the chosen entry, its options and its place to t
   await app.close();assert.equal(app.coordinator.targetUuid,"");
 });
 
+test("closing gives the focus back, also to a button that was redrawn meanwhile",async()=>{
+  const {EquipmentCatalogueApp}=await load(),actor=driver("Pat"),focused=[],button=(name,isConnected)=>({id:"add",isConnected,focus(){focused.push(name);}});
+  globalThis.game.user=owner;
+  const page={getElementById:id=>id==="add"?button("new",true):null};
+  for(const opener of [button("same",true),button("gone",false)]){const app=EquipmentCatalogueApp.open(actor,{opener:Object.assign(opener,{ownerDocument:page})});await new Promise(setImmediate);await app.close();}
+  assert.deepEqual(focused,["same","new"]);
+});
+
 test("a viewer browses without adding, a stranger gets no name, and an encounter locks the loadout",async()=>{
   const actor=driver("Pat");
   let {app}=await openOn(actor,observer);assert.equal(app.context.target.state,"observer");await app.close();

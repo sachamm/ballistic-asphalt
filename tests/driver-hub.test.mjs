@@ -62,6 +62,7 @@ class Base {
   async render(options={}){this.redraws.push(options.parts??"all");return this;}
   async submit(){this.submits++;}
   async close(){this.rendered=false;return this;}
+  _toggleDisabled(disabled){for(const control of this.element.controls)control.disabled=disabled;}
 }
 globalThis.foundry??={};
 foundry.applications={api:{ApplicationV2:Base,HandlebarsApplicationMixin:Class=>Class,DialogV2:{}},sheets:{ActorSheetV2:Base,ItemSheetV2:Base},instances:new Map()};
@@ -110,6 +111,14 @@ test("losing edit rights drops drafts and private parts at once; losing sight cl
   assert.equal(app._recordDrafts,undefined);assert.equal(app._controlValues,undefined);assert.equal(app.element.hidden[0].removed,true);assert.deepEqual(app.redraws,["all"]);assert.equal(app.rendered,true);
   level.now=0;app._checkAccess();await new Promise(setImmediate);
   assert.equal(app.rendered,false);assert.equal(app.submits,0);
+});
+
+test("a viewer who can't edit can still change tabs and open a listed record",()=>{
+  const app=hubOf(driver("Pat"),observer),button=action=>({action,disabled:false});
+  app.element.controls=["chooseHubTab","openHubRecord","unlinkRecord"].map(button);
+  app.element.querySelectorAll=selector=>app.element.controls.filter(({action})=>selector.includes(`"${action}"`));
+  app._toggleDisabled(true);
+  assert.deepEqual(app.element.controls.map(control=>control.disabled),[false,false,true]);
 });
 
 test("a vehicle can be given to another Driver this user owns",async()=>{

@@ -131,6 +131,12 @@ export class DriverHubSheet extends BallisticActorSheet {
     for(const panel of this.element.querySelectorAll("[data-hub-panel]"))panel.hidden=panel.dataset.hubPanel!==id;
   }
 
+  // Foundry disables every control of a sheet its viewer can't edit. Changing tabs and opening a listed record edit nothing.
+  _toggleDisabled(disabled) {
+    super._toggleDisabled(disabled);
+    for(const button of this.element.querySelectorAll('[data-action="chooseHubTab"],[data-action="openHubRecord"]'))button.disabled=false;
+  }
+
   // --- Listening --------------------------------------------------------------------------------------------------------
   async _onRender(context,options) {
     await super._onRender(context,options);
