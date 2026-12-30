@@ -25,9 +25,10 @@ import {
   weaponPlan
 } from "../rules/purchases.mjs";
 import {builtArmor, installedArmorView} from "../rules/record-locks.mjs";
-import {DELUXE_RULESET, resolveRuleset} from "../rules/ruleset.mjs";
+import {DELUXE_RULESET, resolveRuleset, rulesetLabel} from "../rules/ruleset.mjs";
 import {builtTires} from "../rules/tire-change.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
+import {SYSTEM_VEHICLE_ART} from "./counters.mjs";
 import {rigTowInit} from "./rig-tow.mjs";
 import {worldRuleset} from "./ruleset.mjs";
 import {buildDriverActorData, buildSceneData, buildVehicleActorData} from "./sample-library.mjs";
@@ -38,6 +39,12 @@ const SORT_STEP = 10000;
 const DEFAULT_CONDITIONS = Object.freeze({surface: "paved", weather: "dry", bank: "flat"});
 
 export const SAMPLES_SEEDED_SETTING = "samplesSeeded";
+const SKIPPED_EXISTING_MARKER = "skipped-existing";
+const DEFAULT_ACTOR_ART = new Set([
+  "systems/ballistic-asphalt/assets/pedestrian.svg",
+  "icons/svg/mystery-man.svg",
+  ...SYSTEM_VEHICLE_ART
+]);
 
 export const SAMPLE_FOLDERS = Object.freeze({
   characters: "Sample Characters",
@@ -70,12 +77,36 @@ export function divisionFolderName(division) {
   return "Other";
 }
 
-function sampleIdentity(doc) {
+function sampleIdentity(doc, fallbackRuleset = "") {
   const flags = doc?.flags?.[SYSTEM_ID];
   const key = flags?.sampleKey;
   if (typeof key !== "string" || !key) return null;
-  const ruleset = typeof flags?.sampleRuleset === "string" ? flags.sampleRuleset : "";
+  const ruleset = typeof flags?.sampleRuleset === "string" && flags.sampleRuleset
+    ? flags.sampleRuleset
+    : fallbackRuleset;
   return `${ruleset}:${key}`;
+}
+
+function collectionCount(value) {
+  if (!value) return 0;
+  if (typeof value.size === "number") return value.size;
+  if (Array.isArray(value)) return value.length;
+  return 0;
+}
+
+function isDefaultStarterScene(scene) {
+  if (scene?.name !== "Foundry Virtual Tabletop") return false;
+  if (collectionCount(scene.tokens) > 0 || collectionCount(scene.regions) > 0 || collectionCount(scene.walls) > 0) {
+    return false;
+  }
+  const levels = scene.levels?.contents ?? (Array.isArray(scene.levels) ? scene.levels : []);
+  if (scene.background?.src || levels.some(level => Boolean(level?.background?.src))) return false;
+  return true;
+}
+
+function isFreshWorld(actorList, sceneList, fallbackRuleset) {
+  return actorList.every(doc => Boolean(sampleIdentity(doc, fallbackRuleset)))
+    && sceneList.every(doc => Boolean(sampleIdentity(doc, fallbackRuleset)) || isDefaultStarterScene(doc));
 }
 
 function parentFolderId(folderDoc) {
@@ -325,15 +356,18 @@ async function createInBatches(docClass, payloads, label) {
   return created;
 }
 
-function buildActorRestorePatch(createdDoc, desiredData) {
+function buildActorRestorePatch(createdDoc, desiredData, {recoveryOnly = false} = {}) {
   const patch = {_id: createdDoc.id};
   let changed = false;
-  if (desiredData.img && createdDoc.img !== desiredData.img) {
+  const imgIsDefault = !createdDoc.img || DEFAULT_ACTOR_ART.has(createdDoc.img);
+  if (desiredData.img && createdDoc.img !== desiredData.img && (!recoveryOnly || imgIsDefault)) {
     patch.img = desiredData.img;
     changed = true;
   }
   const desiredToken = desiredData.prototypeToken?.texture?.src;
-  if (desiredToken && createdDoc.prototypeToken?.texture?.src !== desiredToken) {
+  const currentToken = createdDoc.prototypeToken?.texture?.src;
+  const tokenIsDefault = !currentToken || DEFAULT_ACTOR_ART.has(currentToken);
+  if (desiredToken && currentToken !== desiredToken && (!recoveryOnly || tokenIsDefault)) {
     patch["prototypeToken.texture.src"] = desiredToken;
     changed = true;
   }
@@ -341,21 +375,61 @@ function buildActorRestorePatch(createdDoc, desiredData) {
     const armorType = desiredData.system?.bodyArmorType;
     const armorMax = desiredData.system?.bodyArmor?.max ?? 0;
     if (armorMax > 0 && armorType && armorType !== "legacy") {
-      const items = createdDoc.items?.contents ?? (Array.isArray(createdDoc.items) ? createdDoc.items : [...(createdDoc.items ?? [])]);
-      const armorItem = items.find(item =>
-        item?.id
-        && item?.system?.personal
-        && item.system?.kind === "personalArmor"
-        && item.system?.armorProtection === armorType
-        && (item.system?.quantity ?? 1) === 1
-      );
-      if (armorItem && createdDoc.system?.wornArmor !== armorItem.id) {
-        patch["system.wornArmor"] = armorItem.id;
-        changed = true;
+      const needsArmorLink = !recoveryOnly || !createdDoc.system?.wornArmor;
+      if (needsArmorLink) {
+        const items = createdDoc.items?.contents ?? (Array.isArray(createdDoc.items) ? createdDoc.items : [...(createdDoc.items ?? [])]);
+        const armorItem = items.find(item =>
+          item?.id
+          && item?.system?.personal
+          && item.system?.kind === "personalArmor"
+          && item.system?.armorProtection === armorType
+          && (item.system?.quantity ?? 1) === 1
+        );
+        if (armorItem && createdDoc.system?.wornArmor !== armorItem.id) {
+          patch["system.wornArmor"] = armorItem.id;
+          changed = true;
+        }
       }
     }
   }
   return changed ? patch : null;
+}
+
+async function applyActorPatches(docs, patches) {
+  if (!patches.length) return;
+  if (typeof Actor.updateDocuments === "function") {
+    for (let i = 0; i < patches.length; i += CREATE_BATCH_SIZE) {
+      await Actor.updateDocuments(patches.slice(i, i + CREATE_BATCH_SIZE));
+    }
+    return;
+  }
+  const byId = new Map(docs.map(doc => [doc.id, doc]));
+  for (const patch of patches) {
+    const {_id, ...fields} = patch;
+    const doc = byId.get(_id);
+    if (doc && typeof doc.update === "function") await doc.update(fields);
+  }
+}
+
+async function createAndRestoreActors(payloads, label, desiredByIdentity, fallbackRuleset) {
+  const created = [];
+  for (let i = 0; i < payloads.length; i += CREATE_BATCH_SIZE) {
+    const chunk = payloads.slice(i, i + CREATE_BATCH_SIZE);
+    const docs = await Actor.createDocuments(chunk);
+    if (!Array.isArray(docs) || docs.length !== chunk.length) {
+      throw new Error(`Incomplete ${label} creation: expected ${chunk.length}, got ${Array.isArray(docs) ? docs.length : 0}.`);
+    }
+    const patches = [];
+    for (const actorDoc of docs) {
+      const desired = desiredByIdentity.get(sampleIdentity(actorDoc, fallbackRuleset));
+      if (!desired) continue;
+      const patch = buildActorRestorePatch(actorDoc, desired);
+      if (patch) patches.push(patch);
+    }
+    await applyActorPatches(docs, patches);
+    created.push(...docs);
+  }
+  return created;
 }
 
 async function runSeedWorldSamples({ruleset, force = false, getEncounter = null} = {}) {
@@ -370,6 +444,17 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
   if (!force && already) return {skipped: "already-seeded", ruleset: already};
 
   const resolvedRuleset = resolveRuleset(ruleset ?? worldRuleset());
+  const actorList = globalThis.game.actors?.contents ?? [...(globalThis.game.actors ?? [])];
+  const sceneList = globalThis.game.scenes?.contents ?? [...(globalThis.game.scenes ?? [])];
+
+  // Never dump sample documents uninvited into an existing world with user content.
+  if (!force && !isFreshWorld(actorList, sceneList, resolvedRuleset)) {
+    if (typeof globalThis.game?.settings?.set === "function") {
+      await globalThis.game.settings.set(SYSTEM_ID, SAMPLES_SEEDED_SETTING, SKIPPED_EXISTING_MARKER);
+    }
+    return {skipped: "existing-world"};
+  }
+
   const catalog = await loadSampleCatalog(resolvedRuleset);
   let foldersCreated = 0;
 
@@ -422,65 +507,64 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
   }
 
   // Deduplicate against existing world Actors and Scenes.
-  const actorList = globalThis.game.actors?.contents ?? [...(globalThis.game.actors ?? [])];
-  const sceneList = globalThis.game.scenes?.contents ?? [...(globalThis.game.scenes ?? [])];
-  const existingActorIds = new Set(actorList.map(sampleIdentity).filter(Boolean));
-  const existingSceneIds = new Set(sceneList.map(sampleIdentity).filter(Boolean));
+  const existingActorsByIdentity = new Map();
+  for (const doc of actorList) {
+    const id = sampleIdentity(doc, resolvedRuleset);
+    if (id) existingActorsByIdentity.set(id, doc);
+  }
+  const existingSceneIds = new Set(sceneList.map(doc => sampleIdentity(doc, resolvedRuleset)).filter(Boolean));
 
-  const missingDrivers = catalog.drivers
-    .map((sample, idx) => ({sample, idx}))
-    .filter(({sample}) => !existingActorIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`))
-    .map(({sample, idx}) => buildSeededDriverData(sample, {folder: charactersFolder.id, sort: (idx + 1) * SORT_STEP}));
-
-  const missingVehicles = catalog.vehicles
-    .map((sample, idx) => ({sample, idx}))
-    .filter(({sample}) => !existingActorIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`))
-    .map(({sample, idx}) => buildInitializedVehicleData(sample, {
+  const allDriverPayloads = catalog.drivers.map((sample, idx) => ({
+    id: `${sample.ruleset ?? resolvedRuleset}:${sample.key}`,
+    data: buildSeededDriverData(sample, {folder: charactersFolder.id, sort: (idx + 1) * SORT_STEP})
+  }));
+  const allVehiclePayloads = catalog.vehicles.map((sample, idx) => ({
+    id: `${sample.ruleset ?? resolvedRuleset}:${sample.key}`,
+    data: buildInitializedVehicleData(sample, {
       resolveVehicleItem: catalog.resolveVehicleItem,
       ruleset: resolvedRuleset,
       folder: divisionFolders.get(sample.division)?.id ?? carsFolder.id,
       sort: (idx + 1) * SORT_STEP
-    }));
+    })
+  }));
 
+  const missingDrivers = allDriverPayloads.filter(entry => !existingActorsByIdentity.has(entry.id)).map(entry => entry.data);
+  const missingVehicles = allVehiclePayloads.filter(entry => !existingActorsByIdentity.has(entry.id)).map(entry => entry.data);
   const missingMaps = catalog.maps
     .map((sample, idx) => ({sample, idx}))
     .filter(({sample}) => !existingSceneIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`))
     .map(({sample, idx}) => buildSeededMapData(sample, {folder: mapsFolder.id, sort: (idx + 1) * SORT_STEP}));
 
   const desiredByIdentity = new Map();
-  for (const data of [...missingDrivers, ...missingVehicles]) {
-    const id = sampleIdentity(data);
-    if (id) desiredByIdentity.set(id, data);
+  for (const entry of [...allDriverPayloads, ...allVehiclePayloads]) {
+    desiredByIdentity.set(entry.id, entry.data);
   }
 
-  const createdDrivers = missingDrivers.length ? await createInBatches(Actor, missingDrivers, "driver Actor") : [];
-  const createdVehicles = missingVehicles.length ? await createInBatches(Actor, missingVehicles, "vehicle Actor") : [];
-
-  const updatePatches = [];
-  for (const actorDoc of [...createdDrivers, ...createdVehicles]) {
-    const desired = desiredByIdentity.get(sampleIdentity(actorDoc));
-    if (!desired) continue;
-    const patch = buildActorRestorePatch(actorDoc, desired);
-    if (patch) updatePatches.push(patch);
-  }
-  if (updatePatches.length && typeof Actor.updateDocuments === "function") {
-    for (let i = 0; i < updatePatches.length; i += CREATE_BATCH_SIZE) {
-      await Actor.updateDocuments(updatePatches.slice(i, i + CREATE_BATCH_SIZE));
-    }
-  } else if (updatePatches.length) {
-    for (const actorDoc of [...createdDrivers, ...createdVehicles]) {
-      const desired = desiredByIdentity.get(sampleIdentity(actorDoc));
-      const patch = desired ? buildActorRestorePatch(actorDoc, desired) : null;
-      if (patch && typeof actorDoc.update === "function") {
-        const {_id, ...fields} = patch;
-        await actorDoc.update(fields);
+  // During recovery of an interrupted first seed, repair any already-committed actors stuck on default art or blank wornArmor.
+  if (!already) {
+    const recoveryDocs = [];
+    const recoveryPatches = [];
+    for (const [id, existingDoc] of existingActorsByIdentity.entries()) {
+      const desired = desiredByIdentity.get(id);
+      if (!desired) continue;
+      const patch = buildActorRestorePatch(existingDoc, desired, {recoveryOnly: true});
+      if (patch) {
+        recoveryDocs.push(existingDoc);
+        recoveryPatches.push(patch);
       }
     }
+    await applyActorPatches(recoveryDocs, recoveryPatches);
   }
 
+  const createdDrivers = missingDrivers.length
+    ? await createAndRestoreActors(missingDrivers, "driver Actor", desiredByIdentity, resolvedRuleset)
+    : [];
+  const createdVehicles = missingVehicles.length
+    ? await createAndRestoreActors(missingVehicles, "vehicle Actor", desiredByIdentity, resolvedRuleset)
+    : [];
   const createdMaps = missingMaps.length ? await createInBatches(Scene, missingMaps, "map Scene") : [];
 
-  if (!already && typeof globalThis.game?.settings?.set === "function") {
+  if ((!already || already === SKIPPED_EXISTING_MARKER) && typeof globalThis.game?.settings?.set === "function") {
     await globalThis.game.settings.set(SYSTEM_ID, SAMPLES_SEEDED_SETTING, resolvedRuleset);
   }
 
@@ -492,6 +576,25 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     mapsCreated: createdMaps.length,
     foldersCreated
   };
+}
+
+export async function runSampleLibraryMenu({getEncounter = null} = {}) {
+  const result = await seedWorldSamples({force: true, getEncounter});
+  const notify = globalThis.ui?.notifications;
+  if (result.skipped === "encounter-active") {
+    notify?.warn?.("End the encounter before adding sample folders to this world.");
+  } else if (result.skipped === "not-gm") {
+    notify?.warn?.("Only the active GM can add sample folders to this world.");
+  } else if (result.seeded) {
+    const total = result.driversCreated + result.vehiclesCreated + result.mapsCreated;
+    const label = rulesetLabel(result.ruleset);
+    if (total === 0) {
+      notify?.info?.(`All sample characters, cars, and maps for ${label} are already in this world.`);
+    } else {
+      notify?.info?.(`Added ${result.driversCreated} sample characters, ${result.vehiclesCreated} sample cars, and ${result.mapsCreated} sample maps for ${label}.`);
+    }
+  }
+  return result;
 }
 
 export function seedWorldSamples(options = {}) {

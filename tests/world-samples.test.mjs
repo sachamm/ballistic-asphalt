@@ -13,6 +13,7 @@ import {
   divisionFolderName,
   loadSampleCatalog,
   registerSampleWorldSettings,
+  runSampleLibraryMenu,
   seedWorldSamples
 } from "../module/services/world-samples.mjs";
 
@@ -348,11 +349,34 @@ test("seedWorldSamples fails closed on incomplete batches and serializes concurr
     };
     await assert.rejects(() => seedWorldSamples(), /Incomplete vehicle Actor creation/);
     assert.equal(partial.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "");
+    // Drivers committed before the vehicle batch failed must already have portraits and wornArmor restored.
+    const driversMidRun = partial.actors.filter(a => a.type === "driver");
+    assert.equal(driversMidRun.length, 25);
+    assert.ok(driversMidRun.every(d => /\.jpg$/i.test(d.img)));
+    for (const driver of driversMidRun) {
+      if ((driver.system.bodyArmor?.max ?? 0) > 0 && driver.system.bodyArmorType !== "legacy") {
+        assert.ok(driver.system.wornArmor, `${driver.name} missing wornArmor after driver batch`);
+        assert.ok(driver.items.some(item => item.id === driver.system.wornArmor));
+      }
+    }
+    // Simulate a hard mid-chunk interruption where one driver and one vehicle were left on default SVGs and blank wornArmor.
+    const damagedDriver = driversMidRun.find(d => (d.system.bodyArmor?.max ?? 0) > 0 && d.system.bodyArmorType !== "legacy");
+    const damagedVehicle = partial.actors.find(a => a.type === "vehicle");
+    damagedDriver.img = "systems/ballistic-asphalt/assets/pedestrian.svg";
+    damagedDriver.prototypeToken.texture.src = "systems/ballistic-asphalt/assets/pedestrian.svg";
+    damagedDriver.system.wornArmor = "";
+    damagedVehicle.img = "systems/ballistic-asphalt/assets/vehicle.svg";
+    damagedVehicle.prototypeToken.texture.src = "systems/ballistic-asphalt/assets/vehicle.svg";
+
     const recovered = await seedWorldSamples();
     assert.equal(recovered.seeded, true);
     assert.equal(partial.actors.filter(a => a.type === "driver").length, 25);
     assert.equal(partial.actors.filter(a => a.type === "vehicle").length, 49);
     assert.equal(partial.scenes.length, 16);
+    assert.match(damagedDriver.img, /\.jpg$/i);
+    assert.ok(damagedDriver.system.wornArmor);
+    assert.ok(damagedDriver.items.some(item => item.id === damagedDriver.system.wornArmor));
+    assert.match(damagedVehicle.img, /\.jpg$/i);
     assert.equal(partial.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
   } finally {
     partial.restore();
@@ -376,5 +400,66 @@ test("seedWorldSamples fails closed on incomplete batches and serializes concurr
     assert.equal(queued.folders.length, 14);
   } finally {
     queued.restore();
+  }
+});
+
+test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter scene, handles menu opt-in, and deduplicates missing sampleRuleset", async () => {
+  // Existing world with a user actor skips auto-seeding until GM explicitly opts in.
+  const existingActorWorld = createFoundryMock({worldRuleset: "deluxe-1985"});
+  const prevUi = globalThis.ui;
+  const notices = {info: [], warn: []};
+  globalThis.ui = {notifications: {info: msg => notices.info.push(msg), warn: msg => notices.warn.push(msg)}};
+  try {
+    existingActorWorld.actors.push({id: "user-1", name: "My Custom Car", type: "vehicle", flags: {}});
+    assert.deepEqual(await seedWorldSamples(), {skipped: "existing-world"});
+    assert.equal(existingActorWorld.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "skipped-existing");
+    assert.equal(existingActorWorld.folders.length, 0);
+    assert.equal(existingActorWorld.actors.length, 1);
+    assert.deepEqual(await seedWorldSamples(), {skipped: "already-seeded", ruleset: "skipped-existing"});
+
+    const menuResult = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
+    assert.equal(menuResult.seeded, true);
+    assert.equal(existingActorWorld.actors.length, 75);
+    assert.equal(existingActorWorld.scenes.length, 16);
+    assert.equal(existingActorWorld.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
+    assert.match(notices.info.at(-1), /Added 25 sample characters, 49 sample cars, and 16 sample maps/);
+  } finally {
+    globalThis.ui = prevUi;
+    existingActorWorld.restore();
+  }
+
+  // Existing world with a custom scene also skips auto-seeding.
+  const existingSceneWorld = createFoundryMock({worldRuleset: "deluxe-1985"});
+  try {
+    existingSceneWorld.scenes.push({id: "sc-1", name: "My Arena", tokens: [], regions: [], walls: [], flags: {}});
+    assert.deepEqual(await seedWorldSamples(), {skipped: "existing-world"});
+    assert.equal(existingSceneWorld.folders.length, 0);
+  } finally {
+    existingSceneWorld.restore();
+  }
+
+  // Fresh world with Foundry's empty default starter scene auto-seeds cleanly and deduplicates missing sampleRuleset.
+  const freshWorld = createFoundryMock({worldRuleset: "deluxe-1985"});
+  try {
+    freshWorld.scenes.push({id: "sc-default", name: "Foundry Virtual Tabletop", tokens: {size: 0}, regions: {size: 0}, walls: {size: 0}, background: {src: null}, levels: [], flags: {}});
+    const catalog = await loadSampleCatalog("deluxe-1985");
+    const sampleDriver = catalog.drivers[0];
+    freshWorld.actors.push({
+      id: "pre-1",
+      name: sampleDriver.name,
+      type: "driver",
+      img: sampleDriver.portrait,
+      prototypeToken: {texture: {src: "systems/ballistic-asphalt/assets/pedestrian.svg"}},
+      system: {bodyArmorType: sampleDriver.bodyArmorType, bodyArmor: {max: 0}, wornArmor: ""},
+      items: [],
+      flags: {"ballistic-asphalt": {sampleKey: sampleDriver.key}}
+    });
+    const res = await seedWorldSamples();
+    assert.equal(res.seeded, true);
+    assert.equal(res.driversCreated, 24);
+    assert.equal(freshWorld.actors.filter(a => a.type === "driver").length, 25);
+    assert.equal(freshWorld.scenes.length, 17);
+  } finally {
+    freshWorld.restore();
   }
 });

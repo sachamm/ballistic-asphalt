@@ -17,7 +17,7 @@ import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
 import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
-import {registerSampleWorldSettings,seedWorldSamples} from "./module/services/world-samples.mjs";
+import {registerSampleWorldSettings,runSampleLibraryMenu,seedWorldSamples} from "./module/services/world-samples.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 let tacticalBar;
@@ -32,8 +32,12 @@ Hooks.once("init", () => {
   class FightAwardsMenu extends foundry.applications.api.ApplicationV2 {
     async render(){FightAwards.open();return this;}
   }
+  class SampleLibraryMenu extends foundry.applications.api.ApplicationV2 {
+    async render(){await runSampleLibraryMenu({getEncounter:encounter});return this;}
+  }
   game.settings.registerMenu(SYSTEM_ID,"practice",{name:"Practice duel",label:"Create practice scene",hint:"Create two original vehicles, drivers and an arena in this world.",icon:"fa-solid fa-car-burst",type:PracticeSetup,restricted:true});
   game.settings.registerMenu(SYSTEM_ID,"fightAwards",{name:"View fight awards (GM)",label:"View fight awards (GM)",hint:"Review and record awards for finished fights on demand.",icon:"fa-solid fa-trophy",type:FightAwardsMenu,restricted:true});
+  game.settings.registerMenu(SYSTEM_ID,"sampleLibrary",{name:"Sample library",label:"Add sample folders to world",hint:"Populate Sample Characters, Sample Cars (by division), and Sample Maps for the current ruleset.",icon:"fa-solid fa-folder-tree",type:SampleLibraryMenu,restricted:true});
   Object.assign(CONFIG.Actor.dataModels, { vehicle: VehicleData, driver: DriverData });
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 
