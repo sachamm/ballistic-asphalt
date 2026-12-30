@@ -17,6 +17,7 @@ import {effectiveWorkshopAccess} from "../../module/services/workshop-access.mjs
 import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-hub-vm.mjs";
 import {practiceArena} from "../../module/sheets/view-models/practice-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
+import {rulesetContext,rulesetSetupView} from "../../module/sheets/ruleset-view.mjs";
 import {DRIVER_CONTEXTS} from "./fixtures.mjs";
 
 const id=key=>`fw-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
@@ -221,9 +222,14 @@ const hub=({name,tab,from,team={}})=>()=>{
 const READ_ONLY={editable:false,gm:false};
 const observed=(name,tab)=>()=>({...hub({name,tab,from:"character between encounters (GM)",team:{owner:false,repair:null}})(),...READ_ONLY});
 
+// The rules-edition window: the first choice, a change with records it would touch, and one closed by an encounter.
+const rulesetSetup=(name,view)=>rulesetSetupView({t:(key,data)=>t(`BA.Ruleset.${key}`,data),sheetId:id(name),current:"deluxe-1985",target:"classic-2014",impact:{checked:12,rows:[],compatible:true},...view});
+const RULESET_IMPACT={checked:12,compatible:false,rows:[
+  {uuid:"Actor.a",name:"Synthetic vehicle with a fairly long name",type:"vehicle",place:"counter on Synthetic arena",blocked:true,notices:[{code:"disallowed-body",text:'Body "sedan" is not available in Original (Deluxe 1985).'},{code:"derived-stat-drift",text:LONG}]},
+  {uuid:"Actor.b",name:"Synthetic character",type:"driver",place:"",blocked:false,notices:[{code:"phase-counter",text:"Resting time is saved as 7 phases. The number stays and will count at 10 phases a turn."}]}]};
 const practice=({name,pending=false,status="",error="",arena=null})=>{
   const sheetId=id(name),designs=options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Pewter Pinion · Light cycle · $2,870 · HC 2 · 120 mph");
-  return {sheetId,practice:{pending,locked:pending,status,error},sides:["First","Second"].map(slot=>({label:t(`BA.Practice.${slot}`),designs,owners:options("Nobody (GM only)","Synthetic player with a long name"),
+  return {...rulesetContext("deluxe-1985"),sheetId,practice:{pending,locked:pending,status,error},sides:["First","Second"].map(slot=>({label:t(`BA.Practice.${slot}`),designs,owners:options("Nobody (GM only)","Synthetic player with a long name"),
     slot:slot.toLowerCase(),designInput:`practice${slot}`,ownerInput:`practice${slot}Owner`})),
     arena:arena&&practiceArena({t,scene:{id:"s1",name:"Practice arena"},vehicles:[{uuid:"Actor.a",name:"Amber runner"},{uuid:"Actor.b",name:"Slate runner"}],...arena})};
 };
@@ -265,6 +271,9 @@ export const WINDOWS={
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
   "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
+  "ruleset setup: first launch":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-first",{first:true,target:"deluxe-1985"})},
+  "ruleset setup: change with impact":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-change",{current:"classic-2014",target:"deluxe-1985",impact:RULESET_IMPACT,error:`The rules edition was not changed: ${LONG}`})},
+  "ruleset setup: encounter running":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-locked",{running:"deluxe-1985",legacy:true})},
   "practice setup":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>practice({name:"practice",status:"Practice scene and records created.",error:`The practice records could not be created. ${LONG}`,arena:{viewed:true,missing:["Slate runner"],launcher:{canStart:true,refusals:[]}}})},
   "practice setup: ready to start":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>practice({name:"practice-ready",arena:{viewed:true,launcher:{canStart:true,refusals:[]}}})},
   "practice setup: working":{template:"practice-setup.hbs",classes:"ballistic-asphalt",form:false,width:460,context:()=>practice({name:"practice-working",pending:true,status:"Creating the practice scene and records."})},

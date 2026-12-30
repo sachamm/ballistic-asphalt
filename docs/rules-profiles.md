@@ -23,6 +23,15 @@ switch an active Classic encounter to Deluxe. A same-edition update can pass
 the hook. The explicit `applyWorldRuleset` helper rejects any active encounter.
 These guards cover the edition key alone.
 
+The active GM chooses in the Rules edition window (`RulesetSetup`). It opens on
+ready while `rulesetConfigured` is false, and later from the system settings.
+Before a change it lists the vehicles, characters and changed counters the other
+edition would touch: options it does not have, figures a recalculation would
+alter, and saved phase counters, whose numbers stay and then count at the new
+length of a turn. The list only reads; the switch writes the two settings and no
+record. A running encounter closes the choice. An encounter saved without an
+edition is named to the GM on ready, since it follows the world's.
+
 The selected edition supplies the base publication. Allowing extra books
 expands the catalogue without changing the clock. Changing editions does
 not convert installed equipment or certify a design. Check the design and

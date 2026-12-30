@@ -4,6 +4,7 @@
 // rule is evaluated and nothing here is evidence of game behavior. Each
 // context turns on as many template branches as it can, including refusal
 // explanations, errors, disabled controls and long text.
+import {rulesetContext} from "../../module/sheets/ruleset-view.mjs";
 // Ids are slugs: an HTML id holds no space, and aria-describedby splits on them.
 const id=key=>`fx-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
 const LONG="This explanation is deliberately long so that wrapping, clipping and reflow are exercised at narrow widths and at high zoom without any horizontal scrolling.";
@@ -11,7 +12,9 @@ const options=(...labels)=>labels.map((label,index)=>({value:`v${index}`,label,s
 const errors=keys=>Object.fromEntries(keys.map(key=>[key,`Enter a valid ${key} value.`]));
 const help=key=>({id:id(`${key}-help`),text:`${key} unavailable now: ${LONG}`,label:key});
 
+// The GM's contexts show Deluxe and the players' Classic, so both wordings are laid out.
 const base=({gm,editable=true})=>({
+  ...rulesetContext(gm?"deluxe-1985":"classic-2014"),
   editable,gm,name:"Synthetic record with a fairly long name",profileLabel:"Classic profile (synthetic)",
   actionStatusHeadingId:id("action-heading"),actionStatusText:"Request accepted. The report is in Chat.",
   sceneTargetHelpId:id("target-help"),sceneTargetStatusId:id("target-status"),

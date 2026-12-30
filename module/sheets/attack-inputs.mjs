@@ -55,12 +55,15 @@ export function grenadeActionLabels(items) {
   return new Map(grenades.map(item=>{const index=(seen.get(item.name)??0)+1;seen.set(item.name,index);const ordinal=totals.get(item.name)>1?`Grenade ${index} of ${totals.get(item.name)}`:"";return [item.id,{ordinal,label:ordinal?`${item.name} · ${ordinal}`:item.name}];}));
 }
 
-export function attackNumberError(input,key,{incomplete=false}={}) {
+// `grenadeDelayMin` is the edition's shortest delay in seconds: 0 in Deluxe, 1 in Classic. A control drawn for the other
+// edition is held to the one in force.
+export function attackNumberError(input,key,{incomplete=false,grenadeDelayMin}={}) {
   const field=ATTACK_NUMBERS[key];
   if(!field||!input||input.matches(":disabled"))return null;
   if(input.validity.badInput)return `${field.label}: enter a number.`;
   if(incomplete&&input.value.trim()==="")return `${field.label}: the previous entry was incomplete. Enter a number${field.blankZero?", including 0 for no modifier.":"."}`;
   if(input.value.trim()==="")return field.blankZero?null:`${field.label}: enter a value.`;
   if(!input.validity.valid)return `${field.label}: ${input.validationMessage||"enter a valid value within the displayed limits."}`;
+  if(key==="grenadeDelay"&&grenadeDelayMin!==undefined&&Number(input.value)<grenadeDelayMin)return `${field.label}: enter ${grenadeDelayMin} or more.`;
   return null;
 }

@@ -3,14 +3,14 @@ import {inArc} from "./geometry.mjs";
 import {characterSkill} from "./characters.mjs";
 import {finite} from "./validation.mjs";
 import {sidecarArc} from "./cycles-trikes.mjs";
-import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isTruckCab,isOversizedBody} from "./oversized.mjs";
+import {BUS_LENGTHS,TRUCK_LENGTH,OVERSIZED_WHEELS,isBusBody,isTruckCab,isOversizedBody} from "./oversized.mjs";
 import {DRAG_BODY_SPECS,DRAG_BODY_NAMES,DRAGSTER_LENGTH,isDragster} from "./drag-racing.mjs";
 import {TRAILER_LENGTHS,isCarTrailer,trailerWheels} from "./car-trailers.mjs";
 import {RIGS_OFFERED,TRACTOR_LENGTH,SEMI_TRAILER_LENGTH,isTractorBody,isSemiTrailer,semiTrailerWheels} from "./big-rigs.mjs";
 import {isBoatHull,isWatercraftFrame,isWaterBody,boatCounterSize} from "./boats.mjs";
 import {isHoverBody,isOversizedHover,hoverCounterSize} from "./hovercraft.mjs";
 import {isHelicopterBody,helicopterCounterSize} from "./helicopters.mjs";
-import {counterLayout,isLongBody,isYachtBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
+import {counterLayout,isLongBody,isTruckBody,isYachtBody,longCounterArcs,longCounterOffset,LONG_AIM_PLACES,TRUCK_EXTRA_FACINGS} from "./armor-locations.mjs";
 import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 import {deluxeUntrainedTruckerModifier} from "./deluxe/combat.mjs";
 
@@ -22,6 +22,11 @@ export const RACING_BODY_NAMES=Object.freeze({formulaOne:"open-wheel racer",canA
 export const isRacingBody=body=>Object.hasOwn(RACING_BODIES,body);
 export const RACING_SOURCE=Object.freeze({publication:"compendium-2e-1990",page:75});
 export const vehicleFamily=body=>isHelicopterBody(body)?"helicopter":isHoverBody(body)?"hovercraft":isBoatHull(body)?"boat":isWatercraftFrame(body)?"watercraft":body.startsWith("cycle")?"cycle":body.startsWith("trike")?"trike":"car";
+// The family an edition or publication admits a body under, finer than the movement family above.
+export const constructionFamily=body=>isDragster(body)?"dragster":isRacingBody(body)?"racing":isBusBody(body)?"bus":
+  isTractorBody(body)?"tractor":isSemiTrailer(body)?"semi":isCarTrailer(body)?"trailer":isTruckBody(body)?"truck":vehicleFamily(body);
+// The family a recharge is priced under: Deluxe 1985 has its own flat price for a ten-wheel truck.
+export const rechargeFamily=body=>isTruckBody(body)?"truck":vehicleFamily(body);
 export function counterSize(body,gridDistance=15) {
   finite(gridDistance,"Scene grid distance",{min:Number.EPSILON});
   if(isWaterBody(body))return boatCounterSize(body,gridDistance);

@@ -4,6 +4,8 @@ import {DEFAULT_PRACTICE_DESIGN,stockDesignChoices} from "../data/stock-designs.
 import {encounter,requestAction,requestGmQueryResult} from "../services/gameplay.mjs";
 import {practiceScenes,practiceState} from "../services/practice.mjs";
 import {worldPublications} from "../services/publications.mjs";
+import {worldRuleset} from "../services/ruleset.mjs";
+import {rulesetContext} from "./ruleset-view.mjs";
 import {applyPracticeRequestState,practiceRequestState,resetPracticeRequestState,runPracticeRequest} from "./practice-request.mjs";
 import {HookRegistry} from "./sheet-lifecycle.mjs";
 import {launcherInput} from "./tactical-bar-context.mjs";
@@ -69,7 +71,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
       return {label:t(`BA.Practice.${slot}`),slot:slot.toLowerCase(),designInput,ownerInput,
         designs:designs.map(entry=>({...entry,selected:entry.value===design})),owners:[{value:"",label:t("BA.Practice.GMOnly"),selected:!owner},...players.map(({id,name})=>({value:id,label:name,selected:id===owner}))]};
     });
-    return {...await super._prepareContext(options),sheetId,sides,arena:this._arena(),practice:{...state,locked:state.pending||state.sent}};
+    return {...await super._prepareContext(options),...rulesetContext(worldRuleset()),sheetId,sides,arena:this._arena(),practice:{...state,locked:state.pending||state.sent}};
   }
   _refresh(){if(this.rendered&&!practiceRequestState(this).pending)void this.render?.();}
   async _onRender(context,options) {

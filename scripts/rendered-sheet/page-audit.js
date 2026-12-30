@@ -96,7 +96,12 @@
 
   // Keyboard order: number every control a Tab press should reach, in document order.
   window.baTabbables=()=>{
-    const focusable=element=>element.tabIndex>=0&&!element.matches(":disabled")&&shown(element)&&!element.closest("[inert]");
+    // A radio group is one Tab stop: its chosen button, whatever its order. The arrow keys reach the others.
+    const groupStop=element=>{
+      if(!element.matches('input[type="radio"][name]')||element.checked)return true;
+      return ![...document.querySelectorAll('input[type="radio"]')].some(other=>other.checked&&other.name===element.name&&other.form===element.form);
+    };
+    const focusable=element=>element.tabIndex>=0&&groupStop(element)&&!element.matches(":disabled")&&shown(element)&&!element.closest("[inert]");
     const selector="button,input,select,textarea,summary,a[href],[tabindex]";
     // Browsers make a scroll container a Tab stop when nothing inside it can take focus, so that it can be scrolled by keyboard.
     const scroller=element=>{const style=getComputedStyle(element);return ["auto","scroll"].includes(style.overflowY)&&element.scrollHeight>element.clientHeight+1||["auto","scroll"].includes(style.overflowX)&&element.scrollWidth>element.clientWidth+1;};

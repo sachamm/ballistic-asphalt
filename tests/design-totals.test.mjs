@@ -86,9 +86,9 @@ test("a problem leads to the field that causes it, or to the next one still open
 
 test("every pattern that links a problem to a field matches a message the rules still give",()=>{
   const read=folder=>readdirSync(new URL(folder,import.meta.url)).filter(name=>name.endsWith(".mjs")).map(name=>readFileSync(new URL(`${folder}${name}`,import.meta.url),"utf8")).join("\n");
-  const messages=[...read("../module/rules/").matchAll(/"([A-Z][^"\n]{12,})"/g)].map(match=>match[1]);
+  const rules=read("../module/rules/"),messages=[...rules.matchAll(/"([A-Z][^"\n]{12,})"/g),...rules.matchAll(/`([A-Z][^`\n]{12,})`/g)].map(match=>match[1]);
   const patterns=[...readFileSync(new URL("../module/sheets/design-totals.mjs",import.meta.url),"utf8").matchAll(/^ {2}\[\/(.+)\/(i?),\[/gm)];
-  assert.equal(patterns.length,18);
+  assert.equal(patterns.length,24);
   for(const [,body,flags] of patterns)for(const part of body.split("|"))assert.ok(messages.some(message=>new RegExp(part,flags).test(message)),part);
 });
 

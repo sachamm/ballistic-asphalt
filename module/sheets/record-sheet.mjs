@@ -12,7 +12,11 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2, ItemSheetV2 } = foundry.applications.sheets;
 const LOCAL_INPUT_CODES={__proto__:null,hazard:"hazard-input",throwGrenade:"grenade-input",throwOutGrenade:"grenade-input",pickUpGrenade:"grenade-input",firePersonalGrenadeLauncher:"grenade-input",setGrenadeTimer:"grenade-input",pedestrianPace:"driver-input",disembark:"driver-input",jumpFromVehicle:"driver-input",injurePerson:"injury-input"};
 import {surgeHeld} from "../rules/surge-protector.mjs";
-import {powerSupplyRefusal,rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
+import {powerSupplyRefusal} from "../rules/power-supply.mjs";
+import {builtCells,builtHighOutput} from "../rules/plant-boosters.mjs";
+import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
+import {activeRuleset,currentRuleset,worldRuleset} from "../services/ruleset.mjs";
+import {bodyOffered,grenadeDelayMin,rechargePreview,rulesetContext,stampLabel} from "./ruleset-view.mjs";
 import {TRUCK_STOP_SOURCE,luxurySeatSources,truckStopRechargeCost} from "../rules/truck-stop.mjs";
 import {fuelSupplyView} from "../rules/fuel-supply.mjs";
 import {DUELTRACK,engineCareView} from "../rules/engine-repair.mjs";
@@ -106,7 +110,7 @@ import {splitAxles,wheelSpec} from "../rules/tire-fit.mjs";
 import {TIRE_OPTION_LABELS,rearTireOffer,tireChangeOffer,tireChangeQuote,offeredTireTypes} from "../rules/tire-change.mjs";
 import {plantLabel,plantChoiceLabel,tireLabel,partLabel} from "../services/design-labels.mjs";
 import {buyListOrder} from "../rules/buy-list.mjs";
-import { movementSchedule } from "../rules/movement.mjs";
+import { movementSchedule, phaseAllowancePlan } from "../rules/movement.mjs";
 import { searchEquipment,PRESETS,campaignPreset } from "../data/equipment.mjs";
 import { stockDesignChoices } from "../data/stock-designs.mjs";
 import {SUSPENSION_LABELS,weaponPlan,weaponPurchaseQuote} from "../rules/purchases.mjs";
@@ -153,7 +157,7 @@ import {BURNED_WRECK} from "../rules/burned-wreck.mjs";
 import {sourceLabel,presetAllowed,presetListLabel} from "../rules/publications.mjs";
 import {alarmCharge,antiTheft,motorRunning} from "../rules/anti-theft.mjs";
 import {responseWeapon,laserWeb,webChoice,webMechanism,webCovered,externalWebLocations} from "../rules/laser-web.mjs";
-import {worldPublications} from "../services/publications.mjs";
+import {worldAllowedFamilies,worldPublications} from "../services/publications.mjs";
 import {SLICK_SOURCE} from "../rules/racing-slicks.mjs";
 import {SNOW_TIRE_SOURCE} from "../rules/snow-tires.mjs";
 import {RACING_BODY_NAMES,RACING_SOURCE,isRacingBody} from "../rules/vehicles.mjs";
@@ -1437,7 +1441,7 @@ function recordSheet(Base) {
     _actionFeedbackView() {
       const request=this._lastActionRequest;
       const report=request?.messageId?actionReportView(request.reportDeleted?null:game.messages?.get(request.messageId),request):{status:request?.stage,canOpen:false};
-      return {...report,text:actionFeedbackText(request,report.status)+(this._actionReportOpenError?" The report could not be opened here. Use Chat to inspect it.":"")};
+      return {...report,text:actionFeedbackText(request,report.status,{ruleset:currentRuleset(encounter())})+(this._actionReportOpenError?" The report could not be opened here. Use Chat to inspect it.":"")};
     }
     _attackErrorView() {if(!this.isEditable||this._rulesSupported===false||this.document?.testUserPermission?.(game.user,"OWNER")===false)return {};try{validateRulesContext(this.document?.system?.rules);}catch{return {};}return Object.fromEntries(this._attackInputErrors??[]);}
     _refreshAttackErrors() {
@@ -1481,7 +1485,7 @@ function recordSheet(Base) {
         const input=this.element?.querySelector(`[data-input="${key}"]`);
         if(input?.validity.badInput)this._attackBadInputs.add(key);
         const missing=["driver-input","hazard-input","injury-input"].includes(LOCAL_INPUT_CODES[action])&&(!input||input.matches(":disabled"));
-        const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key)}));
+        const message=(missing?`${ATTACK_NUMBERS[key].label}: this control is unavailable. Reopen the editable record before trying again.`:attackNumberError(input,key,{incomplete:this._attackBadInputs.has(key),...(key==="grenadeDelay"?{grenadeDelayMin:grenadeDelayMin(currentRuleset(encounter()))}:{})}));
         if(message){this._attackInputErrors.set(key,message);first??={input,message,key};}
       }
       if(first&&["disembark","jumpFromVehicle"].includes(action))for(const key of group)if(!this._attackInputErrors.has(key))this._attackInputErrors.set(key,"Exit square: complete both coordinates, or clear both to use automatic placement.");
@@ -1545,7 +1549,7 @@ function recordSheet(Base) {
       if(document?.documentName!=="Actor"||this._rulesSupported===false)return null;
       let phaseEndWaiting=false;try{phaseEndWaiting=Boolean(state?.active)&&phaseEndInProgress(state);}catch{phaseEndWaiting=true;}
       const gm=game.user.isGM,snapshot=gm?null:this._sceneTargetState();
-      const view=phaseStatusContext({sheetId:this.id,state,record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>actor.system.guidance?.senderId?guidanceOperator(actor,state):game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
+      const view=phaseStatusContext({sheetId:this.id,state,ruleset:activeRuleset(state),record:document,resolve:uuid=>foundry.utils.fromUuidSync(uuid),gm,phaseEndWaiting,driverOf:actor=>actor.system.guidance?.senderId?guidanceOperator(actor,state):game.actors?.get(controllerId(actor.system)),...(gm?{}:{nameOf:actor=>participantLabel(actor,snapshot)})});
       this._phaseStatusSignature=phaseStatusSignature(view);
       return view;
     }
@@ -1994,7 +1998,7 @@ function recordSheet(Base) {
       const vehicle=document.documentName==="Actor"&&document.type==="vehicle";
       // Whether a GM was connected when this render was prepared (the refit panel's notice; refreshRefitNotice).
       this._gmConnected=Boolean(game.users?.activeGM);
-      const state=encounter();
+      const state=encounter(),ruleset=currentRuleset(state);
       const injuryKind=personalInjuryKindView(this._actionControlsWritable()?this._controlValues?.get("personalInjuryKind"):undefined);
       const active=state.active&&state.participants.includes(document.uuid);
       const stat=vehicle&&this._rulesSupported?designFor(document):null;
@@ -2014,6 +2018,8 @@ function recordSheet(Base) {
       // Buses, ten-wheel trucks and car trailers are offered where the GM allows their publication (issue #28).
       const oversizedAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:OVERSIZED_SOURCE}}},worldPublications());
       const trailersAllowed=presetAllowed({flags:{"ballistic-asphalt":{source:CAR_TRAILER_SOURCE}}},worldPublications());
+      // Deluxe offers the families its first build accepts (issue #828); Classic keeps the book check of each family.
+      const deluxeBodies=isDeluxeRuleset(ruleset)?{ruleset,families:worldAllowedFamilies(),publications:worldPublications()}:null;
       const busChoices=vehicle&&isBusBody(document.system.design.body)?busDesignerChoices(document.system.design):null;
       const truckChoices=vehicle&&isTruckCab(document.system.design.body)?truckDesignerChoices(document.system.design):null;
       const carTrailer=vehicle&&isCarTrailer(document.system.design.body);
@@ -2270,6 +2276,7 @@ function recordSheet(Base) {
         combatActor:vehicle||document.type==="driver",nightCombat:state.nightCombat,buildingScenario:state.buildingScenario===true,firingWeatherChoices:Object.entries(FIRING_WEATHER).map(([value,label])=>({value,label,selected:value===(state.firingWeather??"clear")})),personalVisionStatus:document.type==="driver"?personalVision(document,{night:state.nightCombat}):null,
         // A stopped hit's reason is read from the GM-only hit store (shown on the GM's sheet only).
         reconcileNotes:game.user.isGM&&Array.isArray(state.reconcile)?state.reconcile.filter(note=>typeof note?.id==="string"&&typeof note.text==="string").map(note=>{const detail=game.user?.isGM&&typeof note.hit==="string"&&note.stored!==false?stopDetails()[note.hit]:undefined;return typeof detail==="string"?{...note,text:`${note.text} ${detail}`}:note;}):[],
+        ...rulesetContext(ruleset),
         vehicle, gm:game.user.isGM, active,carrierFitted:Boolean(vehicle&&fittedCarrier(document.items.contents)),removeAllowed:mayRemoveEquipment(document,game.user),addAllowed:mayAddEquipment(document,game.user),presetAllowed:mayAddEquipment(document,game.user)||game.user.isGM||refitRefusal(document,game.user)===null, encounterActive:state.active,phaseStatus:this._phaseStatusView(state),initialized:vehicle&&document.system.initialized,
         profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",
         conditionChoices:vehicle?[["surface","Surface",SURFACES],["weather","Weather",WEATHER],["bank","Bank direction",BANKS]].map(([key,label,values])=>({input:`condition${key[0].toUpperCase()+key.slice(1)}`,label,options:Object.entries(values).map(([value,label])=>({value,label,selected:value===roadConditions(document.system.conditions)[key]}))})):[],
@@ -2292,8 +2299,8 @@ function recordSheet(Base) {
         radioChoices:document.type==="driver"&&state.active&&carriedRadio(document.items.contents,"radioSender")?radioChoices(document,state):[],
         canFitRadio:document.type==="driver"&&Boolean(carriedRadio(document.items.contents,"radioDetonator")),
         wiredExplosives:document.type==="driver"&&state.active?(state.explosives??[]).filter(entry=>entry.trigger==="wired"&&entry.actor===document.uuid).map(entry=>({id:entry.id,label:`${entry.name} (${entry.wireLength}" wire)`})):[],
-        explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="radio"?entry.name+" (radio)":entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (turn ${Math.floor(entry.detonatesAt/5)+1}, phase ${entry.detonatesAt%5+1})`).join("; "),
-        grenadePending:(state.grenades??[]).filter(grenade=>(grenade.radioOwner??grenade.actor)===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands turn ${Math.floor(lands/5)+1}, phase ${lands%5+1}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`;}).join("; "),
+        explosivePending:(state.explosives??[]).filter(entry=>entry.actor===document.uuid).map(entry=>entry.trigger==="radio"?entry.name+" (radio)":entry.trigger==="wired"?`${entry.name}: wired (${entry.wireLength}" wire)`:`${entry.name}: ${entry.delay}-s timer (${stampLabel(entry.detonatesAt,ruleset)})`).join("; "),
+        grenadePending:(state.grenades??[]).filter(grenade=>(grenade.radioOwner??grenade.actor)===document.uuid).map(grenade=>{if(grenade.heldBy===document.uuid)return `${grenade.type}: in hand; goes off at the end of this phase`;const lands=grenade.fuse==="timer"?Math.min(grenade.landsAt,grenade.detonatesAt):grenade.landsAt;return `${grenade.type}: ${grenade.status}; lands ${stampLabel(lands,ruleset)}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`timer ends ${stampLabel(grenade.detonatesAt,ruleset)}`}`;}).join("; "),
         hasPortableExtinguisher:document.type==="driver"&&document.items.some(item=>item.system.kind==="personalExtinguisher"),
         aquatic:document.type==="driver"?aquaticPanel(document,state):null,
         personalPending:document.system.personalOperation?.encounter?`${Math.max(0,document.system.personalOperation.at-phaseStamp(state))} phases of ${document.system.personalOperation.kind==="portableKit"?(document.items.get(document.system.personalOperation.item)?.system.kind==="personalFieldRadio"?"changing the field radio":"changing the medical kit"):document.system.personalOperation.kind===SWIM_FINS_KIND?"changing swim fins":document.system.personalOperation.kind===GYRO_RELOAD_KIND?"reloading a gyroslugger":document.system.personalOperation.kind==="backpackStorage"?"backpack access":document.system.personalOperation.kind==="grenadeSetting"?"setting a grenade timer":document.system.personalOperation.kind==="grenadeBox"?"taking a grenade from cargo":document.system.personalOperation.kind==="ammoBoxMagazine"?"taking a magazine from cargo":"reloading"} remain; ${document.system.personalOperation.kind==="grenadeSetting"&&document.system.onFoot===false?"driving stays available, other actions are unavailable":"other actions are unavailable"}.`:null,
@@ -2344,7 +2351,7 @@ function recordSheet(Base) {
         pendingBladeParry:document.type==="driver"&&state.active&&worldPublications().has(COMPENDIUM_PUBLICATION)&&characterSkill(document.system,"blade")>=0&&hasParryBlade(document.items.contents)?(state.pending??[]).find(hit=>hit.actorUuid===document.uuid&&hit.bladeParry&&!hit.bladeParry.attempted)?.bladeParry??null:null,
         compendiumSkillSummary:document.type==="driver"&&worldPublications().has(COMPENDIUM_PUBLICATION)?(()=>{const parts=[],acro=characterSkill(document.system,"acrobatics"),bb=characterSkill(document.system,"bodybuilding");if(acro>=0)parts.push(`Acrobatics +${acro}: ${acrobaticsDefenseModifier(acro)} enemy to-hit, +${acrobaticsJumpBonus(acro)}" GM jump bonus`);if(bb>=0){const b=bodybuildingBenefits(bb);parts.push(`Bodybuilding +${bb}: ${b.maxDP} max DP, ${b.bodyWeightLbs} lb body weight, +${b.extraCarryLbs} lb alternate carry`);}return parts.join(" · ");})():"",
         characterSkills:document.type==="driver"?usableSkills(document.system,worldPublications()).map(value=>[value,skillLabel(value)]).map(([value,label])=>({value,label:`${label}: ${characterSkill(document.system,value)<0?"untrained":characterSkill(document.system,value)}`})):[],
-        phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase} · ${document.type==="driver"?pedestrianAllowance(document.system,state,{weightPenaltyMph:weightSpeedPenaltyMph(document)}):movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
+        phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase}${isDeluxeRuleset(ruleset)?` of ${phasesPerTurn(ruleset)}`:""} · ${document.type==="driver"?pedestrianAllowance(document.system,state,{weightPenaltyMph:weightSpeedPenaltyMph(document)}):isDeluxeRuleset(ruleset)?phaseAllowancePlan(document.system.speed,state,document.system.turnState,{ruleset}).allowance:movementSchedule(document.system.speed)[state.phase-1]}″ allowance`:"Between encounters",
         spent:active?(document.type==="driver"?pedestrianSpent(document.system,state):document.system.turnState.phase===phaseKey(state)?document.system.turnState.spent??0:0):0,
         pending:state.pending?.length??0, crash:vehicle?document.system.turnState.crash?.kind:null,spinning:vehicle&&document.system.turnState.crash?.kind==="spin"&&document.system.turnState.crash.started===true,
         airborne:vehicle?airborneSummary(document.system.turnState.airborne,document.system.speed,document.system.turnState.airDifficulty):null,
@@ -2375,7 +2382,7 @@ function recordSheet(Base) {
         ...((stockDesignAllowed=>({stockDesignAllowed,stockDesigns:stockDesignAllowed?stockDesignChoices({allowed:worldPublications()}):[]}))(vehicle&&!state.active&&!document.system.initialized&&!document.system.originalConstruction?.chassis&&mayAddEquipment(document,game.user))),
         service:vehicle?{...document.system.service,log:serviceLogRows(document),salvaged:inventoryRows(document,{sell:refitRefusal(document,game.user)===null&&document.system.initialized&&!state.active})}:null,serviceFunds:vehicle?fundsDisplay(document.system.service):null,
         laserReserves:vehicle&&inspector&&this._rulesSupported?reserveRows(document):[],
-        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,cost:rechargeCost({...document.system.power,cells:Boolean(document.system.design.extraCells)}),minutes:rechargeMinutes(Boolean(document.system.design.extraCells),Boolean(document.system.design.highOutputCells)),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain})),truckStop:worldPublications().has(TRUCK_STOP_SOURCE.publication)?truckStopRechargeCost(document.system.design.body,{cells:Boolean(document.system.design.extraCells),highOutput:Boolean(document.system.design.highOutputCells)}):null}:null,
+        powerSupply:vehicle&&document.system.initialized&&!powerSupplyRefusal(document.system,document.items.contents)?{full:document.system.power.value>=document.system.power.max,...rechargePreview({design:document.system.design,power:document.system.power,ruleset:worldRuleset()}),speed:document.system.topSpeed,sensors:workingSensors(document.items.contents).map(kind=>({kind,label:SENSORS[kind].label,drain:SENSORS[kind].drain})),truckStop:worldPublications().has(TRUCK_STOP_SOURCE.publication)?truckStopRechargeCost(document.system.design.body,{cells:builtCells(document.system.design).extraCells,highOutput:builtHighOutput(document.system.design).highOutputCells}):null}:null,
         luxuryBusSeating:vehicle&&(luxurySeatSources(document.system.design.body).some(source=>worldPublications().has(source.publication))||Number(document.system.design.luxuryPassengers??0)>0)?{locked:Boolean(document.system.initialized||document.system.originalConstruction?.chassis)}:null,
         fuelSupply:vehicle&&document.system.initialized?fuelSupplyView(document.system,document.items.contents):null,
         engineCare:vehicle&&document.system.initialized?engineCare(document):null,
@@ -2405,7 +2412,7 @@ function recordSheet(Base) {
         personalBackHalves:[...(longVehicleInWorld()?["leftBack","rightBack"].map(value=>({value,label:`${facingLabel(value,true)} (long vehicle)`})):[]),...(truckInWorld()?[{value:"cabBack",label:"cab back (truck)"},{value:"bedFront",label:"bed front (truck)"}]:[])],
         // A collision may strike the back half of a long vehicle's side (issue #22). On a long vehicle "left" and "right" are the front halves.
         designChoices:vehicle?[
-          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(isBusBody(key)?oversizedAllowed:isTruckCab(key)?(TRUCKS_OFFERED&&oversizedAllowed):isCarTrailer(key)?(TRAILERS_OFFERED&&trailersAllowed):!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:isTruckCab(option.value)?{...option,label:TRUCK_CAB_NAMES[option.value]}:isCarTrailer(option.value)?{...option,label:TRAILER_BODY_NAMES[option.value]}:option)},
+          {name:"body",label:"Body",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(Object.keys(BODIES).filter(key=>key===document.system.design.body||(deluxeBodies?bodyOffered(key,deluxeBodies):isBusBody(key)?oversizedAllowed:isTruckCab(key)?(TRUCKS_OFFERED&&oversizedAllowed):isCarTrailer(key)?(TRAILERS_OFFERED&&trailersAllowed):!isRacingBody(key)||racingAllowed)),document.system.design.body).map(option=>isRacingBody(option.value)?{...option,label:RACING_BODY_NAMES[option.value]}:isBusBody(option.value)?{...option,label:BUS_BODY_NAMES[option.value]}:isTruckCab(option.value)?{...option,label:TRUCK_CAB_NAMES[option.value]}:isCarTrailer(option.value)?{...option,label:TRAILER_BODY_NAMES[option.value]}:option)},
           ...(truckChoices?[{name:"bed",label:"Load bed",locked:Boolean(document.system.originalConstruction?.chassis||document.system.initialized),options:truckChoices.bed.map(value=>({value,label:value===""?"bare cab (no bed)":(TRUCK_BED_NAMES[value]??value),selected:value===(document.system.design.bed??"")}))}]:[]),
           ...(carTrailer&&isVanTrailer(document.system.design.body)?[{name:"trailerConversion",label:"Trailer conversion",locked:Boolean(document.system.initialized),options:Object.entries(TRAILER_CONVERSION_NAMES).map(([value,label])=>({value,label,selected:value===(document.system.design.trailerConversion??"")}))}]:[]),
           {name:"chassis",label:"Chassis",locked:Boolean(document.system.originalConstruction?.chassis),options:choiceOptions(oversizedChoices?oversizedChoices.chassis:["light","standard","heavy","extraHeavy"],document.system.design.chassis)},
@@ -2483,7 +2490,7 @@ function recordSheet(Base) {
 // Adjusts vehicle sheet designer context for gated tractor & 40-foot trailer bodies (issue #28, Track B slice 3b).
 function applyRigSheetContext(ctx,document,{vehicle,gasAllowed,rigsAllowed}) {
   if(!vehicle)return ctx;
-  applyCraftDesigner(ctx,document.system,{gasAllowed,publications:worldPublications()});
+  applyCraftDesigner(ctx,document.system,{gasAllowed,publications:worldPublications(),deluxeFamilies:isDeluxeRuleset(worldRuleset())?worldAllowedFamilies():null});
   const design=document.system.design,body=design.body,init=Boolean(document.system.initialized),lockedStruct=Boolean(document.system.originalConstruction?.chassis||init);
   const bodyChoice=ctx.designChoices?.find(c=>c.name==="body");
   if(bodyChoice) {

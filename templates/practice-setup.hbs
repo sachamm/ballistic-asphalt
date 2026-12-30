@@ -5,6 +5,7 @@
   {{!-- Live regions stay outside the aria-busy wrapper so pending text is announced. --}}
   <div data-practice-busy{{#if practice.pending}} aria-busy="true"{{/if}}>
     <p>{{localize 'BA.Practice.Intro'}}</p>
+    {{#if ruleset}}<p><span class="ba-badge ba-badge--info" data-ruleset-badge>{{ruleset.label}}</span> {{localize 'BA.Practice.Rules' phases=ruleset.phases}} {{damageTiming.sentence}}.</p>{{/if}}
     {{#each sides}}<fieldset class="ba-practice-side"><legend>{{label}}</legend>
       <label for="{{../sheetId}}-{{slot}}">{{localize 'BA.Practice.Vehicle'}}</label><select class="ba-field" id="{{../sheetId}}-{{slot}}" data-input="{{designInput}}"{{#if ../practice.locked}} disabled{{/if}}>{{#each designs}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
       <label for="{{../sheetId}}-{{slot}}-player">{{localize 'BA.Practice.Player'}}</label><select class="ba-field" id="{{../sheetId}}-{{slot}}-player" data-input="{{ownerInput}}"{{#if ../practice.locked}} disabled{{/if}}>{{#each owners}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></fieldset>{{/each}}

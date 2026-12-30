@@ -9,6 +9,8 @@
 import {weaponUseRefusal} from "../rules/weapon-use.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
+import {activeRuleset} from "../services/ruleset.mjs";
+import {stampLabel} from "./ruleset-view.mjs";
 import {personalLauncherItem} from "../rules/personal-grenade-launcher.mjs";
 import {tripodLauncherItem} from "../rules/personal-tripods.mjs";
 import {equipmentContextRefusal,grenadeItemRefusal,occupiedVehicleRefusal,vehicleThrowRefusal,vehicleTimerRefusal,vehicleLauncherRefusal,launcherFiringRefusal} from "../rules/grenade-readiness.mjs";
@@ -59,7 +61,7 @@ export function insideGrenadeRows({sheetId,person,state,actors=[]}) {
   if(!state?.active||person?.type!=="driver"||representedOnFoot(person.system,Boolean(state.participants?.includes(person.uuid))))return [];
   const carrier=quietly(()=>occupiedVehicleRefusal(person,state,actors,"throwing a grenade out of it").carrier);
   if(!carrier?.uuid)return [];
-  return (state.grenades??[]).filter(grenade=>grenade.insideVehicle&&grenade.insideVehicle===carrier.uuid).map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade inside ${carrier.name}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`}`,
+  return (state.grenades??[]).filter(grenade=>grenade.insideVehicle&&grenade.insideVehicle===carrier.uuid).map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade inside ${carrier.name}; ${grenade.fuse==="impact"?"impact fuse":grenade.fuse==="radio"?"radio trigger":`timer ends ${stampLabel(grenade.detonatesAt,activeRuleset(state))}`}`,
     helpId:`${sheetId}-grenade-out-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable:quietly(()=>weaponUseRefusal(person.system)??vehicleThrowRefusal(person,state,actors))}));
 }
 
@@ -71,5 +73,5 @@ export function liveGrenadeRows({sheetId,person,state,grenades=[]}) {
   const participant=Boolean(state.participants?.includes(person.uuid));
   if(!representedOnFoot(person.system,participant))return [];
   const unavailable=quietly(()=>weaponUseRefusal(person.system)??equipmentContextRefusal(person.system,state,{participant})??(controlsAvailable(person.system)?null:NO_CONTROLS));
-  return grenades.map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade in reach; timer ends turn ${Math.floor(grenade.detonatesAt/5)+1}, phase 5`,helpId:`${sheetId}-grenade-pick-up-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable}));
+  return grenades.map(grenade=>({id:grenade.id,label:`Live ${grenade.type} grenade in reach; timer ends ${stampLabel(grenade.detonatesAt,activeRuleset(state))}`,helpId:`${sheetId}-grenade-pick-up-unavailable-${grenade.id.replace(/[^A-Za-z0-9_-]/g,"-")}`,unavailable}));
 }
