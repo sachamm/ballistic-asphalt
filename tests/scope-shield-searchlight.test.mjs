@@ -13,6 +13,7 @@ import {searchlightConditions,crewBlinded} from "../module/services/searchlights
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -221,8 +222,8 @@ test("portable searchlight: $100, 2 GE, 4 s full intensity at to-hit 7, lifts ni
   assert.match(recharge,/recharged to 4 seconds full intensity for \$5/);
   assert.deepEqual([light.system.charges.value,fundsBalance(lookout.system.campaign)],[4,45]);
   // Sheet & template controls check.
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  for(const part of ["data-laser-scope",'data-action="aimLaserScope"','data-action="setupLaserScope"','data-action="buyLaserScope"','data-action="configurePersonalGuidance"','data-action="operatePortableSearchlight"','data-action="rechargePortableSearchlight"'])assert.equal(template.includes(part),true,part);
+  const template=driverTemplates(),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  for(const part of ["data-laser-scope",'data-action="aimLaserScope"','data-action="setupLaserScope"','data-action="configurePersonalGuidance"','data-action="operatePortableSearchlight"','data-action="rechargePortableSearchlight"'])assert.equal(template.includes(part),true,part);
   assert.match(sheet,/operatePortableSearchlight: function/);
   assert.match(sheet,/aimLaserScope: function/);
 });

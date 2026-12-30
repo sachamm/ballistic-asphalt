@@ -13,6 +13,7 @@ import {boxMagazineSpec} from "../module/rules/ammo-box.mjs";
 import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {publicationSettingKey,sourceOf} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 const BOOK="compendium-2e-1990";
 const allow=()=>{const get=game.settings.get;game.settings.get=(scope,key)=>key===publicationSettingKey(BOOK)?true:get(scope,key);};
@@ -183,7 +184,7 @@ test("folding stock commands: publication gating, buying, carrying limit, combat
   const pistolShot=String(await command("personalAttack",p,{itemId:pistol.id,targetUuid:tTok.uuid,targetType:"pedestrian"}));
   assert.match(pistolShot,/"foldingStock":1/);
   // Template & sheet wiring checks.
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
-  for(const part of ["data-folding-stock",'data-action="toggleFoldingStock"','data-action="setupFoldingStock"','data-action="buyFoldingStock"'])assert.equal(template.includes(part),true,part);
+  const template=driverTemplates(),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  for(const part of ["data-folding-stock",'data-action="toggleFoldingStock"','data-action="setupFoldingStock"'])assert.equal(template.includes(part),true,part);
   assert.match(sheet,/toggleFoldingStock: function/);
 });

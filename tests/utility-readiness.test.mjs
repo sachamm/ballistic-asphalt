@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 import {otherFeedBlocker,portableExtinguisherBlocker,occupiedEncounterVehicle,ignitionBlocker} from "../module/rules/utility-readiness.mjs";
 import {feedSelectHelp,extinguisherHelp,ignitionHelp,utilityCommandHelp} from "../module/sheets/utility-availability.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,gm,observer} from "./support/gameplay-fixture.mjs";
+import {actorTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 // The explanation's reason must be the service's own refusal for the same
@@ -216,8 +217,8 @@ test("the character sheet context covers extinguishers and the occupied vehicle'
   assert.deepEqual(utilityCommandHelp({sheetId:"sheet",document:f.person,state:{...saved,active:false},actors:game.actors,user:gm}),{feeds:{},extinguishers:{},ignition:null});
 });
 
-test("the record sheet links each unavailable utility command to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+test("the actor windows link each unavailable utility command to its visible explanation",()=>{
+  const template=actorTemplates();
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/utilityCommandHelp:this\._utilityHelpView\(state,inspector\),/);
   assert.match(sheet,/utilityCommandHelp\(\{sheetId:this\.id,document,state,actors:/);

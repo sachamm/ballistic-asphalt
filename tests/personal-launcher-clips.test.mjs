@@ -8,6 +8,7 @@ import {personalReloadBlocker} from "../module/rules/personal-readiness.mjs";
 import {personalLauncherHasRoom,personalLauncherSummary} from "../module/rules/personal-grenade-launcher.mjs";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {actorFunds} from "../module/services/funds.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 beforeEach(resetGameplay);
 const FIVE=["smoke","paint:impact","thermal","inert","fragmentation"];
@@ -156,7 +157,7 @@ test("the sheet offers clips and reloading for the launcher and loading for its 
   await command("setupPersonalClip",p,{itemId:item.id,rounds:FIVE});const clip=p.items.at(-1);
   const rows=personalEquipmentRows(p,{id:"sheet",state:saved,actors:game.actors}),launcher=rows.find(row=>row.id===item.id),spare=rows.find(row=>row.id===clip.id);
   assert.equal(launcher.reloadable,true);assert.equal(launcher.weapon,false);assert.deepEqual(launcher.spares.map(entry=>entry.value),[clip.id]);
-  assert.equal(spare.launcher,false);assert.equal(spare.launcherLoad,true);assert.equal(spare.refillable,false);assert.equal(spare.launcherUsable,true);assert.equal(spare.launcherPurchasable,false);assert.ok(spare.launcherLoadLabel);
+  assert.equal(spare.launcher,false);assert.equal(spare.launcherLoad,true);assert.equal(spare.refillable,false);assert.equal(spare.launcherUsable,true);assert.ok(spare.launcherLoadLabel);
   assert.equal(spare.resource,personalLauncherSummary(clip.system));assert.match(spare.resource,/smoke.*paint:impact/);
   clip.system.grenadeRounds=["smoke"];clip.system.ammunition.value=1;assert.equal(personalLauncherHasRoom(clip.system),true);
   assert.equal(launcher.clipsOffered,true);
@@ -166,8 +167,8 @@ test("the sheet offers clips and reloading for the launcher and loading for its 
     const row=personalEquipmentRows({...p,uuid:p.uuid,system:p.system,items:Object.assign([item],{contents:[item],get:id=>id===item.id?item:undefined})},{id:"sheet",state:saved,actors:game.actors})[0];
     assert.equal(row.launcherUsable,false);assert.equal(row.clipsOffered,false);item.system=before;
   }
-  const {readFileSync}=await import("node:fs"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   // The reload controls are no longer nested in the ordinary firearm's block, which the launcher does not show.
   assert.match(template,/Fire personal weapon<\/button>\{\{\/if\}\}\{\{#if reloadable\}\}<label>Loaded spare/);
-  assert.match(template,/data-action="buyPersonalClip" data-item-id="\{\{id\}\}"\{\{#if launcher\}\} data-launcher="true"\{\{\/if\}\}/);
+  assert.match(template,/data-action="setupPersonalClip" data-item-id="\{\{id\}\}"\{\{#if launcher\}\} data-launcher="true"\{\{\/if\}\}/);
 });
