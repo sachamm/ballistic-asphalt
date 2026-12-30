@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Vehicle Blueprint window (UI/UX Workbench spec §4.3, §5.1–§5.3, #979): the owner's page, the Public Exterior that is
 // given nothing private, its commands, and what is dropped the moment inspection is taken away.
-import {test,beforeEach} from "node:test";
+import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resetGameplay,driver,documents,owner,gm,vehicle} from "./support/gameplay-fixture.mjs";
@@ -135,7 +135,10 @@ class Root {
   }
   querySelector(selector){const [page]=this.pages;return page?selector.includes("announcer")?page.announcer:selector.includes("alert")?page.alert:null:null;}
 }
+const windows=new Set();
+afterEach(()=>{for(const app of windows)app._disposeLifecycle();windows.clear();});
 class Base {
+  constructor(){windows.add(this);}
   static DEFAULT_OPTIONS={};
   rendered=false;element=new Root();parts={};renders=0;submits=0;
   get id(){return "bp";}
@@ -186,9 +189,9 @@ async function open(user=owner) {
   return {app,actor,page:()=>app.element.pages.map(row=>row.dataset.applicationPart)};
 }
 
-test("the sheet is a 920 by 720 vehicle window, offered but not the default, and redrawn when a GM comes or goes",async()=>{
+test("the sheet is a 920 by 720 vehicle window, the default with a legacy alternative, and redrawn when a GM comes or goes",async()=>{
   assert.deepEqual(VehicleBlueprintSheet.DEFAULT_OPTIONS.position,{width:920,height:720});
-  const main=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");assert.match(main,/VehicleBlueprintSheet, \{\s*types: \["vehicle"\], makeDefault: false, label: "BA\.Blueprint\.Title"/);assert.match(main,/BallisticActorSheet, \{\s*types: \["vehicle"\], makeDefault: true/);
+  const main=readFileSync(new URL("../ballistic-asphalt.mjs",import.meta.url),"utf8");assert.match(main,/VehicleBlueprintSheet, \{\s*types: \["vehicle"\], makeDefault: true, label: "BA\.Blueprint\.Title"/);assert.match(main,/BallisticActorSheet, \{\s*types: \["vehicle"\], makeDefault: false/);
   const {app}=await open();assert.equal(app[VEHICLE_REFIT_SHEET],true);
   const before=app.renders;assert.equal(refreshRefitNotice([app],!app._gmConnected),1);await settle();assert.equal(app.renders,before+1);assert.equal(refreshRefitNotice([app],app._gmConnected),0);
 });

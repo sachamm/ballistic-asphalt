@@ -99,6 +99,8 @@ export class WorkshopCoordinator extends EventTarget {
     if(!editor||[...state.drafts].some(other=>other!==editor.holder))throw new Error(DRAFT_HELD);
     const refusal=this.#deps.refusal(this.#deps.resolve(uuid))||this.blockOf(uuid)?.text;
     if(refusal)throw new Error(refusal);
+    const blocked=editor.holder.stagingRefusal?.();
+    if(blocked)throw new Error(blocked);
     const {presetKey,variant,hostItemId,destinationId,label}=vehicleRequest(request.variant||request.presetKey,request);
     if(request.variant&&request.presetKey!==presetKey)throw new Error("Choose a variant of this preset.");
     const install={presetKey,variant,hostItemId,destinationId};
@@ -153,7 +155,10 @@ export class WorkshopCoordinator extends EventTarget {
   endDrag() {
     if(!this.#drag)return;
     if(this.#drag.session===catalogueDragSession)catalogueDragSession=null;
+    const uuid=this.#drag.session.targetUuid;
     this.#drag=null;
+    // Clear bay highlighting independently of a pinned Catalogue preview.
+    this.dispatchEvent(new CustomEvent("clearHighlights",{detail:{targetUuid:uuid}}));
     const callbacks=[...this.#deferred.values()];this.#deferred.clear();
     for(const redraw of callbacks)redraw();
   }
@@ -165,7 +170,7 @@ export class WorkshopCoordinator extends EventTarget {
     if(uuid)this.dispatchEvent(new CustomEvent("preview",{detail:{targetUuid:uuid,clear:true}}));
   }
   // Register the Blueprint once per DOM scope. Its ordinary hook redraws use deferRender too.
-  bindBlueprint(uuid,holder,{root,signal,redraw,purge,onPreview,onError}) {
+  bindBlueprint(uuid,holder,{root,signal,redraw,purge,onPreview,onDrag,onError}) {
     if(signal.aborted)return;
     this.#surfaces.set(holder,uuid);
     const cleanup=new AbortController();
@@ -176,6 +181,7 @@ export class WorkshopCoordinator extends EventTarget {
       if(detail.targetUuid===uuid&&!this.deferRender(uuid,holder,redraw))redraw();
     },{signal});
     this.addEventListener("forget",({detail})=>{if(detail.targetUuid===uuid)purge();},{signal});
+    this.addEventListener("clearHighlights",({detail})=>{if(detail.targetUuid===uuid)onDrag?.(null);},{signal});
     let previewing=false;
     this.addEventListener("preview",({detail})=>{
       if(detail.targetUuid!==uuid)return;
@@ -188,14 +194,20 @@ export class WorkshopCoordinator extends EventTarget {
     },{signal,capture:true});
     const bay=event=>event.target.closest?.("[data-catalogue-destination]");
     root.addEventListener("dragover",event=>{
-      if(!this.dragFor(uuid)||!bay(event))return;
+      const session=this.dragFor(uuid),target=bay(event);
+      if(!session)return;
+      onDrag?.(session,target?.dataset.catalogueDestination);
+      if(!target)return;
       event.preventDefault();event.dataTransfer.dropEffect="copy";
     },{signal});
     root.addEventListener("drop",event=>{
       const target=bay(event);
       if(!this.dragFor(uuid)||!target)return;
       event.preventDefault();event.stopPropagation();
-      try{this.dropPreset(uuid,event.dataTransfer,{destinationId:target.dataset.catalogueDestination,hostItemId:target.dataset.hostItemId});}
+      try{
+        const result=this.dropPreset(uuid,event.dataTransfer,{destinationId:target.dataset.catalogueDestination,hostItemId:target.dataset.hostItemId});
+        if(result===false)onError?.(game.i18n.localize("BA.Blueprint.Builder.BadDrop"));
+      }
       catch(error){onError?.(error.message);}
     },{signal});
   }

@@ -30,7 +30,14 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
   static DEFAULT_OPTIONS={
     id:CATALOGUE_ID,classes:["ballistic-asphalt","ba-catalogue-window"],position:{width:620,height:680},
     window:{title:"BA.Catalogue.Title",icon:"fa-solid fa-book-open",resizable:true,contentClasses:["ba-catalogue"]},
-    actions:{chooseTab:EquipmentCatalogueApp.#chooseTab,choosePreset:EquipmentCatalogueApp.#choosePreset,togglePin:EquipmentCatalogueApp.#togglePin,
+    actions:{returnBlueprint:function(){
+      if(!this.#inspect||!canInspectEquipment(this.actor,game.user))return;
+      const blueprint=this.#blueprint;
+      if(blueprint?.rendered&&blueprint.document===this.actor){
+        blueprint.bringToFront();
+        blueprint.element.querySelector('[data-action="openCatalogue"]')?.focus();
+      }
+    },chooseTab:EquipmentCatalogueApp.#chooseTab,choosePreset:EquipmentCatalogueApp.#choosePreset,togglePin:EquipmentCatalogueApp.#togglePin,
       toggleVariants:EquipmentCatalogueApp.#toggleVariants,addChosen:EquipmentCatalogueApp.#addChosen,reconcile:EquipmentCatalogueApp.#reconcile}
   };
   static PARTS={tabs:part("tabs"),search:part("search"),results:part("results"),footer:part("footer")};
@@ -39,12 +46,14 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
   #tab="all";#query="";#selected="";#expanded=new Set();#pinned=[];#options={destination:"carried",fuse:"timer",delay:1};
   #uuid="";#vertical=false;#closedTarget=false;#opener=null;#focusKey=null;#rowsBefore=[];#dismissed="";#listening=false;
 
+  #blueprint=null;
   #vehicle=false;#inspect=false;#destinationId="";#editRequested=false;#shownDraft=null;#previewKey="";#generation=0;
 
   /** The registered editor owns the commit mode. An Edit opener never falls back to direct writes. */
-  static open(actor,{opener=null,mode,destinationId}={}) {
+  static open(actor,{opener=null,mode,destinationId,blueprint}={}) {
     const app=foundry.applications.instances?.get(CATALOGUE_ID)??new EquipmentCatalogueApp();
     app.setTarget(actor,opener,{mode,destinationId});
+    app.#blueprint=blueprint??null;
     app.render({force:true});
     return app;
   }
@@ -104,7 +113,7 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
       target,vertical:this.#vertical,
       queue:uuid?{entries:this.coordinator.entries(uuid),busy:this.coordinator.busy(uuid),block:this.coordinator.blockOf(uuid),canAccept:game.user.isGM}:undefined});
     this.#selected=view.selected;this.#pinned=view.pinned;
-    return {...context,...view,generation:this.#generation};
+    return {...context,...view,returnBlueprint:Boolean(uuid&&vehicle&&this.#blueprint?.rendered&&this.#blueprint.document===this.actor),generation:this.#generation};
   }
   render(options={}) {
     if(this.#vehicle&&this.coordinator.deferRender(this.#uuid,this,()=>{
@@ -217,7 +226,7 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
   #purge() {
     this.#generation++;this.#inspect=false;this.#shownDraft=null;this.#editRequested=false;
     if(this.#vehicle)this.#clearVehicleSelection();
-    this.#destinationId="";this.#opener=null;this.#dismissed="";this.#hidePreview();
+    this.#destinationId="";this.#blueprint=null;this.#opener=null;this.#dismissed="";this.#hidePreview();
     clearTimeout(this.#searchTimer);
     this.#clearPrivateNodes();
   }
@@ -231,7 +240,7 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     clearTimeout(this.#searchTimer);
     this.#uuid="";this.#shownDraft=null;this.#previewKey="";this.coordinator.lockTarget("");
     // The window it was opened from may have been redrawn since, with a new button of the same id.
-    const opener=this.#opener;this.#opener=null;
+    this.#blueprint=null;const opener=this.#opener;this.#opener=null;
     if(opener)(opener.isConnected?opener:opener.id?opener.ownerDocument.getElementById(opener.id):null)?.focus();
   }
 

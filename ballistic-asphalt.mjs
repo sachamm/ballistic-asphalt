@@ -48,11 +48,10 @@ Hooks.once("init", () => {
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, BallisticActorSheet, {
-    types: ["vehicle"], makeDefault: true, label: "BA.Sheet"
+    types: ["vehicle"], makeDefault: false, label: "BA.Sheet"
   });
-  // Offered beside the record sheet until its Builder can edit a design (#979).
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, VehicleBlueprintSheet, {
-    types: ["vehicle"], makeDefault: false, label: "BA.Blueprint.Title"
+    types: ["vehicle"], makeDefault: true, label: "BA.Blueprint.Title"
   });
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, DriverHubSheet, {
     types: ["driver"], makeDefault: true, label: "BA.Hub.Title"

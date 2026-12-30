@@ -802,11 +802,14 @@ route and its one queue, between encounters only.
   the window adds the Driver, focus, the load preview and the redraws, and sends
   installs only through the coordinator. When the Driver is deleted or may no
   longer be seen, it drops the target and its queue at once.
-- `module/sheets/vehicle-blueprint.mjs` is the Vehicle Blueprint, offered for
-  vehicles beside the record sheet, which stays the default until the Blueprint
-  can edit a design. It has two parts and only ever holds one: `view` for those
-  who may inspect the vehicle (`view-models/blueprint-view-vm.mjs` over the
-  schematic view model), and `public` for everyone else, which is given
+- `module/sheets/vehicle-blueprint.mjs` is the default vehicle sheet. The legacy
+  sheet remains selectable for live verification. Only one part renders at a
+  time. Inspectors see the saved schematic in `view`. Entering `edit` attaches
+  one local BlueprintDraft to the Catalogue. Saving sends the proposal and its
+  base version to the GM. A lost reply retains the operation id and payload,
+  and an interrupted save must be reconciled. Relocking keeps the draft
+  read-only while the user can inspect equipment. Other viewers get only
+  `public`, which is given
   `buildPublicVehicleVM`'s result and nothing beside it. `blueprint-svg.mjs`
   draws both pictures and the firing-arc inset. When inspection is taken away
   the private part is removed before anything is awaited, and a page or an answer

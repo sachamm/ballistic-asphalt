@@ -121,7 +121,6 @@ export function stageVehiclePreset(system,items,request,id,{publications,context
     else throw new Error("This preset does not attach to a host weapon.");
   }
   const destination=destinationId||(part.type==="weapon"?"facing:"+(part.system.mount??"front"):"interior");
-  if(part.type==="weapon"&&destination==="interior")throw new Error("Choose a weapon mount or the cargo bay.");
   const stats=construction(proposedOptions(system,items,context));
   const vm=buildVehicleSchematicVM({vehicle:{system},items,constructionResult:stats,mode:"edit",hoveredPreset:part});
   const pool=vm.pools.find(row=>row.destinationId===destination);
@@ -168,12 +167,27 @@ export class BlueprintDraft {
   }
   editDesign(patch){
     if(patch.body!==undefined&&patch.body!==this.system.design.body)return this.proposeBody(patch.body,patch);
-    this.#commit({...this.#edits,design:{...this.#edits.design,...patch}});
+    const next={...this.#edits,design:{...this.#edits.design,...patch}};
+    if(patch.sidecar==="")delete next.sidecarArmor;
+    if(patch.bedBox===false)delete next.bedBoxArmor;
+    // Changing a top, bed or conversion can hide a previously armored facing.
+    // Clear it in this same undo step so the builder can still validate.
+    if(["boatTop","boatDeck","bed","trailerConversion"].some(key=>Object.hasOwn(patch,key))){
+      const before=this.system,active=activeFacingsFor({...before.design,...patch});
+      for(const face of activeFacingsFor(before.design)){
+        const cell=before.armor[face];
+        if(!active.includes(face)&&(cell?.max||cell?.metalMax))
+          next.armor={...next.armor,[face]:{max:0,metalMax:0}};
+      }
+    }
+    this.#commit(next);
   }
   setArmor(section,face,patch){
     if(!sections.includes(section))throw new Error("Choose an armor section.");
     const board=this.#edits[section]??{};
-    this.#commit({...this.#edits,[section]:{...board,[face]:{...board[face],...patch}}});
+    const next={...this.#edits,[section]:{...board,[face]:{...board[face],...patch}}};
+    proposedArmor(this.#system,this.system.design,next);
+    this.#commit(next);
   }
   // Preview and Stage use exactly the same projection. Preview never changes the undo history.
   previewPreset(request){
@@ -185,6 +199,18 @@ export class BlueprintDraft {
   stage(request){
     this.previewPreset(request);
     this.#commit({...this.#edits,installs:[...this.#edits.installs,request]});
+  }
+  // Keep host ids stable across removal. A host must outlive its fittings.
+  removeInstall(index){
+    const {installs}=this.#edits;
+    if(!Number.isInteger(index)||!installs[index])return;
+    const ids=new Map(),kept=[];
+    for(const [i,request] of installs.entries()){
+      if(i===index)continue;
+      kept.push(resolveDraftHost(request,ids));
+      ids.set(draftItemId(i),draftItemId(kept.length-1));
+    }
+    this.#commit({...this.#edits,installs:kept});
   }
   proposeBody(body,patch={}) {
     if(!Object.hasOwn(BODIES,body))throw new Error("Choose a vehicle body.");

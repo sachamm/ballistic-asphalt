@@ -238,7 +238,7 @@ const itemTemplate=await readFile(fileURLToPath(new URL("../templates/item-sheet
 handlebars.precompile(itemTemplate);
 const hubParts=await Promise.all(["head","team","gear","health","notes"].map(part=>readFile(fileURLToPath(new URL(`../templates/driver-hub-${part}.hbs`,import.meta.url)),"utf8")));
 for(const part of hubParts)handlebars.precompile(part);
-const blueprintParts=await Promise.all(["view","public"].map(part=>readFile(fileURLToPath(new URL(`../templates/vehicle-blueprint-${part}.hbs`,import.meta.url)),"utf8")));
+const blueprintParts=await Promise.all(["view","edit","public"].map(part=>readFile(fileURLToPath(new URL(`../templates/vehicle-blueprint-${part}.hbs`,import.meta.url)),"utf8")));
 for(const part of blueprintParts)handlebars.precompile(part);
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practice-setup.hbs",import.meta.url)),"utf8"));
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/fight-awards.hbs",import.meta.url)),"utf8"));
