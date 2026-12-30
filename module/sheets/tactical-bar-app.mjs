@@ -240,7 +240,8 @@ export function createTacticalBarClass(Base) {
       const collisionShown = context.showTraySection && tray?.isCollision && tray.collision.showGmResolve;
       this.showCollision?.(collisionShown ? tray.collision.overlay : null);
       this._showFiringArc();
-      this.showGizmo?.(canvasGizmoPlan({context, input: this._input}), {onChange: draft => this._draftFromMap(draft)});
+      const place = this._mapPlace(this._input, context);
+      this.showGizmo?.(canvasGizmoPlan({context, input: this._input}), {onChange: draft => this._draftFromMap(draft, place)});
       this._bindObservers();
       this._bindControls();
       await this._syncDrawer(context);
@@ -355,17 +356,23 @@ export function createTacticalBarClass(Base) {
         input.state?.id !== this._renderedEncounterId || context.isGM !== this.context.isGM;
     }
 
-    // A handle on the map drafts through the same commands as the Move tray's own controls. It commits nothing.
-    _draftFromMap(draft) {
-      return this._mapDraft = (this._mapDraft ?? Promise.resolve()).then(() => this._applyMapDraft(draft)).catch(report);
+    // The counter and encounter a handle on the map was drawn for.
+    _mapPlace(input, {row1}) {
+      return JSON.stringify([row1.actorUuid, row1.tokenUuid, input.state?.id]);
     }
 
-    async _applyMapDraft({verb, value}) {
+    // A handle on the map drafts through the same commands as the Move tray's own controls. It commits nothing.
+    // `place` is where the draft was made: once another counter or encounter is up, the rest of it is dropped.
+    _draftFromMap(draft, place) {
+      return this._mapDraft = (this._mapDraft ?? Promise.resolve()).then(() => this._applyMapDraft(draft, place)).catch(report);
+    }
+
+    async _applyMapDraft({verb, value}, place) {
       const send = async (action, dataset, fieldValue) => {
         if (this._disposed || this._closing || !this.element) return false;
         const {input, context} = await this._snapshot();
         if (this._disposed || this._closing || !this.element) return false;
-        if (this._outdated(input, context) || !context.showTraySection || !context.tray.isMove) {
+        if (this._mapPlace(input, context) !== place || this._outdated(input, context) || !context.showTraySection || !context.tray.isMove) {
           await this.refresh();
           return false;
         }

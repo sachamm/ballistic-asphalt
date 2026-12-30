@@ -7,6 +7,7 @@ import {readFileSync} from "node:fs";
 import {sideElevationInput} from "../module/sheets/side-elevation.mjs";
 import {buildSideElevation,SIDE_ELEVATION_ROLES,SIDE_ELEVATION_TRIGGERS} from "../module/sheets/view-models/side-elevation-vm.mjs";
 import {buildTacticalBarContext} from "../module/sheets/tactical-bar-vm.mjs";
+import {catalogFall} from "../module/rules/catalog-airborne.mjs";
 import {fallStartRecord} from "../module/rules/falls.mjs";
 import {staticSvgAndColorIssues} from "../scripts/content-rules.mjs";
 
@@ -137,6 +138,35 @@ test("a player is told nothing of a Region they may not see or an edge their veh
     assert.deepEqual(found.features.map(row=>row.kind),isGM?["ditch","edge"]:[]);
     assert.doesNotMatch(JSON.stringify(found),/Secret/);
   }
+});
+
+test("an edge under the vehicle is a drop or a rise by the way it is going (#980)",()=>{
+  // The drop lies down the map, under the front of a car that faces it.
+  const over=speed=>{
+    const {wall,input}=setup({speed,turnState:{edgeCorner:{corner:"front-left",edge:"drop",scene:"s"}}});
+    wall("drop",5.3);
+    return input(180);
+  };
+  const seen=input=>input.features.map(({id,from,down})=>[id,Number(from.toFixed(3)),down]);
+  assert.deepEqual(seen(over(10)),[["drop",.3,true]]);
+  assert.deepEqual(seen(over(-10)),[["drop",-.3,false]],"backing away, the high side is ahead");
+  assert.deepEqual(said(buildSideElevation(over(-10))),["Rise of 15 ft: at the counter"]);
+  const [ground]=buildSideElevation(over(-10)).shapes.filter(({role})=>role==="ground"),heights=ground.d.match(/ ([\d.]+)(?= L|$)/g).map(Number);
+  assert.ok(heights[0]>heights.at(-1),"the ground behind it is the lower: "+ground.d);
+});
+
+test("a falling vehicle without movement has finished its phase, as the rules count it (#980)",()=>{
+  // One inch down under the Catalog rules: the phase it goes over, and the phase it lands in.
+  const height=(speed,phase,extra={},linked=false)=>{
+    const {token,actor}=setup({speed,turnState:{airborne:catalogFall({speed,at:{turn:2,phase:1},height:1}),...extra}});
+    return sideElevationInput({token,actor,linked,user:{id:"p"},state:{active:true,id:"e",turn:2,phase,rules:{ruleset:"classic-2014"}},shape:{pose:{x:3,y:5,rotation:0},length:1,width:.5,scale:100}}).flight;
+  };
+  const {phases}=catalogFall({speed:0,at:{turn:2,phase:1},height:1});
+  assert.deepEqual(height(0,1),{kind:"fall",feet:11.25});
+  assert.deepEqual(height(0,phases),{kind:"fall",feet:0});
+  assert.deepEqual(height(50,1),{kind:"fall",feet:15},"one with movement left is still at the edge's height");
+  assert.deepEqual(height(50,1,{phase:"e:2:1",spent:1}),{kind:"fall",feet:11.25});
+  assert.deepEqual(height(50,1,{},true),{kind:"fall",feet:11.25},"one that is towed or carried has none of its own");
 });
 
 test("the counter's own height comes from its saved flight, fall, climb or helicopter record",()=>{

@@ -47,17 +47,19 @@ function merged(rows) {
   return out;
 }
 
-function flightOf(actor,state) {
+function flightOf(actor,state,linked) {
   const {turnState={}}=actor.system;
   if(turnState.falling||turnState.airborne) {
     const ruleset=activeRuleset(state);
-    const {allowance,spent}=projectParticipantMovement(actor,state),moved=allowance>0?Math.min(1,spent/allowance):0;
+    const {allowance,spent,remaining}=projectParticipantMovement(actor,state),moved=allowance>0?Math.min(1,spent/allowance):0;
+    // A Catalog flight changes height once the phase's movement is done, and one with none to make has done it.
+    const done=linked||!(remaining>0);
     // A record the rules cannot read leaves the height unknown; the bar's own notices ask for its review.
     try {
       const fall=readFalling(turnState.falling,{ruleset});
       if(fall)return {kind:"fall",feet:fallHeightFeet(fall.heightInches,phaseStamp(state)-phaseStamp(fall.departure,ruleset)+moved,{ruleset})};
       const flight=readAirborne(turnState.airborne,{ruleset});
-      if(isCatalogFlight(flight))return {kind:isCatalogFall(flight)?"fall":"jump",feet:catalogHeightFeet(flight,phaseStamp(state),moved>=1)};
+      if(isCatalogFlight(flight))return {kind:isCatalogFall(flight)?"fall":"jump",feet:catalogHeightFeet(flight,phaseStamp(state),done)};
       return {kind:"jump",feet:jumpHeightFeet(flight,flight.flownInches)};
     } catch{return {kind:turnState.falling?"fall":"jump",feet:null};}
   }
@@ -65,10 +67,11 @@ function flightOf(actor,state) {
 }
 
 /**
- * The side view's input for a counter: `token` its document, `shape` its pose and size in inches, `user` the viewer.
+ * The side view's input for a counter: `token` its document, `shape` its pose and size in inches, `user` the viewer,
+ * `linked` whether another vehicle tows or carries it, so that it has no movement of its own.
  * Distances are inches from the counter's centre along its direction of travel. Null without a counter to view.
  */
-export function sideElevationInput({token,actor,state,user,shape}={}) {
+export function sideElevationInput({token,actor,state,user,shape,linked=false}={}) {
   if(!token||!shape||!actor||!state?.active)return null;
   const {pose,length,width,scale}=shape,scene=token.parent,vehicle=actor.type==="vehicle";
   const view={pose:{x:pose.x,y:pose.y},rotation:normalizeAngle(pose.rotation+(vehicle&&Number(actor.system.speed)<0?180:0))};
@@ -93,11 +96,10 @@ export function sideElevationInput({token,actor,state,user,shape}={}) {
   const known=user?.isGM?levelEdges(token,scale).edges.filter(edge=>!behind.includes(edge.id)):(support?.edges??[]).filter(edge=>over.includes(edge.id));
   for(const edge of known) {
     const facing=edge.normal.x*d.x+edge.normal.y*d.y,crossed=lanes.map(lane=>meets(lane,d,edge.a,edge.b)).filter(at=>at!==null&&at>=low&&at<=high);
-    const under=over.includes(edge.id);
-    if(!crossed.length&&!under)continue;
-    features.push({id:edge.id,kind:"edge",from:crossed.length?Math.min(...crossed):0,to:crossed.length?Math.max(...crossed):0,heightFeet:edge.height*FEET_PER_INCH,down:under||facing>=0});
+    if(!crossed.length&&!over.includes(edge.id))continue;
+    features.push({id:edge.id,kind:"edge",from:crossed.length?Math.min(...crossed):0,to:crossed.length?Math.max(...crossed):0,heightFeet:edge.height*FEET_PER_INCH,down:facing>-1e-9});
   }
   const climb=vehicle?null:climbRecord(actor.system.pedestrian,state);
-  return {counter:token.uuid,length,reach:ELEVATION_REACH,features,flight:vehicle?flightOf(actor,state):null,
+  return {counter:token.uuid,length,reach:ELEVATION_REACH,features,flight:vehicle?flightOf(actor,state,linked):null,
     climbing:climb?{height:climb.height,top:Number.isFinite(climb.top)?climb.top:climb.height}:null};
 }

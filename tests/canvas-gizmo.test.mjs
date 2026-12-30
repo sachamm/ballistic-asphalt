@@ -7,6 +7,7 @@ import {
   CANVAS_GIZMO_SETTING,CanvasGizmo,GIZMO_SIZES,GizmoLod,canvasGizmoPlan,counterGap,gizmoDraft,gizmoGhost,gizmoHandles,
   initialGizmoTier,nearestGap,nextGizmoTier,registerCanvasGizmoSetting
 } from "../module/sheets/canvas-gizmo.mjs";
+import {boatBendPose} from "../module/rules/boats.mjs";
 
 const before={PIXI:globalThis.PIXI,canvas:globalThis.canvas,game:globalThis.game};
 let stage,hooks,win,setting;
@@ -130,6 +131,32 @@ test("a drag drafts quarter inches and 15 degree steps within the move's limits"
   assert.equal(gizmoGhost(plan(),{verb:"straight",value:2}).pose.y,3);
   assert.equal(gizmoGhost(plan(),{verb:"bend",value:30}).pose.rotation,30);
   assert.equal(gizmoGhost(plan({move:move({verb:"holdMovement"})})),null);
+});
+
+test("a hovercraft's straight move goes along its vector heading and keeps its facing, as the move itself does (#980)",()=>{
+  const slots=[{id:"straight",label:"Straight",selected:true,available:true},{id:"bend",label:"Bend",available:true}];
+  const context={active:true,showTraySection:true,tray:{isMove:true,move:{slots,distance:1,angle:15,drift:.25,skid:0,allowsAttachedSkid:true,skidOptions:[{value:.25}]}}};
+  const drawn=(system,pose=car(3,5))=>canvasGizmoPlan({context,input:{scene:{id:"scene"},state:{id:"e",active:true,turn:1,phase:1},
+    actor:{type:"vehicle",system:{speed:50,turnState:{},...system}},actingToken:{uuid:"Token.a",scale:100,...pose}}});
+  const at=(plan,draft)=>{const {x,y,rotation}=gizmoGhost(plan,draft).pose;return [x,y,rotation].map(value=>Number(value.toFixed(6)));};
+  const craft={design:{body:"hoverSmall"},turnState:{hover:{vectorHeading:90}}},sideways=drawn(craft);
+  assert.deepEqual(at(sideways,{verb:"straight",value:1}),[4,5,0]);
+  assert.deepEqual(at(drawn({...craft,speed:-10}),{verb:"straight",value:1}),[2,5,0],"in reverse, the other way");
+  assert.deepEqual(at(drawn({...craft,design:{body:"midsize"}}),{verb:"straight",value:1}),[3,4,0],"only a hovercraft");
+  assert.deepEqual(at(sideways,{verb:"bend",value:30}),at(drawn({design:{body:"hoverSmall"}}),{verb:"bend",value:30}),"a bend turns from the facing");
+  // The handle lies on that way too, and is dragged along it.
+  const row=gizmoHandles(sideways,"T1",1).find(({id})=>id==="straight");
+  assert.ok(row.x>325&&Math.abs(row.y-500)<1e-6&&row.turn===90,JSON.stringify(row));
+  assert.equal(gizmoDraft(sideways,row,row,{x:row.x-50,y:row.y-80}).value,.5);
+  assert.ok(gizmoHandles(sideways,"T2",.6)[0].x>325);
+  for(const vectorHeading of [10,45,90,135,180,300])for(const zoom of [.75,1,2.5]) {
+    const rows=gizmoHandles(drawn({...craft,turnState:{hover:{vectorHeading}}}),"T1",zoom);
+    assert.equal(rows.length,4);
+    for(const [i,a] of rows.entries())for(const b of rows.slice(i+1))assert.ok(Math.hypot(a.x-b.x,a.y-b.y)*zoom>=44,`${a.id} and ${b.id}, ${vectorHeading} at ${zoom}`);
+  }
+  // A bend afloat turns about the stern, as the planner has it.
+  const {x,y,rotation}=boatBendPose({x:3,y:5,rotation:0},{angle:30,distance:1,length:1,width:.5});
+  assert.deepEqual(at(drawn({design:{body:"dinghy"}}),{verb:"bend",value:30}),[x,y,rotation].map(value=>Number(value.toFixed(6))));
 });
 
 test("the handles sit beneath the door controls and only they take the pointer",()=>{

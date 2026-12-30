@@ -478,7 +478,7 @@ export function createTacticalBarInput(deps={}) {
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
       forcedState:forcedMode(actor,state),weapons,
       gizmo:gizmoInput({source,map,target:targetSnapshot,weapons}),
-      elevation:source?elevationInput({token:source.document,actor:selected,state,user,shape:poseOf(source)}):null,
+      elevation:source?elevationInput({token:source.document,actor:selected,state,user,shape:poseOf(source),linked:Boolean(actor?.towed||actor?.carried)}):null,
       firingArc:firingArcInput({vehicle,source,map,user,ui}),
       // The visible participants a split salvo may add as targets.
       targets:sceneTokenCandidates(map.snapshot).filter(row=>row.value!==source?.document.uuid&&

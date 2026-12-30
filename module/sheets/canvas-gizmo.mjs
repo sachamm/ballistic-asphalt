@@ -6,7 +6,10 @@
 //
 // How much is shown depends on the zoom and on how close the nearest other counter is: named handles (T1), one
 // chevron for the armed maneuver (T2), or a passive label (T3). Two thresholds per step keep it from flickering.
-import {counterCorners,movementPreview} from "../rules/geometry.mjs";
+import {counterCorners,normalizeAngle} from "../rules/geometry.mjs";
+import {sailingBody} from "../rules/amphibious.mjs";
+import {isHoverBody} from "../rules/hovercraft.mjs";
+import {ordinaryMoveEnd} from "../rules/move-plan.mjs";
 import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {projectParticipantMovement} from "../rules/movement-obligations.mjs";
 import {PIVOT_LABELS} from "../rules/vehicle-impact.mjs";
@@ -88,8 +91,10 @@ export function canvasGizmoPlan({context,input}={}) {
   if(tray.isMove&&vehicle) {
     const {move}=tray,open=id=>move.slots.some(slot=>slot.id===id&&slot.available),armed=move.slots.find(slot=>slot.selected);
     const {remaining}=projectParticipantMovement(input.actor,input.state);
+    const {system}=input.actor,body=sailingBody(system),vector=system?.turnState?.hover?.vectorHeading;
     plan.move={verb:armed?.id??move.selectedSlot,label:armed?.label??"",ready:Boolean(armed?.available),
-      distance:move.distance,angle:move.angle,drift:move.drift,skid:move.skid,reverse:Number(input.actor.system?.speed)<0,
+      distance:move.distance,angle:move.angle,drift:move.drift,skid:move.skid,reverse:Number(system?.speed)<0,
+      sailing:body==="dinghy"&&!system?.turnState?.heli?.airborne,vectorHeading:isHoverBody(body)&&Number.isFinite(vector)?normalizeAngle(vector):null,
       maxDistance:remaining>=DISTANCE_STEP?remaining:1,deluxe:isDeluxeRuleset(input.state?.rules?.ruleset),
       straight:open("straight"),bend:open("bend"),
       skids:move.allowsAttachedSkid?move.skidOptions.map(option=>option.value):[],previewed:Boolean(input.preview?.ok)};
@@ -98,6 +103,8 @@ export function canvasGizmoPlan({context,input}={}) {
 }
 
 const heading=plan=>plan.pose.rotation+(plan.move?.reverse?180:0);
+// Which way a straight move goes: a hovercraft may be carried along another heading than the one it faces.
+const travel=plan=>Number.isFinite(plan.move?.vectorHeading)?plan.move.vectorHeading+(plan.move.reverse?180:0):heading(plan);
 const signedAngle=({move},side)=>move.deluxe?deluxeStep("bend",{angle:side*Math.abs(move.angle||45)}).value:side*(Math.abs(move.angle)||ANGLE_STEP);
 
 /** The handles of one tier. Places are scene pixels; `visual` and `hit` are diameters in screen pixels. */
@@ -109,18 +116,22 @@ export function gizmoHandles(plan,tier,zoom) {
   const out=rem*2/zoom,ahead=bearing(heading(plan)),right=bearing(heading(plan)+90);
   const nose=plan.length*scale/2,flank=plan.width*scale/2;
   const at=(forward,side)=>({x:plan.pose.x*scale+ahead.x*forward+right.x*side,y:plan.pose.y*scale+ahead.y*forward+right.y*side});
-  const straight={id:"straight",verb:"straight",side:0,armed:move.verb==="straight",place:at(nose+out,0),
+  // Going another way than it faces, the straight handle lies on that way, beyond the ring of the others.
+  const askew=Math.abs(normalizeAngle(travel(plan)-heading(plan)+180)-180)>1e-6,way=bearing(travel(plan)),corner=Math.hypot(nose,flank);
+  const along=reach=>({x:plan.pose.x*scale+way.x*reach,y:plan.pose.y*scale+way.y*reach});
+  const straight={id:"straight",verb:"straight",side:0,turn:travel(plan),armed:move.verb==="straight",
+    place:askew?along(Math.max(nose+out,Math.hypot(nose,flank+out))+1.5*out):at(nose+out,0),
     label:text("BA.Gizmo.Straight",{distance:tidy(move.verb==="straight"?move.distance:Math.min(1,move.maxDistance))})};
   const bend=side=>({id:side<0?"bend-left":"bend-right",verb:"bend",side,armed:move.verb==="bend"&&Math.sign(move.angle)===side,
     place:at(nose,side*(flank+out)),label:text(side<0?"BA.Gizmo.BendLeft":"BA.Gizmo.BendRight",{degrees:tidy(Math.abs(signedAngle(plan,side)))})});
   let handles;
   if(chevron) {
     const armed=move.verb==="straight"&&move.straight?straight:move.verb==="bend"&&move.bend?bend(move.angle<0?-1:1):null;
-    handles=armed?[{...armed,place:at(nose+rem*(GIZMO_SIZES.chevron/2+.25)/zoom,0),chevron:true}]:[];
+    handles=armed?[{...armed,place:(gap=>askew&&armed===straight?along(corner+gap):at(nose+gap,0))(rem*(GIZMO_SIZES.chevron/2+.25)/zoom),chevron:true}]:[];
   } else handles=[...(move.straight?[straight]:[]),...(move.bend?[bend(-1),bend(1)]:[]),
     ...(move.skids.length?[{id:"skid",verb:"skid",side:0,armed:move.skid>0,place:at(-(nose+out),0),
       label:move.skid>0?text("BA.Gizmo.SkidSet",{distance:tidy(move.skid)}):text("BA.Gizmo.Skid")}]:[])];
-  return handles.map(({place,...handle})=>({chevron:false,...handle,...place,visual,hit}));
+  return handles.map(({place,...handle})=>({chevron:false,turn:heading(plan),...handle,...place,visual,hit}));
 }
 
 /** The draft a handle asks the bar for, dragged from `start` to `point` (scene pixels) or, without them, pressed. */
@@ -135,7 +146,7 @@ export function gizmoDraft(plan,{verb,side},start=null,point=null) {
   if(verb==="straight") {
     const from=move.verb==="straight"?move.distance:Math.min(1,move.maxDistance);
     if(!dragged)return {verb,value:from};
-    const ahead=bearing(heading(plan)),along=((point.x-start.x)*ahead.x+(point.y-start.y)*ahead.y)/scale;
+    const ahead=bearing(travel(plan)),along=((point.x-start.x)*ahead.x+(point.y-start.y)*ahead.y)/scale;
     return {verb,value:clamp(snap(from+along,DISTANCE_STEP),DISTANCE_STEP,Math.max(DISTANCE_STEP,move.maxDistance))};
   }
   const from=signedAngle(plan,side);
@@ -155,7 +166,7 @@ export function gizmoGhost(plan,draft={}) {
   const distance=kind==="straight"?draft.value??move.distance:kind==="pivot"?move.distance:1;
   const angle=draft.verb==="bend"?draft.value:move.angle;
   if(![distance,angle,move.drift].every(Number.isFinite)||distance<0)return null;
-  return {pose:movementPreview(pose,{kind,distance,angle,drift:move.drift,reverse:move.reverse,length,width}),length,width};
+  return {pose:ordinaryMoveEnd({pose,length,width},{kind,distance,angle,drift:move.drift},move),length,width};
 }
 
 const destroyed=display=>!display||display.destroyed;
@@ -180,7 +191,8 @@ export class CanvasGizmo {
     const same=this.plan&&["sceneId","tokenUuid","scale","length","width"].every(key=>this.plan[key]===plan[key]);
     if(this.gesture) {
       // Another change redraws the bar mid-drag. The handles wait for the release unless their counter moved.
-      if(same&&plan.move&&JSON.stringify(plan.pose)===JSON.stringify(this.plan.pose)&&plan.move.reverse===this.plan.move.reverse){this.later=plan;return true;}
+      if(same&&plan.move&&JSON.stringify(plan.pose)===JSON.stringify(this.plan.pose)&&
+        plan.move.reverse===this.plan.move.reverse&&plan.move.vectorHeading===this.plan.move.vectorHeading){this.later=plan;return true;}
       this.cancel({redraw:false});
     }
     if(!same)this.lod.reset();
@@ -301,7 +313,7 @@ export class CanvasGizmo {
     else if(handle.verb==="skid"){line([-6,8],[-2,3],[-6,-2],[-2,-8]);line([2,8],[6,3],[2,-2],[6,-8]);}
     else if(handle.verb==="bend"){line([-side*5,9],[-side*5,0],[side*6,-5]);line([side*1,-9],[side*7,-5],[side*3,1]);}
     else {line([0,9],[0,-8]);line([-6,-2],[0,-9],[6,-2]);}
-    face.rotation=heading(this.plan)*Math.PI/180;
+    face.rotation=handle.turn*Math.PI/180;
     display.addChild(face);
     if(!handle.chevron) {
       const label=this.#text(handle.label),dx=handle.x-this.plan.pose.x*this.plan.scale,dy=handle.y-this.plan.pose.y*this.plan.scale,away=Math.hypot(dx,dy)||1;
@@ -375,7 +387,7 @@ export class CanvasGizmo {
     event.stopPropagation();
     this.lod.hold();
     const {x,y}=event.getLocalPosition(canvas.controls),scope=new DomBindingScope(),win=this.win??globalThis.window;
-    this.gesture={pointerId:event.pointerId,display,handle,start:{x,y},draft:null,scope,area:display.hitArea};
+    this.gesture={pointerId:event.pointerId,display,handle,start:{x,y},draft:null,scope,area:display.hitArea,onChange:this.onChange};
     // PIXI does not pass on a pointer the browser takes back.
     scope.on(win,"pointercancel",({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();});
     scope.on(win,"blur",()=>this.cancel());
@@ -400,7 +412,7 @@ export class CanvasGizmo {
     const {gesture}=this;
     if(!gesture||event.pointerId!==gesture.pointerId||(event.button??0)!==0)return;
     event.stopPropagation();
-    const draft=gesture.draft??gizmoDraft(this.plan,gesture.handle),{onChange}=this;
+    const draft=gesture.draft??gizmoDraft(this.plan,gesture.handle),{onChange}=gesture;
     this.#release();
     this.render();
     Promise.resolve(onChange?.(draft)).catch(error=>console.error("ballistic-asphalt | canvas handles",error));

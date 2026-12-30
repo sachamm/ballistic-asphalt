@@ -751,6 +751,50 @@ test("a handle on the map drafts through the Move tray's own commands, one at a 
   assert.equal(shown.at(-1),null);
 });
 
+test("a map draft stays with the counter and encounter it was made for, even mid-way (#980)", async t => {
+  const {app,live,button} = fixture(t);
+  const sent = [];
+  let onMap, held;
+  app.showGizmo = (plan, options) => { if (plan) onMap = options.onChange; };
+  app.dispatch = async ({action, context}) => {
+    sent.push([action, context.row1.actorUuid]);
+    if (action === "barSelectMoveSlot") await held?.promise;
+    return {ok:true};
+  };
+  const first = live.actor, second = {...first, uuid:"Actor.b", id:"b", name:"B", tokenUuid:"Scene.s.Token.b"};
+  const show = async actor => {
+    Object.assign(live, {scene:{id:"s"}, gizmo:{others:[],sightline:null}, actor, participants:[first,second],
+      actingToken:{uuid:actor.tokenUuid, actorUuid:actor.uuid, scale:100, length:1, width:.5, pose:{x:3,y:5,rotation:0}}});
+    await app.refresh();
+    if (!app.context.showTraySection) { emit(app.element,button("barOpenTraySection")); await settle(); }
+    assert.ok(app.context.showTraySection && app.context.tray.isMove);
+    assert.equal(app.context.row1.actorUuid, actor.uuid);
+  };
+  live.state = {...live.state, rules:encounterRules([],{ruleset:"classic-2014"}), participants:[first.uuid,second.uuid]};
+  Object.assign(first.system, {speed:50,turnState:{}});
+  await app.render();
+  await show(first);
+  held = Promise.withResolvers();
+  const drafts = [onMap({verb:"bend",value:-30}), onMap({verb:"straight",value:.5})];
+  await settle();
+  assert.deepEqual(sent, [["barSelectMoveSlot","Actor.a"]]);
+  await show(second);
+  held.resolve();
+  await Promise.all(drafts);
+  assert.deepEqual(sent, [["barSelectMoveSlot","Actor.a"]], "neither the rest of the first draft nor the queued one reaches B");
+  await onMap({verb:"straight",value:.5});
+  assert.deepEqual(sent.slice(1), [["barChange","Actor.b"]], "B's own handles still work");
+  // The same counter in another encounter.
+  held = Promise.withResolvers();
+  const last = onMap({verb:"bend",value:30});
+  await settle();
+  live.state = {...live.state, id:"next"};
+  await show(second);
+  held.resolve();
+  await last;
+  assert.deepEqual(sent.slice(2), [["barSelectMoveSlot","Actor.b"]]);
+});
+
 test("the side view is put away from its own button and comes back when the ground changes (#980)", async t => {
   const {app,live,button,doc} = fixture(t);
   const ramp = {id:"r",kind:"ramp",from:1,to:2,angle:30};
