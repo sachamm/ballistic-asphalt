@@ -2,7 +2,7 @@
 // Automatic, idempotent world seeding of the sample library into Foundry VTT v14
 // sidebar folders (#973): Sample Characters (Actors), Sample Cars (Actors with
 // price-category Division sub-folders), and Sample Maps (Scenes).
-import {DIVISION_ORDER} from "../data/samples/deluxe/catalog-roster.mjs";
+import {DIVISION_ORDER, MAP_SIZE_ORDER, MAP_SIZE_TIERS} from "../data/samples/deluxe/catalog-roster.mjs";
 import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
 import {isTruckBody} from "../rules/armor-locations.mjs";
 import {builtArmorTypes} from "../rules/armor-type-change.mjs";
@@ -98,6 +98,10 @@ export const DIVISION_FOLDER_LABELS = Object.freeze({
   unlimited: "Unlimited ($100,000+)"
 });
 
+export const MAP_SIZE_FOLDER_LABELS = Object.freeze(
+  Object.fromEntries(MAP_SIZE_ORDER.map(key => [key, MAP_SIZE_TIERS[key].label]))
+);
+
 const clone = value => structuredClone(value);
 
 let seedingPromise = null;
@@ -107,6 +111,13 @@ export function divisionFolderName(division) {
     return DIVISION_FOLDER_LABELS[division];
   }
   return "Other";
+}
+
+export function mapSizeFolderName(sizeTier) {
+  if (typeof sizeTier === "string" && Object.hasOwn(MAP_SIZE_FOLDER_LABELS, sizeTier)) {
+    return MAP_SIZE_FOLDER_LABELS[sizeTier];
+  }
+  return MAP_SIZE_FOLDER_LABELS.standard;
 }
 
 function sampleIdentity(doc, fallbackRuleset = "") {
@@ -190,17 +201,18 @@ export async function loadSampleCatalog(ruleset) {
       resolveVehicleItem: resolveLightVehicleItem
     };
   }
-  const [{CLASSIC_DRIVERS}, {CLASSIC_VEHICLES}, {resolveClassicVehicleItem}, {CLASSIC_MAPS}] = await Promise.all([
+  const [{CLASSIC_DRIVERS}, {CLASSIC_VEHICLES}, {resolveClassicVehicleItem}, {CLASSIC_MAPS}, {DELUXE_EXPANDED_MAPS}] = await Promise.all([
     import("../data/samples/classic/drivers.mjs"),
     import("../data/samples/classic/vehicles.mjs"),
     import("../data/samples/classic/vehicle-items.mjs"),
-    import("../data/samples/classic/maps.mjs")
+    import("../data/samples/classic/maps.mjs"),
+    import("../data/samples/deluxe/maps.mjs")
   ]);
   return {
     ruleset: resolved,
     drivers: CLASSIC_DRIVERS,
     vehicles: CLASSIC_VEHICLES,
-    maps: CLASSIC_MAPS,
+    maps: [...CLASSIC_MAPS, ...DELUXE_EXPANDED_MAPS],
     resolveVehicleItem: resolveClassicVehicleItem
   };
 }
@@ -564,13 +576,39 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     }
   }
 
-  // Deduplicate against existing world Actors and Scenes.
+  // Deduplicate against existing world Actors and Scenes before creating size sub-folders,
+  // so refreshing an existing world does not create empty folders for already-seeded tiers.
   const existingActorsByIdentity = new Map();
   for (const doc of actorList) {
     const id = sampleIdentity(doc, resolvedRuleset);
     if (id) existingActorsByIdentity.set(id, doc);
   }
   const existingSceneIds = new Set(sceneList.map(doc => sampleIdentity(doc, resolvedRuleset)).filter(Boolean));
+  const missingMapEntries = catalog.maps
+    .map((sample, idx) => ({sample, idx}))
+    .filter(({sample}) => !existingSceneIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`));
+
+  // Size-tier sub-folders under Sample Maps in ascending map-size order (only for tiers with scenes to add).
+  const missingMapSizesSet = new Set(missingMapEntries.map(({sample}) => sample.sizeTier ?? "standard"));
+  const mapSizeSpecs = MAP_SIZE_ORDER
+    .filter(tier => missingMapSizesSet.has(tier))
+    .map((tier, idx) => ({tier, type: "Scene", name: mapSizeFolderName(tier), folder: mapsFolder.id, sorting: "a", sort: (idx + 1) * SORT_STEP}));
+  const mapSizeFolders = new Map();
+  const missingMapSizes = [];
+  for (const spec of mapSizeSpecs) {
+    const existing = findFolder(globalThis.game.folders, {type: "Scene", name: spec.name, parentId: mapsFolder.id});
+    if (existing) mapSizeFolders.set(spec.tier, existing);
+    else missingMapSizes.push(spec);
+  }
+  if (missingMapSizes.length) {
+    const createdSizes = (await Folder.createDocuments(missingMapSizes.map(({type, name, folder, sorting, sort}) => ({type, name, folder, sorting, sort})))) ?? [];
+    foldersCreated += createdSizes.length;
+    for (const [index, spec] of missingMapSizes.entries()) {
+      const folderDoc = createdSizes[index] ?? findFolder(globalThis.game.folders, {type: "Scene", name: spec.name, parentId: mapsFolder.id});
+      if (!folderDoc?.id) throw new Error(`Failed to create folder "${spec.name}".`);
+      mapSizeFolders.set(spec.tier, folderDoc);
+    }
+  }
 
   const allDriverPayloads = catalog.drivers.map((sample, idx) => ({
     id: `${sample.ruleset ?? resolvedRuleset}:${sample.key}`,
@@ -588,10 +626,10 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
 
   const missingDrivers = allDriverPayloads.filter(entry => !existingActorsByIdentity.has(entry.id)).map(entry => entry.data);
   const missingVehicles = allVehiclePayloads.filter(entry => !existingActorsByIdentity.has(entry.id)).map(entry => entry.data);
-  const missingMaps = catalog.maps
-    .map((sample, idx) => ({sample, idx}))
-    .filter(({sample}) => !existingSceneIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`))
-    .map(({sample, idx}) => buildSeededMapData(sample, {folder: mapsFolder.id, sort: (idx + 1) * SORT_STEP}));
+  const missingMaps = missingMapEntries.map(({sample, idx}) => buildSeededMapData(sample, {
+    folder: mapSizeFolders.get(sample.sizeTier ?? "standard")?.id ?? mapsFolder.id,
+    sort: (idx + 1) * SORT_STEP
+  }));
 
   const desiredByIdentity = new Map();
   for (const entry of [...allDriverPayloads, ...allVehiclePayloads]) {
