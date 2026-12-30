@@ -15,6 +15,7 @@ import {fundsBalance} from "../module/rules/funds-ledger.mjs";
 import {attackNumberKeys} from "../module/sheets/attack-inputs.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,roadDrawing} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
@@ -383,7 +384,7 @@ test("the explanations read records without changing them",async()=>{
 });
 
 test("the template gives each tripod command a native button tied to its explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   for(const [flag,id,action] of [["tripodFireUnavailable","tripodFireHelpId","fireTripod"],["tripodReloadUnavailable","tripodReloadHelpId","reloadTripod"],["tripodMoveUnavailable","tripodMoveHelpId","changeTripod"]]) {
     assert.match(template,new RegExp(`\\{\\{#if ${flag}\\}\\}<p id="\\{\\{${id}\\}\\}" class="ba-action-unavailable"[^>]*>[^<]*\\{\\{${flag}\\}\\}</p>\\{\\{/if\\}\\}`),flag);
     assert.match(template,new RegExp(`<button type="button" data-action="${action}"[^>]*\\{\\{#if ${flag}\\}\\} aria-describedby="\\{\\{${id}\\}\\}"\\{\\{/if\\}\\}>`),action);
@@ -395,14 +396,14 @@ test("the template gives each tripod command a native button tied to its explana
   assert.match(template,/data-action="changeTripod" data-item-id="\{\{id\}\}" data-mode="\{\{tripodMoveMode\}\}" aria-label="\{\{tripodMoveLabel\}\}"/);
 });
 
-// Getting a tripod at all: setupTripod, buyTripod and the two magazine commands had no control either.
-test("the tripod and magazine purchase commands have handlers and native controls between encounters",()=>{
-  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const action of ["setupTripod","buyTripod"]) {
+// Getting a tripod at all: setupTripod and its magazine command had no control either. The Hub sells nothing (#963).
+test("the tripod and magazine setup commands have handlers and native controls between encounters",()=>{
+  const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8"),template=driverTemplates();
+  for(const action of ["setupTripod"]) {
     assert.match(sheet,new RegExp(`\\n        ${action}: function\\(\\) \\{return this\\._command\\("${action}",tripodPurchase\\(this\\)\\);\\},`),action);
     assert.match(template,new RegExp(`<button type="button" data-action="${action}">`),action);
   }
-  for(const action of ["setupTripodMagazine","buyTripodMagazine"]) {
+  for(const action of ["setupTripodMagazine"]) {
     assert.match(sheet,new RegExp(`\\n        ${action}: function\\(event,target\\) \\{return this\\._command\\("${action}",tripodSelection\\(target\\)\\);\\},`),action);
     assert.match(template,new RegExp(`<button type="button" data-action="${action}" data-item-id="\\{\\{id\\}\\}" data-member="\\{\\{member\\}\\}" data-suffix="\\{\\{suffix\\}\\}" aria-label="[^"]*\\{\\{tripodLabel\\}\\}">`),action);
   }

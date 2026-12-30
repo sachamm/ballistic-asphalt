@@ -5,6 +5,7 @@ import {readFileSync} from "node:fs";
 import {CONTEST_KINDS,skillContest} from "../module/rules/characters.mjs";
 import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,command,owner} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 // The 2d6 rolls come out in this order; any other formula rolls 0.
@@ -93,7 +94,7 @@ test("only the GM calls a contest, against another conscious character, and ever
 });
 
 test("the sheet offers the GM a contest control and sends both sides' choices",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   assert.match(template,/\{\{#if gm\}\}<details><summary data-focus-key="skill-contest">Contest of skills<\/summary>/);
   for(const input of ["contestOpponent","contestOpponentSkill","contestOpponentModifier","contestKind","skillVehicle","contestOpponentVehicle"])assert.match(template,new RegExp(`data-input="${input}"`));
   assert.match(template,/data-action="skillContest">Roll contest of skills<\/button>/);

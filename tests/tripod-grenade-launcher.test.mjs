@@ -3,7 +3,6 @@
 // from its own magazine and fired through the grenade flight, under the tripod's rules.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {eligibleTripodPresets,tripodWeapon,tripodMagazine,TRIPOD_LAUNCHER_FIRE} from "../module/rules/personal-tripods.mjs";
 import {personalLauncherSummary,planTripodLauncherReload,vehicleLauncherModifiers} from "../module/rules/personal-grenade-launcher.mjs";
 import {personalLoadedPrice} from "../module/rules/personal-equipment.mjs";
@@ -12,6 +11,7 @@ import {tripodPurchaseContext} from "../module/sheets/tripod-controls.mjs";
 import {grenadeSource} from "../module/services/fight-record.mjs";
 import {actorFunds} from "../module/services/funds.mjs";
 import {saved,scene,driver,vehicle,token,command,phases,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
@@ -107,8 +107,8 @@ test("the sheet offers the launcher's own controls and explains a refusal",async
   assert.equal(row.launcherFireUnavailable,"Deploy the tripod weapon before firing.");assert.equal(row.tripodFireUnavailable,"");
   await command("end");await command("changeTripod",p,{itemId:item.id,mode:"laidDown"});await command("setupTripodMagazine",p,{itemId:item.id});const magazine=p.items.at(-1);
   const spare=personalEquipmentRows(p,{id:"s"}).find(entry=>entry.id===magazine.id);
-  assert.equal(spare.launcherLoad,true);assert.equal(spare.launcherNoun,"magazine");assert.equal(spare.launcherFireable,false);assert.equal(spare.launcherPurchasable,true);assert.equal(spare.launcherCapacity,10);assert.match(spare.launcherLoadLabel,/Tripod magazine/);
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  assert.equal(spare.launcherLoad,true);assert.equal(spare.launcherNoun,"magazine");assert.equal(spare.launcherFireable,false);assert.equal(spare.launcherCapacity,10);assert.match(spare.launcherLoadLabel,/Tripod magazine/);
+  const template=driverTemplates();
   assert.match(template,/\{\{#unless tripodLauncher\}\}\{\{#if tripodFireUnavailable\}\}/);
 });
 

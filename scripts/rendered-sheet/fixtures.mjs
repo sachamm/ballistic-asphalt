@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Synthetic contexts for templates/record-sheet.hbs. They are invented for
+// Synthetic contexts for templates/record-sheet.hbs and the Driver Hub. They are invented for
 // layout and style checks: every name, number and sentence is a stand-in, no
 // rule is evaluated and nothing here is evidence of game behavior. Each
 // context turns on as many template branches as it can, including refusal
@@ -91,7 +91,6 @@ export function characterEncounter({gm=true}={}) {
   return {...base({gm}),combatActor:true,character:true,active:true,encounterActive:true,burning:false,destroyed:false,
     phaseStatus:{...base({gm}).phaseStatus,own:"This character is next to move: 0.5″ still to resolve this phase."},
     phaseLabel:"Turn 2 · Phase 3 · 0.5″ allowance",spent:0.25,pedestrian:{onFoot:true,prone:true,standing:true,speed:12.5,sprintSeconds:2,restSeconds:1,chosenSpeed:12.5},
-    gmEncounterHelp:gm?{next:help("Resolve damage & next phase"),end:help("End encounter")}:{},
     driverPaceHelpId:id("driver-pace-help"),pedestrianPaces:options("Run","Sprint","Stationary","Crawl","Rest"),
     pedestrianHelp:Object.fromEntries(["pace","prone","stand","step","finish","climb"].map(key=>[key,help(key)])),
     pedestrianDirections:[{dx:0,dy:-1,label:"north"},{dx:1,dy:-1,label:"north-east"},{dx:1,dy:0,label:"east"},{dx:1,dy:1,label:"south-east"},{dx:0,dy:1,label:"south"},{dx:-1,dy:1,label:"south-west"},{dx:-1,dy:0,label:"west"},{dx:-1,dy:-1,label:"north-west"}],
@@ -99,7 +98,7 @@ export function characterEncounter({gm=true}={}) {
     obstacleCarry:{carrying:"",pickUpUnavailable:LONG,pickUpHelpId:id("pick-up-help"),resuming:true,resumeName:"Crate",choices:[{sceneId:"s",id:"r1",label:"Crate at 4.125, 6.125"}],cancellable:[{entryId:"e1",label:"Crate"}],adoptable:[{entryId:"e2",label:"Drum"}],reconcilable:[{entryId:"e3",label:"Barrel"}]},
     boardingSeatHelpId:id("seat-help"),boardingDoorHelpId:id("door-help"),boardingJumpHelpId:id("jump-help"),pickingUpCycle:true,boardingPending:"Entering the reserved seat: 3 phases left.",driverExitHelpId:id("exit-help"),tipperOutside:true,
     utilityCommandHelp:{ignition:{vehicleName:"Synthetic car",startUnavailable:LONG,startHelpId:id("ignition-start"),stopUnavailable:"It is not running.",stopHelpId:id("ignition-stop")},extinguishers:{x1:{useHelpId:id("extinguisher-help"),useUnavailable:"No burning vehicle is in reach."}}},
-    personalVisionStatus:{night:"−3",paint:"none",gasProtected:true},personalLoad:5,personalCapacity:6,
+    personalVisionStatus:{night:"−3",paint:"none",gasProtected:true},
     attackInputErrors:errors(["pedestrianSpeed","exitSquareX","exitSquareY","personalTire","personalSearchlight","personalModifier","grenadeX","grenadeY","grenadeModifier","grenadeDelay","injuryAmount"]),
     hasGrenades:true,grenadeTargetHelpId:id("grenade-target"),grenadeTimerHelpId:id("grenade-timer"),grenadePending:"Setting a grenade timer: 4 phases left.",
     liveGrenades:[{id:"lg1",label:"Live timed grenade, 2 seconds left",unavailable:LONG,helpId:id("pick-up-grenade")}],insideGrenades:[{id:"ig1",label:"Grenade inside the vehicle",unavailable:"Movement is not complete.",helpId:id("throw-out")}],
@@ -136,12 +135,15 @@ export const FIXTURES={
   "vehicle in an encounter (GM)":()=>vehicleEncounter({gm:true}),
   "vehicle in an encounter (player)":()=>vehicleEncounter({gm:false}),
   "vehicle in an encounter (observer, read-only)":observerVehicle,
-  "vehicle between encounters (GM)":vehicleIdle,
+  "vehicle between encounters (GM)":vehicleIdle
+};
+
+// The Driver contexts the Driver Hub's windows are drawn from (window-fixtures.mjs).
+export const DRIVER_CONTEXTS={
   "character on foot in an encounter (GM)":()=>characterEncounter({gm:true}),
   "character on foot in an encounter (player)":()=>characterEncounter({gm:false}),
-  // Between encounters the loadout controls show: equipment and tripod lists, and a tripod's magazine buttons.
+  // Between encounters the loadout controls show: the tripod list and a tripod's magazine buttons.
   "character between encounters (GM)":()=>({...characterEncounter({gm:true}),encounterActive:false,active:false,phaseStatus:null,
-    personalPresets:options("Heavy pistol · 1 GE · $100","Rifle with a long descriptive synthetic name · 2 GE · $120"),
     tripodPresets:options("Machine gun · 5 GE · $1150","Light laser · 5 GE · $3300 · needs a tripod battery on foot"),
     tripodShields:options("No gunshield","1 point · +$10 · +4 lb · +1 GE","10 points · +$100 · +40 lb · +1 GE")})
 };

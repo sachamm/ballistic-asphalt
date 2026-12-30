@@ -6,6 +6,7 @@ import {personalFireBlocker,personalReloadBlocker,personalSkillCheckBlocker,pers
 import {personalWeaponAvailabilityContext,skillCheckAvailabilityContext} from "../module/sheets/personal-availability.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 // The sheet offers these spares for a weapon (record-sheet personalReloadSpares).
@@ -195,7 +196,7 @@ test("the explanations read records without changing them",async()=>{
 });
 
 test("the template links each explanation to its button with escaped text",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   for(const [flag,id,action] of [["personalFireUnavailable","personalFireHelpId","personalAttack"],["reloadUnavailable","reloadHelpId","reloadPersonal"],["skillCheckUnavailable","skillCheckHelpId","skillCheck"]]){
     assert.match(template,new RegExp(`\\{\\{#if ${flag}\\}\\}<p id="\\{\\{${id}\\}\\}" class="ba-action-unavailable"[^>]*>[^<]*\\{\\{${flag}\\}\\}</p>\\{\\{/if\\}\\}`),flag);
     assert.match(template,new RegExp(`data-action="${action}"[^>]*\\{\\{#if ${flag}\\}\\} aria-describedby="\\{\\{${id}\\}\\}"\\{\\{/if\\}\\}`),action);

@@ -4,9 +4,9 @@
 // the same saved state.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {gearRowHelp} from "../module/sheets/gear-availability.mjs";
 import {saved,scene,driver,vehicle,token,command,resetGameplay} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
@@ -147,7 +147,7 @@ test("seated, vest and face-equipment changes need a recorded vehicle; the backp
 });
 
 test("the template links each gear control to its explanation and escapes it",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   for(const [action,mode] of [["changeVest","worn"],["changeVest","carried"],["changeBackpack","worn"],["changeBackpack","laidDown"],["changeBackpack","carried"],["wearPersonalVision","worn"],["wearPersonalVision","carried"]])
     assert.match(template,new RegExp(`data-action="${action}"[^>]*data-mode="${mode}"\\{\\{#if gearHelpFor\\.${mode}\\}\\} aria-describedby="\\{\\{gearHelpFor\\.${mode}\\}\\}"\\{\\{/if\\}\\}>`),`${action} ${mode}`);
   assert.match(template,/data-action="movePersonalStorage"[^>]*\{\{#if gearHelpFor\.move\}\} aria-describedby="\{\{gearHelpFor\.move\}\}"\{\{\/if\}\}>/);
