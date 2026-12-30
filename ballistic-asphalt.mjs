@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/data-models/records.mjs";
-import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged, refreshRefitNotice } from "./module/sheets/record-sheet.mjs";
+import { closeConcealedRecords, inspectionRightsChanged, refreshRefitNotice } from "./module/sheets/record-sheet.mjs";
 import { configureTerrainFromApi, registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
 import {RulesetSetup,maybeOpenRulesetSetup,refreshRulesetSettings,syncRulesetSettings} from "./module/sheets/ruleset-setup.mjs";
@@ -57,17 +57,11 @@ Hooks.once("init", () => {
   Object.assign(CONFIG.Actor.dataModels, { vehicle: VehicleData, driver: DriverData });
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 
-  foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, BallisticActorSheet, {
-    types: ["vehicle"], makeDefault: false, label: "BA.Sheet"
-  });
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, VehicleBlueprintSheet, {
     types: ["vehicle"], makeDefault: true, label: "BA.Blueprint.Title"
   });
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, DriverHubSheet, {
     types: ["driver"], makeDefault: true, label: "BA.Hub.Title"
-  });
-  foundry.documents.collections.Items.registerSheet(SYSTEM_ID, BallisticItemSheet, {
-    types: ["weapon", "component"], makeDefault: false, label: "BA.Sheet"
   });
   foundry.documents.collections.Items.registerSheet(SYSTEM_ID, WeaponSheet, {
     types: ["weapon"], makeDefault: true, label: "BA.Item.WeaponSheet"
