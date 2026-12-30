@@ -48,7 +48,10 @@ test("Classic maps resolve by category, ruleset, name and key", () => {
 
 checkMapCatalog(maps, "classic", ({map, scene, regions}) => {
   assert.equal(map.ruleset, "classic-2014");
-  assert.deepEqual(scene.grid, {type: 1, size: 100, distance: 15, units: "ft"});
+  assert.deepEqual(scene.grid, {
+    type: 1, size: 100, distance: 15, units: "ft",
+    style: "quarterInch", color: "#dbe6f2", alpha: 0.32, thickness: 2
+  });
   assert.ok(map.spawns.length >= 2);
   assert.ok(map.scenario.brief.trim() && map.scenario.objectives.length && map.scenario.tacticalNotes.length);
   const required = scene.flags["ballistic-asphalt"].requiredPublications;
