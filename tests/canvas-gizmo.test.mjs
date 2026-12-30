@@ -229,6 +229,46 @@ test("a drag with a second mouse button ends when the last one is let go, and dr
   }
 });
 
+test("a release over HTML that PIXI misses cancels the drag before the next canvas press (#980)",()=>{
+  for(const button of [2,0]) {
+    const gizmo=layer(),drafts=[];
+    gizmo.show(plan(),{onChange:draft=>drafts.push(draft)});
+    const straight=handle(gizmo,"straight"),area=straight.hitArea;
+    straight.fire("pointerdown",pointer(500,400,{buttons:1}));
+    straight.fire("globalpointermove",pointer(500,350,{buttons:1}));
+    const {scope,draft}=gizmo.gesture;
+    assert.deepEqual(draft,{verb:"straight",value:1.5});
+    const release=pointerId=>win.dispatchEvent(Object.assign(new Event("pointerup",{bubbles:true}),{pointerId,button,buttons:0}));
+    release(2);
+    assert.ok(gizmo.gesture,"another pointer's release");
+    release(1);
+    assert.equal(gizmo.gesture,null);
+    assert.equal(scope.disposed,true);
+    assert.equal(gizmo.lod.held,false);
+    assert.equal(straight.hitArea,area);
+    assert.equal(straight.hitArea.contains(9999,9999),false);
+    assert.equal(straight.fire("pointerup",pointer(9999,9999)).stopped,0);
+    assert.deepEqual(drafts,[]);
+    straight.fire("pointerdown",pointer(500,400));
+    straight.fire("pointerup",pointer(500,400));
+    assert.deepEqual(drafts,[{verb:"straight",value:1}]);
+    gizmo.clear();
+  }
+});
+
+test("PIXI handles the primary canvas release in window capture before the fallback (#980)",()=>{
+  const gizmo=layer(),drafts=[];
+  gizmo.show(plan(),{onChange:draft=>drafts.push(draft)});
+  const straight=handle(gizmo,"straight");
+  win.addEventListener("pointerup",()=>straight.fire("pointerup",pointer(500,350)),{capture:true,once:true});
+  straight.fire("pointerdown",pointer(500,400));
+  straight.fire("globalpointermove",pointer(500,350));
+  win.dispatchEvent(Object.assign(new Event("pointerup",{bubbles:true}),{pointerId:1,button:0,buttons:0}));
+  assert.equal(gizmo.gesture,null);
+  assert.deepEqual(drafts,[{verb:"straight",value:1.5}]);
+  gizmo.clear();
+});
+
 test("a pointer the browser takes back, a lost window, Escape and a torn-down canvas end a drag without a draft",()=>{
   const gizmo=layer(),drafts=[];
   const start=()=>{
