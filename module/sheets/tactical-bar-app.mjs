@@ -174,6 +174,8 @@ export function createTacticalBarClass(Base) {
       this._input = input;
       // Providers can mutate the state object without replacing its reference.
       this._renderedEncounterId = input.state?.id;
+      // A side view put away stays away only while the same things call for it; the next jump is a new one.
+      if (!context.tray?.isGmQueue && context.tray?.elevation?.signature !== this.ui.elevationDismissed) delete this.ui.elevationDismissed;
       return {...base, ...context};
     }
 

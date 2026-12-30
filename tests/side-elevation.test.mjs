@@ -79,15 +79,15 @@ test("the bar carries the view in every tray but the GM's queue",()=>{
 });
 
 // A scene with 100 pixels to the inch and a car at (3, 5) heading up the map.
-function setup({isGM=false,speed=20,turnState={},type="vehicle",pedestrian,ruleset="classic-2014"}={}) {
+function setup({isGM=false,speed=20,turnState={},type="vehicle",pedestrian,body="midsize",ruleset="classic-2014"}={}) {
   const user={id:isGM?"g":"p",isGM},regions=new Map(),walls=[];
   const scene={id:"s",grid:{size:100,distance:15},walls:{contents:walls},regions:{get:id=>regions.get(id),get contents(){return [...regions.values()];}}};
   const token={id:"t",uuid:"Scene.s.Token.t",parent:scene,elevation:0,toObject(){return {elevation:this.elevation,level:null};}};
-  const actor={type,system:type==="vehicle"?{speed,design:{body:"midsize"},turnState}:{pedestrian}};
+  const actor={type,system:type==="vehicle"?{speed,design:{body},turnState}:{pedestrian}};
   const place=(id,terrain,[x,y,width,height],{hidden=false,elevation={bottom:null,top:null}}={})=>regions.set(id,{id,hidden,ownership:{},testUserPermission:()=>true,
     toObject:()=>({_id:id,name:"Secret "+id,hidden,ownership:{},elevation,shapes:[{type:"rectangle",x:x*100,y:y*100,width:width*100,height:height*100}],
       flags:{"ballistic-asphalt":{terrain}}})});
-  const wall=(id,y,dir=1,height=1)=>walls.push({id,toObject:()=>({_id:id,c:[200,y*100,400,y*100],dir,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}})});
+  const wall=(id,y,dir=1,height=1,[left,right]=[2,4])=>walls.push({id,toObject:()=>({_id:id,c:[left*100,y*100,right*100,y*100],dir,move:0,sight:0,light:0,sound:0,flags:{"ballistic-asphalt":{edge:height}}})});
   const input=(rotation=0)=>sideElevationInput({token,actor,user,state:{active:true,id:"e",turn:2,phase:1,rules:{ruleset}},shape:{pose:{x:3,y:5,rotation},length:1,width:.5,scale:100}});
   return {place,wall,input,token,actor};
 }
@@ -109,6 +109,35 @@ test("the ground is read along the direction of travel, forward or in reverse, o
   side.place("s",{kind:"slope",direction:90},[3.2,4,1,2]);
   assert.deepEqual(spans(side.input()),[["slope",-.5,1]]);
   assert.equal(side.input().features[0].turn,90);
+});
+
+test("ground is found under any part of the counter's width, however narrow, and not beside it (#980)",()=>{
+  const {place,wall,input}=setup({isGM:true});
+  place("w",{kind:"water",depthFeet:2},[3.08,3,.1,1]);
+  place("beside",{kind:"ditch",widthFeet:10},[3.25,3,.1,1]);
+  wall("short",2.5,1,1,[3.08,3.18]);
+  wall("past",2.5,1,1,[3.25,3.4]);
+  assert.deepEqual(input().features.map(({id,from,to})=>[id,Number(from.toFixed(3)),Number(to.toFixed(3))]),[["w",1,2],["short",2.5,2.5]]);
+  // Two arms of one Region with a gap between them along the way.
+  const bent=setup();
+  bent.place("u",{kind:"water",depthFeet:2},[3.1,1.5,.05,.5]);
+  bent.place("v",{kind:"water",depthFeet:2},[2.8,3.5,.05,.5]);
+  assert.deepEqual(spans(bent.input()).sort((a,b)=>a[1]-b[1]),[["water",1,1.5],["water",3,3.5]]);
+});
+
+test("a hovercraft's side view looks the way it is carried, not the way it faces (#980)",()=>{
+  const carried=(speed,vectorHeading=90)=>{
+    const {place,input}=setup({speed,body:"hoverSmall",turnState:{hover:{vectorHeading}}});
+    place("north",{kind:"ditch",widthFeet:10},[2,3,2,1]);
+    place("east",{kind:"water",depthFeet:2},[4,4,1,2]);
+    place("west",{kind:"slope",direction:270},[1,4,1,2]);
+    return input();
+  };
+  assert.deepEqual(spans(carried(20)),[["water",1,2]]);
+  assert.equal(carried(20).length,.5,"sideways, the counter is as long as it is wide");
+  assert.deepEqual(spans(carried(-20)),[["slope",1,2]]);
+  assert.equal(carried(-20).features[0].turn,0,"downhill the way it goes");
+  assert.deepEqual(spans(carried(20,0)),[["ditch",1,2]]);
 });
 
 test("a ceiling counts above the counter; other ground only at its elevation",()=>{

@@ -810,4 +810,19 @@ test("the side view is put away from its own button and comes back when the grou
   live.elevation = {...live.elevation,features:[ramp,{id:"w",kind:"water",from:2,to:3,depthFeet:1}]};
   await app.refresh();
   assert.equal(app.context.tray.elevation.dismissed,false);
+  // Put away during a jump, it is back for the next one.
+  const jump = {counter:"t",length:1,reach:3,features:[],flight:{kind:"jump",feet:10}};
+  live.elevation = jump;
+  await app.refresh();
+  emit(app.element,app.element.add("button",{"data-action":"barDismissElevation"}));
+  await settle();
+  live.elevation = {...jump,flight:{kind:"jump",feet:5}};
+  await app.refresh();
+  assert.equal(app.context.tray.elevation.dismissed,true,"the same jump, lower");
+  live.elevation = {...jump,flight:null};
+  await app.refresh();
+  assert.equal(app.context.tray.elevation,null);
+  live.elevation = jump;
+  await app.refresh();
+  assert.equal(app.context.tray.elevation.dismissed,false);
 });

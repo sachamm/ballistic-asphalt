@@ -7,8 +7,7 @@
 // How much is shown depends on the zoom and on how close the nearest other counter is: named handles (T1), one
 // chevron for the armed maneuver (T2), or a passive label (T3). Two thresholds per step keep it from flickering.
 import {counterCorners,normalizeAngle} from "../rules/geometry.mjs";
-import {sailingBody} from "../rules/amphibious.mjs";
-import {isHoverBody} from "../rules/hovercraft.mjs";
+import {hoverHeading,sailingBody} from "../rules/amphibious.mjs";
 import {ordinaryMoveEnd} from "../rules/move-plan.mjs";
 import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {projectParticipantMovement} from "../rules/movement-obligations.mjs";
@@ -91,10 +90,10 @@ export function canvasGizmoPlan({context,input}={}) {
   if(tray.isMove&&vehicle) {
     const {move}=tray,open=id=>move.slots.some(slot=>slot.id===id&&slot.available),armed=move.slots.find(slot=>slot.selected);
     const {remaining}=projectParticipantMovement(input.actor,input.state);
-    const {system}=input.actor,body=sailingBody(system),vector=system?.turnState?.hover?.vectorHeading;
+    const {system}=input.actor;
     plan.move={verb:armed?.id??move.selectedSlot,label:armed?.label??"",ready:Boolean(armed?.available),
       distance:move.distance,angle:move.angle,drift:move.drift,skid:move.skid,reverse:Number(system?.speed)<0,
-      sailing:body==="dinghy"&&!system?.turnState?.heli?.airborne,vectorHeading:isHoverBody(body)&&Number.isFinite(vector)?normalizeAngle(vector):null,
+      sailing:sailingBody(system)==="dinghy"&&!system?.turnState?.heli?.airborne,vectorHeading:hoverHeading(system),
       maxDistance:remaining>=DISTANCE_STEP?remaining:1,deluxe:isDeluxeRuleset(input.state?.rules?.ruleset),
       straight:open("straight"),bend:open("bend"),
       skids:move.allowsAttachedSkid?move.skidOptions.map(option=>option.value):[],previewed:Boolean(input.preview?.ok)};
