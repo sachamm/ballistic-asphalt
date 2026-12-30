@@ -7,6 +7,7 @@ import {terrainRegionData} from "../module/rules/terrain-scene.mjs";
 import {terrainFormData,terrainFormValues,describeTerrain,terrainRegionFormView} from "../module/sheets/terrain-region-form.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,owner,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {execute} from "../module/services/gameplay.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 // Every 2d6 roll in the test totals `total`.
@@ -59,7 +60,7 @@ test("climbing tasks are refused on other skills and unknown tasks are refused b
 });
 
 test("only the GM's sheet offers the climb grades, and sends one only with a Climbing check",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   assert.match(template,/\{\{#if gm\}\}<label>Climb grade \(Climbing checks only\)<select data-input="climbingTask"><option value="">From the map<\/option><option value="none">No grade<\/option>\{\{#each climbingTasks\}\}/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/task=skill==="climbing"&&game\.user\.isGM\?this\._input\("climbingTask"\):""/);

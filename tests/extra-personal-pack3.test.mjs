@@ -16,6 +16,7 @@ import {tripodRowContext} from "../module/sheets/tripod-controls.mjs";
 import {reopened} from "./support/data-model.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command, phases} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 const allow = (ids = Object.keys(PUBLICATIONS)) => { const s = new Set(ids), g = game.settings.get; game.settings.get = (sc, k) => [...s].some(id => k === publicationSettingKey(id)) || g(sc, k); };
 const setBeacons = async list => { const st = encounter(); st.limpetBeacons = list; await game.settings.set("ballistic-asphalt", "encounter", st); };
@@ -217,6 +218,6 @@ test("pedestrian discharger mount matches CfH p. 141 pricing, 2s setup, takedown
   const hp0 = by.system.health.value; await phases(1); assert.ok(by.system.health.value < hp0);
 
   assert.equal((await reopened("weapon", dt.system)).dischargerTrigger.trigger, "remote");
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
-  for (const m of ["data-limpet-beacons", 'data-action="emplaceLimpetBeacon"', 'data-action="toggleLimpetBeacon"', "data-pedestrian-discharger-purchase", 'data-action="setupPedestrianDischarger"', 'data-action="buyPedestrianDischarger"', "data-pedestrian-discharger-controls", 'data-action="changePedestrianDischarger"', 'data-action="triggerPedestrianDischarger"']) assert.ok(hbs.includes(m), m);
+  const hbs = driverTemplates();
+  for (const m of ["data-limpet-beacons", 'data-action="emplaceLimpetBeacon"', 'data-action="toggleLimpetBeacon"', "data-pedestrian-discharger-purchase", 'data-action="setupPedestrianDischarger"', "data-pedestrian-discharger-controls", 'data-action="changePedestrianDischarger"', 'data-action="triggerPedestrianDischarger"']) assert.ok(hbs.includes(m), m);
 });

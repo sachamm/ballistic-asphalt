@@ -2,7 +2,6 @@
 // Dueltrack (1986), p. 16: low-tech personal weapons (#27 Track B Pack 4).
 import {test, beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {personalTerms} from "../module/data/also-called.mjs";
 import {PUBLICATIONS, publicationSettingKey, sourceOf} from "../module/rules/publications.mjs";
@@ -19,6 +18,7 @@ import {fuelTankPart} from "../module/rules/gasoline.mjs";
 import {reopened} from "./support/data-model.mjs";
 import {execute, encounter} from "../module/services/gameplay.mjs";
 import {resetGameplay, scene, driver, vehicle, token, command, phases} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 const BOOK = "dueltrack-1986";
 const allow = (all = false) => { const g = game.settings.get; game.settings.get = (s, k) => (all ? Object.keys(PUBLICATIONS).some(id => k === publicationSettingKey(id)) : k === publicationSettingKey(BOOK)) || g(s, k); };
@@ -285,6 +285,6 @@ test("schema round-trip and template wiring", async () => {
   for (const k of ["bow", "crossbow", "avCrossbow", "pike", "bricks"]) assert.equal((await reopened("weapon", PERSONAL_PRESETS[k].system)).personalProfile, k);
   const fb = await reopened("component", PERSONAL_PRESETS.fireBomb.system);
   assert.deepEqual([fb.grenadeType, fb.grenadeFuse], ["fireBomb", "impact"]);
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
+  const hbs = driverTemplates();
   for (const m of ['data-input="meleePikeMode"', '{{#if gm}}<label>Charge collision speed (mph, optional)<input type="number" min="0" max="600" step="2.5" data-input="meleeCollisionSpeed"']) assert.ok(hbs.includes(m), m);
 });

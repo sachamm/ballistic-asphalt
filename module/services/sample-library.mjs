@@ -386,11 +386,16 @@ export function buildBrochureJournalData(sample, { stats = null, manufacturerNam
   const features = Array.isArray(m.highlights) && m.highlights.length
     ? `<ul>${m.highlights.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
     : "";
+  const paragraphs = String(m.brochureCopy ?? "")
+    .split(/\r?\n\s*\r?\n/)
+    .map(text => text.trim())
+    .filter(Boolean)
+    .map(text => `<p>${escapeHtml(text)}</p>`);
   const content = [
     sample.image ? `<figure><img src="${escapeHtml(sample.image)}" alt="${escapeHtml(sample.name)}"></figure>` : "",
     m.tagline ? `<p><em>${escapeHtml(m.tagline)}</em></p>` : "",
     manufacturerName ? `<p><strong>Manufacturer:</strong> ${escapeHtml(manufacturerName)}${m.modelYear ? ` · ${escapeHtml(m.modelYear)}` : ""}</p>` : "",
-    m.brochureCopy ? `<p>${escapeHtml(m.brochureCopy)}</p>` : "",
+    ...paragraphs,
     features,
     specs
   ].filter(Boolean).join("\n");

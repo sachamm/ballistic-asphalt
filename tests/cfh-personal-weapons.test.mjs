@@ -3,7 +3,6 @@
 // rifle-launched grenade, needle gun & needle pistol, and stun gun.
 import {test, beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PUBLICATIONS, publicationSettingKey} from "../module/rules/publications.mjs";
 import {vestSlot} from "../module/rules/personal-storage.mjs";
@@ -29,6 +28,7 @@ import {
 import {reopened} from "./support/data-model.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 function allowAllPublications() {
   const get = game.settings.get;
@@ -330,7 +330,7 @@ test("stun gun (CfH p. 137): unlimited ammo, 5\" max range, -2 vs riot shield, b
   assert.match(vehMsg, /Vehicular armor prevents any effect from stun guns/i);
 
   // Verify template exposes rifle-grenade and needle-drug controls.
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
+  const hbs = driverTemplates();
   for (const marker of ["data-rifle-grenade", 'data-action="fireRifleGrenade"', 'data-action="setupRifleGrenadeAdapter"', "data-needle-drug"]) {
     assert.ok(hbs.includes(marker), marker);
   }

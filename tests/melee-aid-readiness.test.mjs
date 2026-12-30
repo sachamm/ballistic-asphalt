@@ -7,6 +7,7 @@ import {meleeAvailabilityContext,firstAidAvailabilityText,FIRST_AID_INPUTS} from
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,token,command,phases,scene,saved,setSaved,observer} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 const melee=person=>meleeBlocker({person,state:saved});
@@ -191,7 +192,7 @@ test("the dispatcher's helper admission refusal is explained exactly; an unsuppo
 });
 
 test("the sheet links each explanation to its button and refreshes first aid from its controls",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
+  const template=driverTemplates(),sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(template,/\{\{#if meleeUnavailable\}\}<p id="\{\{meleeHelpId\}\}" class="ba-action-unavailable" data-melee-unavailable>Strike adjacent target unavailable now: \{\{meleeUnavailable\}\}<\/p>\{\{\/if\}\}<button type="button" data-action="meleeAttack"\{\{#if meleeUnavailable\}\} aria-describedby="\{\{meleeHelpId\}\}"\{\{\/if\}\}>/);
   assert.match(template,/<p id="\{\{firstAidHelpId\}\}" class="ba-action-unavailable" data-first-aid-unavailable hidden><\/p>/);
   assert.deepEqual(FIRST_AID_INPUTS,{helper:"medicalHelper",contact:"medicalContact"});

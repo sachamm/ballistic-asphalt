@@ -7,6 +7,7 @@ import {personalClip,personalLoad,personalLoadedPrice} from "../module/rules/per
 import {saved,scene,driver,token,command,phases,resetGameplay,observer,roadDrawing,gm} from "./support/gameplay-fixture.mjs";
 import {execute,phaseKey} from "../module/services/gameplay.mjs";
 import {actorFunds,withFundsScope} from "../module/services/funds.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 beforeEach(resetGameplay);
 const empty=()=>structuredClone(PERSONAL_PRESETS.grenadeLauncher.system);
@@ -121,8 +122,7 @@ test("the sheet validates launcher target, modifier and timer inputs as one gren
   assert.deepEqual(attackNumberKeys("firePersonalGrenadeLauncher",{fuse:"impact"}),["grenadeX","grenadeY","grenadeModifier"]);
   const {personalLauncherNextFuse}=await import("../module/rules/personal-grenade-launcher.mjs");
   assert.equal(personalLauncherNextFuse(loaded(["smoke:impact","thermal"])),"impact");assert.equal(personalLauncherNextFuse(loaded(["thermal"])),"timer");assert.equal(personalLauncherNextFuse(empty()),"");
-  const {readFileSync}=await import("node:fs");
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/data-action="firePersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-fuse="\{\{launcherNextFuse\}\}"/);
+  assert.match(driverTemplates(),/data-action="firePersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-fuse="\{\{launcherNextFuse\}\}"/);
 });
 
 test("setup can append, unload or repair a mismatched record, and the sheet readouts describe the load",async()=>{
@@ -455,8 +455,7 @@ test("the sheet shows the launcher's effective to-hit number and range from the 
   const shot=planPersonalLauncherShot({...loaded(["smoke"]),toHit:8,maxRange:12},{origin:{x:0,y:0},target:{x:0,y:2}});
   assert.equal(shot.required,8);
   assert.throws(()=>planPersonalLauncherShot({...loaded(["smoke"]),maxRange:12},{origin:{x:0,y:0},target:{x:0,y:13}}),/12 inches/);
-  const {readFileSync}=await import("node:fs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   assert.match(template,/<p>\{\{launcherRange\}\}-inch maximum, landing roll against \{\{launcherToHit\}\}/);
   assert.doesNotMatch(template,/twenty-inch maximum, landing roll against 7/);
 });
@@ -493,8 +492,7 @@ test("the sheet offers firing only for a valid, nonempty launcher",async()=>{
   assert.equal(personalLauncherFireable({...empty(),ammunition:{value:2,max:5},grenadeRounds:["smoke"]}),false);
   assert.equal(personalLauncherFireable({...loaded(["smoke"]),magazines:[{id:"m",ammunition:{value:0,max:5},grenadeRounds:[]}]}),false);
   assert.equal(personalLauncherFireable({...loaded(["smoke"]),toHit:13}),false);
-  const {readFileSync}=await import("node:fs");
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if launcherFireable\}\}<button type="button" data-action="firePersonalGrenadeLauncher"/);
+  assert.match(driverTemplates(),/\{\{#if launcherFireable\}\}<button type="button" data-action="firePersonalGrenadeLauncher"/);
 });
 
 test("a firing action spent while the token is resolved refuses the shot and spends nothing",async()=>{
@@ -615,8 +613,7 @@ test("a shot queued behind a slow one is refused once the phase has advanced",as
 });
 
 test("the sheet offers no launcher actions for a stored, destroyed or stacked launcher",async()=>{
-  const {readFileSync}=await import("node:fs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   assert.match(template,/\{\{else\}\}\{\{#if launcherUsable\}\}<div class="ba-controls"><label>Launcher rounds in load order/);
   assert.match(template,/<p>Retrieve, repair or separate this \{\{launcherNoun\}\} before loading it\{\{#if launcher\}\} or adding a spare clip\{\{\/if\}\}\.<\/p>/);
 });
@@ -653,8 +650,7 @@ test("a launcher refilled while the firing-action write is pending records no gr
 });
 
 test("the setup control is labelled as replacing the load",async()=>{
-  const {readFileSync}=await import("node:fs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   assert.match(template,/data-paid="false" aria-label="Replace the load during setup for \{\{launcherLoadLabel\}\}">Replace load during setup<\/button>/);
 });
 
@@ -716,14 +712,13 @@ test("night falling during the shot's writes changes the landing roll, so no gre
   assert.equal(saved.grenades?.length??0,0);assert.equal(p.system.lastFired,"");assert.deepEqual(item.system.grenadeRounds,["smoke","paint"]);
 });
 
-test("rounds are not sold for a launcher with invalid firing limits, and the sheet hides the purchase",async()=>{
+test("rounds are not sold for a launcher with invalid firing limits, and the Driver Hub sells none",async()=>{
   const {p,item}=await grenadier({funds:100});
   item.system.toHit=13;
   await assert.rejects(command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["thermal"],paid:true}),/to-hit|Launcher|between/i);
   assert.deepEqual(item.system.grenadeRounds,[]);assert.equal(actorFunds(p),100);assert.deepEqual(ledgerKinds(p),[]);
   await command("loadPersonalGrenadeLauncher",p,{itemId:item.id,rounds:["smoke"]});assert.deepEqual(item.system.grenadeRounds,["smoke"]);
-  const {readFileSync}=await import("node:fs");
-  assert.match(readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),/\{\{#if launcherPurchasable\}\}<button type="button" data-action="loadPersonalGrenadeLauncher" data-item-id="\{\{id\}\}" data-paid="true"/);
+  assert.doesNotMatch(driverTemplates(),/data-paid="true"/);
 });
 
 test("purchases are offered only for a consistent load with spare capacity and valid limits",async()=>{

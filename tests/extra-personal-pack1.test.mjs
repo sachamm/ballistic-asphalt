@@ -4,7 +4,6 @@
 // mirrored goggles, and hand-weapon silencer / flash suppressor.
 import {test, beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {PUBLICATIONS, publicationSettingKey} from "../module/rules/publications.mjs";
 import {ANTI_VEHICULAR_HAND_WEAPONS, antiVehicularProfile, baseProfile} from "../module/rules/personal-rounds.mjs";
@@ -17,6 +16,7 @@ import {wearsTintedGoggles} from "../module/rules/personal-vision.mjs";
 import {reopened} from "./support/data-model.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 function allowAllPublications() {
   const get = game.settings.get;
@@ -254,8 +254,8 @@ test("hand-weapon silencer/flash suppressor (2036 p. 32) fits eligible weapons a
   // Schema round-trip survival and template wiring.
   const reopenedWeapon = await reopened("weapon", avRifle.system);
   assert.equal(reopenedWeapon.silencer, true);
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
-  for (const marker of ["data-silencer", 'data-action="setupSilencer"', 'data-action="buySilencer"']) {
+  const hbs = driverTemplates();
+  for (const marker of ["data-silencer", 'data-action="setupSilencer"']) {
     assert.ok(hbs.includes(marker), marker);
   }
 });

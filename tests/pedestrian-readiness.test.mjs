@@ -3,10 +3,10 @@
 // pedestrian service's own refusals for the same saved state.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {pedestrianControlsContext,rubbleOnScene} from "../module/sheets/pedestrian-availability.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,driver,token,command,scene,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 const PACES=[["run","Run"],["sprint","Sprint"],["stationary","Stay still"],["crawl","Crawl"],["rest","Rest"]].map(([value,label])=>({value,label}));
@@ -108,7 +108,7 @@ test("outside an encounter, or seated, nothing is explained",async()=>{
 });
 
 test("the template describes each control by its explanation and escapes it",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
+  const template=driverTemplates();
   for(const [key,action] of [["pace","pedestrianPace"],["prone","dropProne"],["stand","standUp"],["finish","finishPedestrianMove"],["climb","climbDitch"]]) {
     assert.match(template,new RegExp(`data-action="${action}"\\{\\{#if pedestrianHelp\\.${key}\\.text\\}\\} aria-describedby="\\{\\{pedestrianHelp\\.${key}\\.id\\}\\}"`));
     assert.match(template,new RegExp(`<p id="\\{\\{pedestrianHelp\\.${key}\\.id\\}\\}" class="ba-action-unavailable" data-pedestrian-unavailable="${key}">\\{\\{pedestrianHelp\\.${key}\\.label\\}\\} unavailable now: \\{\\{pedestrianHelp\\.${key}\\.text\\}\\}</p>`));

@@ -11,7 +11,7 @@ import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue
 import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-hub-vm.mjs";
 import {practiceArena} from "../../module/sheets/view-models/practice-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
-import {FIXTURES} from "./fixtures.mjs";
+import {DRIVER_CONTEXTS} from "./fixtures.mjs";
 
 const id=key=>`fw-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
 const LONG="This explanation is deliberately long so that wrapping, clipping and reflow are exercised at narrow widths and at high zoom without any horizontal scrolling.";
@@ -154,7 +154,7 @@ const GRENADE=Object.keys(CATALOGUE_PRESETS).find(key=>takesFuse(PERSONAL_PRESET
 const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue-${name}.hbs`),partsClasses:"ba-catalogue",classes:"ballistic-asphalt",form:false,hostSized:true,title:"Equipment Catalogue"};
 const queued=(label,status,text="")=>({operationId:label,label,status,text});
 
-// The Driver Hub draws its own team view over the character fixtures of fixtures.mjs.
+// The Driver Hub draws its own team view over the Driver contexts of fixtures.mjs.
 const HUB={parts:["head","team","gear","health","notes"].map(name=>`driver-hub-${name}.hbs`),partsClasses:"ba-driver-hub",classes:"sheet ballistic-asphalt record-sheet ba-driver-hub-window",form:true,width:820,title:"Synthetic driver"};
 const LONG_NAME="Synthetic roadster with a fairly long name";
 const HUB_TEAM={driver:{},owner:true,locked:false,mayCreate:true,mayPlace:true,employer:{uuid:"Actor.boss",name:"Synthetic employer"},
@@ -165,7 +165,7 @@ const HUB_TEAM={driver:{},owner:true,locked:false,mayCreate:true,mayPlace:true,e
   linkable:{vehicles:[{id:"Actor.v3",name:"Synthetic cycle"}],drivers:[{id:"Actor.p4",name:"Synthetic passenger"}]},
   repair:{revision:"r1",repairs:[{text:`Synthetic roadster: remove an empty gunner seat. ${LONG}`,allowed:true},{text:"Synthetic mechanic: clear a link to an employer who no longer exists.",allowed:false}],kept:[{personName:"Synthetic driver",vehicleName:LONG_NAME,role:"driver"}]},busy:false,status:"Synthetic gunner is assigned as gunner."};
 const hub=({name,tab,from,team={}})=>()=>{
-  const context=JSON.parse(JSON.stringify(FIXTURES[from]())),sheetId=id(name);
+  const context=JSON.parse(JSON.stringify(DRIVER_CONTEXTS[from]())),sheetId=id(name);
   return {...context,hub:{sheetId,driverUuid:"Actor.p1",summary:t("BA.Hub.Summary",{vehicles:2,people:2}),...hubTabs({t,sheetId,tab}),
     gear:gearView({t,load:4,capacity:6,items:[{name:"Synthetic pistol with a long name",quantity:1,worn:false,stored:true},{name:"Synthetic vest",quantity:1,worn:true,stored:false}]}),
     team:JSON.parse(JSON.stringify(teamView({t,sheetId,...HUB_TEAM,...team})))}};
@@ -184,6 +184,9 @@ export const WINDOWS={
   "driver hub: team and garage":{...HUB,context:hub({name:"hub-team",tab:"team",from:"character between encounters (GM)"})},
   "driver hub: team and garage, working in an encounter, narrow":{...HUB,width:420,context:hub({name:"hub-locked",tab:"team",from:"character on foot in an encounter (player)",team:{locked:true,busy:true,team:[],garage:[],employer:null,repair:null}})},
   "driver hub: gear":{...HUB,context:hub({name:"hub-gear",tab:"gear",from:"character between encounters (GM)"})},
+  "driver hub: gear in an encounter (GM)":{...HUB,context:hub({name:"hub-gear-encounter",tab:"gear",from:"character on foot in an encounter (GM)"})},
+  "driver hub: gear in an encounter (player)":{...HUB,context:hub({name:"hub-gear-player",tab:"gear",from:"character on foot in an encounter (player)"})},
+  "driver hub: health":{...HUB,context:hub({name:"hub-health-idle",tab:"health",from:"character between encounters (GM)"})},
   "driver hub: health in an encounter":{...HUB,context:hub({name:"hub-health",tab:"health",from:"character on foot in an encounter (GM)"})},
   "driver hub: notes":{...HUB,context:hub({name:"hub-notes",tab:"notes",from:"character between encounters (GM)"})},
   "driver hub: team (observer)":{...HUB,context:observed("hub-observer","team")},

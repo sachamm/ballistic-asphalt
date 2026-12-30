@@ -13,6 +13,7 @@ const {advanceEscapeFlight, applyGliderHazard, ejectionSeatBodyRefusal, ejection
 import {reopened} from "./support/data-model.mjs";
 import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command, saved} from "./support/gameplay-fixture.mjs";
+import {actorTemplates} from "./support/driver-templates.mjs";
 
 const BOOK = "compendium-2e-1990";
 function allowCompendium() {
@@ -525,9 +526,8 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   assert.equal(scene.tokens.find(t => t.actor === synthPilot).x, 300);
 });
 
-test("record-sheet template exposes ejection seat and escape flight UI controls", async () => {
-  const {readFileSync} = await import("node:fs");
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
+test("the actor windows expose ejection seat and escape flight UI controls", async () => {
+  const hbs = actorTemplates();
   assert.match(hbs, /data-ejection-seats/);
   assert.match(hbs, /data-action="fireEjectionSeat"/);
   assert.match(hbs, /data-action="configureEjectionSeat"/);
