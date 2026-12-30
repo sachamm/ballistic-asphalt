@@ -123,7 +123,7 @@ test("the registered dialog wires the shared state into its context, render and 
     assert.equal(prepared.base,true);
     assert.equal(prepared.sheetId,"ba-practice-setup");
     assert.deepEqual(prepared.practice,{pending:false,sent:true,status:"Practice request sent. The result appears in chat.",error:"",locked:true});
-    assert.equal(prepared.arena,null,"no arena yet");assert.equal(prepared.sides.length,2);
+    assert.equal(prepared.arena,null,"no arena yet");assert.deepEqual(prepared.sides.map(side=>side.label),["BA.Practice.First","BA.Practice.Second"]);
     for(const side of prepared.sides){assert.ok(side.designs.length>0);assert.equal(side.designs.filter(entry=>entry.selected).length,1);assert.deepEqual(side.owners.map(entry=>entry.value),["","pat"]);}
     game.user.isGM=false;assert.equal(app._canRender({}),false,"the window is the GM's");game.user.isGM=true;
     const rerendered=fixture();app.element=rerendered.root;await app._onRender({},{});assert.equal(rerendered.button.disabled,true);assert.ok(hooks.length>0);

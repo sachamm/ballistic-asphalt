@@ -54,7 +54,7 @@ export async function createPractice(payload,{build,ruleset}) {
     vehicles=[];
     for(const [side,entry] of entries.entries()) {
       const name=SIDES[side],crew=[{actorId:named(`${name} pilot`).id,role:"driver"},...(entry.gunners>0?[{actorId:named(`${name} gunner`).id,role:"gunner"}]:[])];
-      const actor=await Actor.create({name:custom?`${name} ${entry.name}`:`${name} runner`,type:"vehicle",...record(side),system:{crew,...stockDesignActorData(entry)}});
+      const actor=await Actor.create({name:custom?`${name} ${entry.name}`:`${name} runner`,type:"vehicle",...record(side),system:{crew,ownerDriverId:crew[0].actorId,...stockDesignActorData(entry)}});
       if(!actor)throw new Error(`The ${name} vehicle was not created.`);
       keep([actor]);
       const items=stockDesignItems(entry);

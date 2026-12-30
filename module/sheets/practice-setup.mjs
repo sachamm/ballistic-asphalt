@@ -12,7 +12,7 @@ const {ApplicationV2,HandlebarsApplicationMixin}=foundry.applications.api;
 const t=(key,data)=>data?game.i18n.format(key,data):game.i18n.localize(key);
 const notify=message=>ui.notifications?.error(message);
 const needGM=()=>{if(!game.users.activeGM)throw new Error("An active GM is required to resolve shared gameplay actions.");};
-const SIDES=[["First","Amber"],["Second","Slate"]];
+const SIDES=["First","Second"];
 
 export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
   static DEFAULT_OPTIONS={id:"ba-practice-setup",classes:["ballistic-asphalt"],window:{title:"BA.Practice.Title"},position:{width:460},actions:{
@@ -63,9 +63,9 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
   async _prepareContext(options) {
     const state=practiceRequestState(this),sheetId=this.id||"ba-practice-setup",kept=key=>this.element?.querySelector?.(`[data-input="${key}"]`)?.value;
     const designs=stockDesignChoices({allowed:worldPublications()}),players=[...(game.users?.contents??game.users??[])].filter(user=>user&&!user.isGM);
-    const sides=SIDES.map(([slot,side])=>{
+    const sides=SIDES.map(slot=>{
       const designInput=`practice${slot}`,ownerInput=`${designInput}Owner`,design=kept(designInput)??DEFAULT_PRACTICE_DESIGN,owner=kept(ownerInput)??"";
-      return {label:t(`BA.Practice.${side}`),slot:slot.toLowerCase(),designInput,ownerInput,
+      return {label:t(`BA.Practice.${slot}`),slot:slot.toLowerCase(),designInput,ownerInput,
         designs:designs.map(entry=>({...entry,selected:entry.value===design})),owners:[{value:"",label:t("BA.Practice.GMOnly"),selected:!owner},...players.map(({id,name})=>({value:id,label:name,selected:id===owner}))]};
     });
     return {...await super._prepareContext(options),sheetId,sides,arena:this._arena(),practice:{...state,locked:state.pending||state.sent}};

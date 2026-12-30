@@ -19,6 +19,7 @@ beforeEach(()=>{
     create:async data=>{
       const car=track(vehicle(data.name,{id:data.system.crew[0].actorId}),data);
       for(const [side,armor] of Object.entries(data.system.armor))Object.assign(car.system.armor[side],armor);
+      car.system.ownerDriverId=data.system.ownerDriverId;
       car.getTokenDocument=async row=>({toObject:()=>({...row,actorId:car.id})});return car;
     }};
   globalThis.Scene={create:async data=>{
@@ -34,6 +35,7 @@ test("a repeated request finds the duel it made, and a player can own a side",as
   const payload={operationId:"practice-0001",owners:["",owner.id]};
   assert.match(await make(payload),/Created the practice arena/);assert.match(await make(payload),/already created/);
   assert.equal(scenes.length,1);assert.equal(game.actors.length,4);
+  for(const car of game.actors.filter(actor=>actor.type==="vehicle"))assert.equal(game.actors.find(actor=>actor.id===car.system.ownerDriverId)?.name,`${car.name.split(" ")[0]} pilot`);
   for(const actor of game.actors)assert.deepEqual(actor.ownership,actor.name.startsWith("Slate")?{default:0,[owner.id]:3}:undefined,actor.name);
   await assert.rejects(make({operationId:"practice-0002",owners:[gm.id,""]}),/Choose a player for the Amber side/);
   await assert.rejects(execute({action:"practice",payload:{}},owner),/GM/);assert.equal(game.actors.length,4);
