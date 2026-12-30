@@ -138,8 +138,9 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
   _onDisposeLifecycle() {
     clearTimeout(this.#searchTimer);
     this.#uuid="";this.coordinator.lockTarget("");
-    if(this.#opener?.isConnected)this.#opener.focus();
-    this.#opener=null;
+    // The window it was opened from may have been redrawn since, with a new button of the same id.
+    const opener=this.#opener;this.#opener=null;
+    if(opener)(opener.isConnected?opener:opener.id?opener.ownerDocument.getElementById(opener.id):null)?.focus();
   }
 
   // --- Input ------------------------------------------------------------------------------------------------------------

@@ -43,11 +43,13 @@ export class DriverHubSheet extends BallisticActorSheet {
       placeCounter:function(event,{dataset}){return this._ask("deployOwnedToken",dataset.uuid,{});},
       createAsset:function(event,{dataset}){return this._create(dataset.asset);},
       checkRoster:function(){return this._checkRoster();},
+      // The campaign entry has its own skill choice; the one on Health & Skills is for checks and training.
+      recordCampaign:function(){return this._command("recordCampaign",{kind:this._input("campaignKind"),amount:this._input("campaignAmount",true),skill:this._input("campaignSkill"),note:this._input("campaignNote")});},
       applyRepairs:function(event,{dataset}){return this._applyRepairs(dataset.revision);}
     }
   };
   // Every tab's panel stays in the window, hidden, so the commands find their inputs and nothing typed is lost.
-  static PARTS={head:part("head"),team:part("team"),notes:part("notes")};
+  static PARTS={head:part("head"),team:part("team"),gear:part("gear"),health:part("health"),notes:part("notes")};
 
   _hubTab="team";_hubBusy=false;_hubStatus="";_hubFailed=false;_hubRepair=false;_hubScope=null;_lifecycleHooks=null;_hubCreate=null;
 
@@ -105,10 +107,16 @@ export class DriverHubSheet extends BallisticActorSheet {
     return {...card,handlingClass:figures.handlingClass,topSpeed:figures.topSpeed,sidecarSeat:Boolean(system.design.sidecar)&&system.sidecar?.attached!==false,
       crew:seatRows(vehicle).map(({id:person,role})=>({id:person,role,name:game.actors.get(person)?.name??t("BA.Hub.Seats.Nobody")}))};
   }
-  // The preview names only records this user can see; a repair elsewhere is mentioned without its name.
+  // The preview names only what this user may see: a seat repair names crew, and a starting seat its vehicle. Any other
+  // repair is mentioned without a name.
   _repairs() {
-    const {repairs,kept,revision}=rosterRepairs(this.document),seen=uuid=>may(fromUuidSync(uuid),"OBSERVER"),inside=uuid=>{const vehicle=fromUuidSync(uuid);return Boolean(vehicle)&&canInspectEquipment(vehicle,game.user);};
-    return {revision,repairs:repairs.map(row=>seen(row.documentUuid)?row:{...row,text:t("BA.Hub.Repair.Unseen")}),kept:kept.filter(row=>inside(row.vehicleUuid))};
+    const {repairs,kept,revision}=rosterRepairs(this.document),inside=uuid=>{const vehicle=fromUuidSync(uuid);return Boolean(vehicle)&&canInspectEquipment(vehicle,game.user);};
+    const seen=({kind,documentUuid})=>{
+      if(kind==="seats")return inside(documentUuid);
+      const record=fromUuidSync(documentUuid),vehicle=kind==="starting-seat"?fromUuidSync(record?.system.seatedVehicle):null;
+      return may(record,"OBSERVER")&&(!vehicle||may(vehicle,"OBSERVER"));
+    };
+    return {revision,repairs:repairs.map(row=>seen(row)?row:{...row,text:t("BA.Hub.Repair.Unseen")}),kept:kept.filter(row=>inside(row.vehicleUuid))};
   }
 
   // --- Tabs -------------------------------------------------------------------------------------------------------------
@@ -121,6 +129,12 @@ export class DriverHubSheet extends BallisticActorSheet {
       if(chosen&&focus)tab.focus();
     }
     for(const panel of this.element.querySelectorAll("[data-hub-panel]"))panel.hidden=panel.dataset.hubPanel!==id;
+  }
+
+  // Foundry disables every control of a sheet its viewer can't edit. Changing tabs and opening a listed record edit nothing.
+  _toggleDisabled(disabled) {
+    super._toggleDisabled(disabled);
+    for(const button of this.element.querySelectorAll('[data-action="chooseHubTab"],[data-action="openHubRecord"]'))button.disabled=false;
   }
 
   // --- Listening --------------------------------------------------------------------------------------------------------

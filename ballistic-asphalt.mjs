@@ -44,9 +44,9 @@ Hooks.once("init", () => {
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, BallisticActorSheet, {
     types: ["vehicle", "driver"], makeDefault: true, label: "BA.Sheet"
   });
-  // Offered beside the record sheet until its gear and health tabs are in place (#963).
+  // The record sheet stays available for Drivers until the Hub has replaced it everywhere (#964).
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, DriverHubSheet, {
-    types: ["driver"], makeDefault: false, label: "BA.Hub.Title"
+    types: ["driver"], makeDefault: true, label: "BA.Hub.Title"
   });
   foundry.documents.collections.Items.registerSheet(SYSTEM_ID, BallisticItemSheet, {
     types: ["weapon", "component"], makeDefault: true, label: "BA.Sheet"

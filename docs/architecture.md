@@ -783,11 +783,11 @@ route and its one queue, between encounters only.
 - `module/sheets/workshop-coordinator.mjs` sends one install per target at a
   time, each against the version the previous answer named. Anything but
   `complete` cancels the installs not yet sent.
-- `module/sheets/driver-hub.mjs` is the Driver Hub, a second sheet for
-  Drivers until its gear and health tabs are in place. It extends the record
-  sheet: Notes & Records uses its context, drafts and commands with its own
-  template. Team & Garage comes from `view-models/driver-hub-vm.mjs`.
-  All panels stay in the window and the tabs only hide them, because the
+- `module/sheets/driver-hub.mjs` is the Driver Hub, the default sheet of a
+  Driver. It extends the record sheet: Personal Gear, Health & Skills and
+  Notes & Records use its context, drafts and commands with their own
+  templates. Team & Garage comes from `view-models/driver-hub-vm.mjs`.
+  All four panels stay in the window and the tabs only hide them, because the
   commands read their inputs from it. The Hub keeps a `HookRegistry`, so the
   shared sheet refresh skips it. When edit rights are taken away it drops what
   was typed and the parts marked `data-hub-private` without saving; when the
