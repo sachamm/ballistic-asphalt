@@ -2,11 +2,11 @@
 import {phaseKey,requestAction,requestBoundaryCollision,requestGmQueryReport,usesGmQuery} from "../services/gameplay.mjs";
 import {validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {actionReportView} from "./action-feedback.mjs";
-import {movementInputLimits,movementNumberKeys,movementValueError,movementInputPayload} from "./movement-inputs.mjs";
+import {deluxeStep,movementInputLimits,movementNumberKeys,movementValueError,movementInputPayload} from "./movement-inputs.mjs";
 import {runViewerSafePreview} from "./preview-core.mjs";
-import {isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {doorSquare} from "../rules/boarding.mjs";
-import {aimPayload,deluxeStep,oppositeDirections,rammerContact} from "./tactical-bar-inputs.mjs";
+import {aimPayload,oppositeDirections,rammerContact} from "./tactical-bar-inputs.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
 import {straightDistance} from "./tactical-bar-vm.mjs";
 import {
@@ -44,7 +44,7 @@ function targetAllowed(input,uuid) {
     !t.isPreview&&t.actor?.uuid!==input.actor?.uuid&&input.state.participants.includes(t.actor?.uuid)&&
     (input.user.isGM||t.isVisible===true&&!t.document.hidden&&!t.document.isSecret))??false;
 }
-function movePayload(move,draft,road,ruleset) {
+function movePayload(move,draft,road,state) {
   if(move.showEvenOut)return {dx:number("dx",move.evenOutX,{integer:true,min:-1,max:1}),dy:number("dy",move.evenOutY,{integer:true,min:-1,max:1})};
   let kind=move.selectedSlot;
   if(kind==="special") {
@@ -52,7 +52,7 @@ function movePayload(move,draft,road,ruleset) {
     check(["bootlegger","tStop"].includes(kind),"Choose a special maneuver first.");
   }
   if(move.allowsAttachedSkid&&move.skid>0)kind=kind==="swerve"||kind==="controlledSwerve"?"controlledSwerve":"controlledSkid";
-  const deluxe=isDeluxeRuleset(ruleset),step=deluxe?deluxeStep(kind,move):null;
+  const deluxe=isDeluxeRuleset(state.rules?.ruleset||CLASSIC_RULESET),step=deluxe?deluxeStep(kind,move):null;
   if(step)move={...move,[step.key]:step.value};
   const limits=movementInputLimits(kind),values={};
   for(const key of movementNumberKeys(kind)) {
@@ -62,11 +62,9 @@ function movePayload(move,draft,road,ruleset) {
     const error=movementValueError(kind,key,values[key]);
     check(!error,error);
   }
-  const payload=movementInputPayload(kind,values);
+  // The half move is sent only in the phase it was ticked in, and while the bar still offers it.
+  const payload=movementInputPayload(kind,values,{ruleset:deluxe?DELUXE_RULESET:CLASSIC_RULESET,halfMove:Boolean(move.halfMoveChoice?.offered&&draft.halfMove===phaseKey(state))});
   if(road===undefined||!movementNumberKeys(kind).includes("road"))delete payload.road;
-  if(step)payload.kind=step.kind;
-  // The attached skid is not a Deluxe maneuver.
-  if(deluxe)delete payload.skid;
   return payload;
 }
 
@@ -207,6 +205,11 @@ function editField({target,ui,input,context},field) {
   } else if(field==="pushPlant") {
     check(context.tray.speed.canPushPlant);
     ui.speedDraft={...ui.speedDraft,pushPlant:target.checked===true};
+  } else if(field==="halfMove") {
+    const {move}=context.tray,halfMove=target.checked===true;
+    check(move.halfMoveChoice?.offered,"This phase has no short move to choose.");
+    ui.moveDraft={...ui.moveDraft,halfMove:halfMove?phaseKey(input.state):"",...(move.selectedSlot==="straight"?{distance:straightDistance(input.actor,input.state,{halfMove})}:{})};
+    if(move.selectedSlot==="straight")ui.invalidFields?.delete("distance");
   } else if(field==="special") {
     check(["bootlegger","tStop"].includes(value));
     ui.moveDraft={...ui.moveDraft,special:value};
@@ -354,7 +357,7 @@ function editMove({ui,context,target,action,input}) {
     const slot=move.slots.find(s=>s.id===data.moveSlot&&s.action===action);
     check(slot?.available,slot?.disabledReason);
     const pivot=input.actor.system.turnState?.heli?.airborne||Math.abs(input.actor.system.speed)===2.5?0:.25;
-    ui.moveDraft={...draft,kind:slot.id,skid:0,distance:slot.id==="pivot"?pivot:slot.id==="straight"?straightDistance(input.actor,input.state):1};
+    ui.moveDraft={...draft,kind:slot.id,skid:0,distance:slot.id==="pivot"?pivot:slot.id==="straight"?straightDistance(input.actor,input.state,{halfMove:draft.halfMove===phaseKey(input.state)}):1};
     ui.invalidFields?.delete("distance");
     ui.invalidFields?.delete("skid");
   } else if(action==="barSelectSkid") {
@@ -381,7 +384,7 @@ async function preview({ui,input,context,deps},explicit=false) {
   const generation=invalidatePreview(ui);
   if(kind==="special"&&!draft.special&&!explicit)return;
   const selection={...move,...draft,selectedSlot:kind,showEvenOut:kind==="evenOut",allowsAttachedSkid:move.allowsAttachedSkid&&["bend","swerve"].includes(kind)};
-  const payload={...movePayload(selection,draft,ui.overrideLedger.getOverride("road")?.usedValue,input.state.rules?.ruleset),
+  const payload={...movePayload(selection,draft,ui.overrideLedger.getOverride("road")?.usedValue,input.state),
     phase:phaseKey(input.state),tokenUuid:input.actingToken?.uuid};
   check(visible(input.actingToken,input.user),missing);
   const snapshot=input.previewSnapshot??input.movementSnapshot??await deps.getPreviewSnapshot?.({input,payload});
@@ -430,7 +433,7 @@ async function participantCommand(args) {
       check(move.canCommit&&input.viewerEligibility!=="exploratory"&&!ui.preview?.exploratory);
       const command=move.showEvenOut?"evenOut":"move";
       const ledger=applyScope(ui,input,context,command);
-      return make(command,movePayload(move,ui.moveDraft??{},ledger.getOverride("road")?.usedValue,state.rules?.ruleset));
+      return make(command,movePayload(move,ui.moveDraft??{},ledger.getOverride("road")?.usedValue,state));
     }
     case "barFireWeapon": {
       const weapon=fire.weapons.find(w=>w.id===data.weaponId);
@@ -606,7 +609,7 @@ async function localAction(args) {
       }
       throw error;
     }
-    if(movementFields.includes(field)||field==="road"||field==="special")await preview(args);
+    if(movementFields.includes(field)||["road","special","halfMove"].includes(field))await preview(args);
   } else if(action.startsWith("barSalvo"))await salvoAction(args);
   else if(action==="barPointOpen")openPicker(args);
   else if(action==="barGrenadeAtTarget") {

@@ -9,6 +9,7 @@ import {footAllowance, footSpeed, runningLimit} from "../services/pedestrians.mj
 import {carriedByActor} from "../services/rigs.mjs";
 import {towingActorOf} from "../services/trailers.mjs";
 import {worldPublications} from "../services/publications.mjs";
+import {currentRuleset} from "../services/ruleset.mjs";
 import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
 import {originalConstruction, installedPlantType} from "../rules/construction.mjs";
@@ -410,7 +411,7 @@ export function createTacticalBarInput(deps={}) {
     const gm=game.users?.activeGM??[...users.values()].find(u=>u.isGM&&u.active);
     const map=liveMap(canvas,user,state,deps.displayModes??globalThis.CONST?.TOKEN_DISPLAY_MODES??{},game.scenes);
     const scene=map.scene?{id:map.scene.id,name:map.scene.name}:null;
-    const base={user:{id:user.id,name:user.name,isGM:Boolean(user.isGM)},scene,hasActiveGM:Boolean(gm),
+    const base={ruleset:currentRuleset(state),user:{id:user.id,name:user.name,isGM:Boolean(user.isGM)},scene,hasActiveGM:Boolean(gm),
       gmViewingOtherScene:Boolean(state.scene&&gm&&(gm.id===user.id?scene?.id:gm.viewedScene)!==state.scene),
       collision:null,pendingPush:null,now:Date.now(),actor:null,actingToken:null,targetSnapshot:null,participants:[],actors:[],items:[],crewActors:[],candidates:[]};
     if(!state.active)return {...base,state:{active:false},...(user.isGM?launcherInput(map.scene,actors,ui):{})};

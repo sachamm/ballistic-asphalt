@@ -18,6 +18,9 @@ import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-
 import {practiceArena} from "../../module/sheets/view-models/practice-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
 import {rulesetContext,rulesetSetupView} from "../../module/sheets/ruleset-view.mjs";
+import {halfMoveChoice} from "../../module/sheets/movement-inputs.mjs";
+import {moveInputs} from "../../module/sheets/tactical-bar-inputs.mjs";
+import {computeRow1Folding} from "../../module/sheets/tactical-bar-layout.mjs";
 import {DRIVER_CONTEXTS} from "./fixtures.mjs";
 
 const id=key=>`fw-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
@@ -159,6 +162,16 @@ const fireTray=()=>{
     weapon("oil","Synthetic oil jet",{disabled:true,showReason:true,disabledReason:"Out of ammunition."})]}}};
 };
 
+// The Move tray in Deluxe: ten pips, the edition's badge, set maneuvers and the odd-speed half move. The first row folds
+// by the width it is drawn at, as in the bar, since ten pips fit only a wide one.
+const deluxeTray=({width,viewportPx=1280,rootPx=16,isCompact=false})=>{
+  const {visible,showMore}=computeRow1Folding({availableWidthPx:Math.min(width,viewportPx-16),rootPx,isGM:true,phases:10}),shows=name=>visible.includes(name);
+  const base=tacticalBar(),phases=[1,2,3,4,5,6,7,8,9,10],choice=halfMoveChoice({speed:35,state:{active:true,id:"e",turn:1,phase:2},ruleset:"deluxe-1985",elected:true});
+  return {...base,isCompact,...rulesetContext("deluxe-1985"),row1:{...base.row1,showPhasePips:shows("phasePips"),showWireframe:shows("wireframe"),showStatusChip:shows("statusChip"),showMore,gateBadge:{...base.row1.gateBadge,clockLabel:"T1·P2/10 · M"},
+    phasePips:{caption:"at current speed",summary:"Ten phases at current speed",pips:phases.map(p=>({phase:p,dotClass:p%3?"ba-phase-pip__dot--zero":"ba-phase-pip__dot--move",label:`Phase ${p}: ${p%3?0:1}"`}))}},
+    tray:{...base.tray,move:{...base.tray.move,halfMoveChoice:choice,inputs:moveInputs({kind:"bend",move:{distance:1,angle:45},deluxe:true})}}};
+};
+
 // The Move tray with everything the side view can show, as the bar's own view model draws it.
 const sideView=(isCompact=false)=>{
   const at=(kind,from,to,extra={})=>({id:kind+from,kind,from,to,...extra});
@@ -259,6 +272,8 @@ export const WINDOWS={
   "vehicle catalogue: browse only":{...CATALOGUE,width:620,context:vehicleCatalogue("vehicle-browse",{state:"observer"})},
   "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
   "tactical bar: fire tray with a firing arc":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:fireTray},
+  "tactical bar: Deluxe move tray":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:960,context:view=>deluxeTray({...view,width:960})},
+  "tactical bar: Deluxe move tray, compact":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar ba-density-compact",form:false,frameless:true,atBottom:true,width:480,context:view=>deluxeTray({...view,width:480,isCompact:true})},
   "tactical bar: side view":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:()=>sideView()},
   "tactical bar: side view, compact":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar ba-density-compact",form:false,frameless:true,atBottom:true,width:480,context:()=>sideView(true)},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},

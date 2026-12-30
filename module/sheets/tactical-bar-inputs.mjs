@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The fields the Tactical Bar's trays show (#950): labels, limits, choices and values, from plain drafts only.
 // The dispatcher reads them back by their field name, and the gameplay services decide what they do.
-import {movementInputHint,movementInputLimits,movementInputView,movementNumberKeys} from "./movement-inputs.mjs";
+import {DELUXE_STEPS,deluxeStep,movementInputHint,movementInputLimits,movementInputView,movementNumberKeys} from "./movement-inputs.mjs";
 import {PEDESTRIAN_PACES} from "../rules/pedestrians.mjs";
 import {personalImpairment} from "../rules/personal-effects.mjs";
 import {COLLISION_TYPES} from "../rules/collision-contact.mjs";
 import {DELUXE_MANEUVERS} from "../rules/deluxe/movement.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET} from "../rules/ruleset.mjs";
 
 // A refused entry keeps its text, so the field shows what has to be corrected.
 function number(field,label,value,{limits={},errors={},key=field,...data}={}) {
@@ -19,15 +20,6 @@ const choices=(rows,selected)=>rows.map(([value,label])=>({value,label,selected:
 export const currentErrors=(fieldErrors={},invalidFields=null)=>Object.fromEntries(Object.entries(fieldErrors).filter(([key])=>invalidFields?.has?.(key)));
 
 const SPECIALS=[["bootlegger","Bootlegger reversal"],["tStop","Sideways emergency stop"]];
-// Deluxe 1985 has set maneuvers rather than free angles: each entry is the amount, the maneuver and its name.
-const DELUXE_STEPS={bend:["angle",[[45,"bend"],[90,"tightBend"]]],swerve:["angle",[[15,"swerve"],[30,"hardSwerve"]]],drift:["drift",[[.25,"drift"],[.5,"steepDrift"]]]};
-/** The nearest maneuver the edition has, in the direction drafted. Free amounts are kept elsewhere. */
-export function deluxeStep(kind,values={}) {
-  const [key,steps]=DELUXE_STEPS[kind]??[];
-  if(!key)return null;
-  const value=Number(values[key]),size=Math.abs(value),[amount,name]=steps.find(([step])=>step===size)??steps[0];
-  return {key,kind:name,value:value<0?-amount:amount};
-}
 function deluxeField(kind,values) {
   const step=deluxeStep(kind,values);
   if(!step)return null;
@@ -44,7 +36,7 @@ export function moveInputs({kind="straight",special="",move={},road,errors={},de
   const limits=movementInputLimits(resolved),view=movementInputView(resolved),keys=movementNumberKeys(resolved);
   const labels={distance:"Distance (inches)",angle:view.angleLabel,drift:"Drift (inches, +right / -left)"};
   return {
-    isSpecial,specials,step:deluxe?deluxeField(resolved,move):null,hint:deluxe&&DELUXE_STEPS[resolved]?"This maneuver uses one inch of movement.":movementInputHint(resolved),
+    isSpecial,specials,step:deluxe?deluxeField(resolved,move):null,hint:movementInputHint(resolved,{ruleset:deluxe?DELUXE_RULESET:CLASSIC_RULESET}),
     // The attached skid has its own buttons.
     fields:keys.filter(key=>labels[key]&&!(deluxe&&DELUXE_STEPS[resolved]?.[0]===key)).map(key=>number(key,labels[key],move[key],{limits:resolved==="pivot"&&key==="distance"?{min:0,max:.25}:limits[key],errors})),
     showRoad:keys.includes("road"),road:number("road","Additional road modifier",road,{limits:limits.road,errors})

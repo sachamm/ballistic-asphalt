@@ -182,6 +182,7 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-tray-fields { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; min-width: 0; }
 .ballistic-asphalt .ba-tray-field { display: grid; gap: 0.15rem; min-width: 0; max-width: 100%; color: var(--ba-text-primary); font-size: 0.85rem; }
 .ballistic-asphalt .ba-tray-field input[type="number"] { width: 7rem; max-width: 100%; }
+.ballistic-asphalt .ba-tray-field:has(> input[type="checkbox"]) { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-height: 2rem; }
 .ballistic-asphalt .ba-tray-field select { max-width: 100%; }
 .ballistic-asphalt .ba-tray-field :is(select,input[type="number"]) { min-height: 2rem; }
 .ballistic-asphalt .ba-counter-picker { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; font-weight: bold; }

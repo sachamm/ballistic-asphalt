@@ -6,6 +6,7 @@
 import {actionFeedbackText,actionReportView} from "./action-feedback.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
 import {representedOnFoot} from "../rules/pedestrians.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "../rules/ruleset.mjs";
 
 export const ENCOUNTER_GATE_KEY="__encounter__";
 export const COMMAND_GATE_TIMEOUT_MS=15_000;
@@ -52,7 +53,8 @@ export const PAIRED_OPTIONAL_EXIT_FIELDS=Object.freeze(["exitSquareX","exitSquar
 
 export const POINT_PICKER_STEPS=Object.freeze([0.25,0.5,1]);
 export const MAP_CHANGED_REVALIDATING_NOTICE="Map changed since opened — revalidating";
-export const PHASE5_DISCARD_WARNING="Phase 5 warning: previously applied end-of-turn fire, deceleration, speed losses, and end-of-turn effects must be manually reversed before rerunning.";
+const lastPhaseWarning=phase=>`Phase ${phase} warning: previously applied end-of-turn fire, deceleration, speed losses, and end-of-turn effects must be manually reversed before rerunning.`;
+export const PHASE5_DISCARD_WARNING=lastPhaseWarning(5);
 
 const ENCOUNTER_WIDE_SET=new Set(ENCOUNTER_WIDE_ACTIONS);
 const PERSONAL_ACTION_SET=new Set(PERSONAL_GATE_ACTIONS);
@@ -457,19 +459,19 @@ export function phaseEndRecoveryControls(state,user,{phaseDebrisStatusValue="fre
   }
   const showConfirmPhaseEnd=phaseDebrisStatusValue==="fireStarted";
   const showDiscardAndRerun=["damaged","fireStarted","discarding"].includes(phaseDebrisStatusValue);
-  const isPhase5=Number(state?.phase)===5;
+  const lastPhase=phasesPerTurn(state.rules?.ruleset||CLASSIC_RULESET),turnEnds=Number(state.phase)===lastPhase;
   const unreadableDetails=Boolean(unreadable||phaseDebrisStatusValue==="damaged");
   return {
     debrisRecordDamaged:showDiscardAndRerun,phaseEndUnconfirmed:showConfirmPhaseEnd,showConfirmPhaseEnd,showDiscardAndRerun,
     status:phaseDebrisStatusValue,
     storedStep:ledger?.step??(showConfirmPhaseEnd?"fire":phaseDebrisStatusValue==="discarding"?"discard":null),
     affectedRecords:[...(affectedRecords??[])],
-    phase5Warning:isPhase5&&showDiscardAndRerun?PHASE5_DISCARD_WARNING:"",
+    phase5Warning:turnEnds&&showDiscardAndRerun?lastPhaseWarning(lastPhase):"",
     requiresGmAcknowledgment:showDiscardAndRerun,unreadableDetails,
     manualVerificationChecklist:unreadableDetails?[
       "Verify each participating vehicle's current damage and fire state.",
       "Inspect placed debris and obstacle Regions on the encounter scene.",
-      ...(isPhase5?["Manually reverse any Phase 5 end-of-turn fire, deceleration, or speed-loss effects before rerunning."]:[])
+      ...(turnEnds?[`Manually reverse any Phase ${lastPhase} end-of-turn fire, deceleration, or speed-loss effects before rerunning.`]:[])
     ]:[],
     permittedPrerequisites:["damaged","discarded"].includes(phaseDebrisStatusValue)?[...PHASE_END_PREREQUISITE_ACTIONS]:[],
     autoAdvance:false

@@ -15,7 +15,9 @@ import {pendingHitKey} from "../services/component-hits.mjs";
 import {movementSchedule} from "../rules/movement.mjs";
 import {endEncounterBlocker,nextPhaseBlocker,outstandingRecovery,startEncounterBlocker} from "../rules/encounter-readiness.mjs";
 import {PIVOT_LABELS,pivotChoices} from "../rules/vehicle-impact.mjs";
-import {isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
+import {halfMoveChoice} from "./movement-inputs.mjs";
+import {damageTiming,rulesetBadge} from "./ruleset-view.mjs";
 import {COLLISION_TYPES,contactAdmission} from "../rules/collision-contact.mjs";
 import {isOversizedBody} from "../rules/oversized.mjs";
 import {helicopterClimbDeduction} from "../rules/helicopters.mjs";
@@ -25,6 +27,8 @@ import {phaseTurnState} from "../rules/movement-readiness.mjs";
 import {WEAPON_CONCEALMENT_NOTICE} from "./weapon-concealment.mjs";
 
 const EPS=1e-8;
+// A bar state without a named edition is an older, Classic one; encounter() names it for every live state.
+const editionOf=state=>state?.rules?.ruleset||CLASSIC_RULESET;
 export const TACTICAL_BAR_APP_ID="ba-tactical-bar";
 export const TACTICAL_BAR_TEMPLATE="systems/ballistic-asphalt/templates/tactical-bar.hbs";
 export const TACTICAL_BAR_ROOT_ATTR="data-ba-app-root";
@@ -202,12 +206,12 @@ const endedReport=(entry,state)=>Boolean(entry?.phase!=null&&state?.active&&entr
 /** Pure builder for the compact Row 1 GateBadge (Spec §§3.1-3.2). */
 export function buildGateBadgeContext({state=null,mode="move",gateEntry=null,hasActiveGM=true,gmViewingOtherScene=false,boundScene=false,now=null,moveOwed=false}={}) {
   const active=Boolean(state?.active),modeCode=MODE_SHORT_CODES[mode]??"M";
-  const clockLabel=active?`T${state.turn}·P${state.phase} · ${modeCode}`:"Inactive";
+  const clockLabel=active?`T${state.turn}·P${state.phase}${isDeluxeRuleset(editionOf(state))?`/${phasesPerTurn(editionOf(state))}`:""} · ${modeCode}`:"Inactive";
   const rawStatus=gateEntry?.status??(active?"ready":"inactive");
   // A finished command beside a move still owed would read as a finished move, so the badge names the move instead.
   const hasGateStatus=Boolean(gateEntry&&gateEntry.status)&&!endedReport(gateEntry,state)&&!(active&&moveOwed&&mode==="move"&&gateEntry.status==="complete");
   const statusLabel=hasGateStatus?actionStatusLabel(rawStatus):(active?MODE_LABELS[mode]??"Ready":"Inactive");
-  const feedbackText=gateEntry?actionFeedbackText({action:gateEntry.action,actorUuid:gateEntry.actorUuid,stage:gateEntry.status,error:gateEntry.error},gateEntry.status):"";
+  const feedbackText=gateEntry?actionFeedbackText({action:gateEntry.action,actorUuid:gateEntry.actorUuid,stage:gateEntry.status,error:gateEntry.error},gateEntry.status,{ruleset:editionOf(state)}):"";
   const timedOut=Boolean(gateEntry&&Number.isFinite(now)&&Number.isFinite(gateEntry.startedAt)&&["checking","saving","submitting","pending","running"].includes(gateEntry.status)&&(now-gateEntry.startedAt>COMMAND_GATE_TIMEOUT_MS));
   const showUnlock=Boolean(gateEntry&&(gateEntry.status==="unconfirmed"||gateEntry.status==="outcome-unknown"||timedOut));
   const showOpenReport=Boolean(gateEntry?.canOpenReport&&gateEntry?.messageId);
@@ -227,16 +231,24 @@ export function buildGateBadgeContext({state=null,mode="move",gateEntry=null,has
   };
 }
 
-/** Pure builder for the 5-phase forecast pip strip (Spec §§2.2, 3.1, 7.2). */
+const takenHalfMove=(turnState,state,ruleset)=>{
+  const prefix=`${state.id}:${state.turn}:`,saved=turnState?.halfMovePhase;
+  return isDeluxeRuleset(ruleset)&&typeof saved==="string"&&saved.startsWith(prefix)?Number(saved.slice(prefix.length)):null;
+};
+/** Pure builder for the forecast pip strip, one pip for each phase of the edition's turn (Spec §§2.2, 3.1, 7.2). */
 export function buildPhasePipsContext({actor=null,state=null}={}) {
   if(!state?.active||!actor)return {visible:false,caption:"at current speed",caveat:"",summary:"",pips:[]};
   const currentPhase=Number(state.phase)||1,isVehicle=actor.type==="vehicle",towedOrCarried=Boolean(actor.towed||actor.carried);
-  let schedule=[0,0,0,0,0],unavailable=false;
+  const ruleset=editionOf(state),perTurn=phasesPerTurn(ruleset);
+  let schedule=Array(perTurn).fill(0),unavailable=false;
   if(isVehicle&&!towedOrCarried) {
-    try{schedule=movementSchedule(Number(actor.system?.speed??0),{ruleset:state?.rules?.ruleset});}catch{unavailable=true;}
+    const speed=Number(actor.system?.speed??0);
+    // A half move already taken this turn moves the short phase to where it was taken.
+    try{schedule=movementSchedule(speed,{ruleset,halfMovePhase:takenHalfMove(actor.system?.turnState,state,ruleset)});}
+    catch{try{schedule=movementSchedule(speed,{ruleset});}catch{unavailable=true;}}
   } else if(!isVehicle) {
     const projected=projectParticipantMovement(actor,state);
-    schedule=Array.from({length:phasesPerTurn(state?.rules?.ruleset)},(_,idx)=>idx+1===currentPhase?projected.allowance:0);
+    schedule=Array.from({length:perTurn},(_,idx)=>idx+1===currentPhase?projected.allowance:0);
   } else unavailable=true;
 
   const local=isVehicle?phaseTurnState(actor.system?.turnState,state):null;
@@ -291,21 +303,31 @@ function buildSpeedSection({actor,items,state,speedDraft={},canPushPlant=false,d
   };
 }
 
+const barHalfMove=(actor,state,elected=false)=>actor?.type==="vehicle"&&!actor.towed&&!actor.carried?halfMoveChoice({elected,state,ruleset:editionOf(state),speed:Number(actor.system?.speed??0),turnState:actor.system?.turnState,
+  climbDeduct:helicopterClimbDeduction(actor.system?.turnState?.heli,state?.phase,`${state?.id}:${state?.turn}`)}):null;
+/** Movement still owed this phase; with the half move chosen, what is left of the shorter phase. */
+function owedDistance(actor,state,{halfMove=false}={}) {
+  const {remaining,spent}=projectParticipantMovement(actor,state),choice=halfMove?barHalfMove(actor,state,true):null;
+  return choice?.offered?Math.max(0,round2(choice.allowance-spent)):remaining;
+}
 /** What a straight move starts at: all of the movement owed this phase, up to one inch. */
-export function straightDistance(actor,state) {
-  const owed=actor&&state?.active?projectParticipantMovement(actor,state).remaining:0;
+export function straightDistance(actor,state,options) {
+  const owed=actor&&state?.active?owedDistance(actor,state,options):0;
   return owed>EPS?Math.min(1,owed):.25;
 }
 
 function buildMoveSection({road,errors={},preview=null,align,actor,state,obligations,moveDraft={},descriptors=[],phaseEndWaiting=false,viewerIsGM=false,hiddenBlocking=false}) {
   const sys=actor?.system??{},body=sys.design?.body??"midsize",speed=Number(sys.speed??0);
-  const selectedSlot=String(moveDraft.kind??"straight"),distance=Number(moveDraft.distance??(selectedSlot==="straight"?straightDistance(actor,state):0.25)),skid=Number(moveDraft.skid??0);
+  // A tick belongs to the phase it was made in.
+  const halfTicked=Boolean(state?.active&&moveDraft.halfMove&&moveDraft.halfMove===`${state.id}:${state.turn}:${state.phase}`);
+  const selectedSlot=String(moveDraft.kind??"straight"),distance=Number(moveDraft.distance??(selectedSlot==="straight"?straightDistance(actor,state,{halfMove:halfTicked}):0.25)),skid=Number(moveDraft.skid??0);
   const byId=new Map(descriptors.map(d=>[d.id,d]));
   const moveDesc=byId.get("move"),pivotDesc=byId.get("pivot"),holdDesc=byId.get("holdMovement"),skipDesc=byId.get("skipMovement");
   const mayHold=Boolean(!phaseEndWaiting&&obligations?.mayHold?.(actor?.uuid));
   const deluxe=isDeluxeRuleset(state?.rules?.ruleset),allowsAttachedSkid=!deluxe&&["bend","swerve","controlledSkid","controlledSwerve"].includes(selectedSlot);
   const effectiveKind=allowsAttachedSkid&&skid>0?(selectedSlot==="swerve"||selectedSlot==="controlledSwerve"?"controlledSwerve":"controlledSkid"):selectedSlot;
-  const warnings=[...movementWarnings({vehicle:sys,state,kind:effectiveKind,distance,skid}),...(moveDesc?.warnings??[]).map(w=>({code:w.code,message:w.message}))];
+  const halfMove=barHalfMove(actor,state,halfTicked);
+  const warnings=[...movementWarnings({vehicle:sys,state,kind:effectiveKind,distance,skid,halfMove:Boolean(halfMove?.offered&&halfMove.elected)}),...(moveDesc?.warnings??[]).map(w=>({code:w.code,message:w.message}))];
 
   const slots=MOVE_SLOT_DEFS.filter(def=>!def.gmOnly||viewerIsGM).map(def=>{
     let available=Boolean(moveDesc?.available),disabledReason=moveDesc?.availability?.reason??"";
@@ -341,6 +363,8 @@ function buildMoveSection({road,errors={},preview=null,align,actor,state,obligat
   });
 
   return {
+    // Named apart from the draft's own `halfMove`, which the dispatcher lays over this section.
+    halfMoveChoice:halfMove,remaining:actor&&state?.active?owedDistance(actor,state,{halfMove:halfTicked}):0,
     selectedSlot,distance,angle:Number(moveDraft.angle??15),drift:Number(moveDraft.drift??0.25),skid,slots,
     allowsAttachedSkid,skidOptions,
     skidNote:"Attached controlled skid is legal only inside Bend or Swerve. Forced skid resolves in the next phase with movement and tire damage applies when the skid completes.",
@@ -436,6 +460,7 @@ function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot
     };
   });
   return {
+    damageTiming:damageTiming(editionOf(state)).sentence,
     timing:"after-movement",movementComplete:Boolean(movementComplete),available:Boolean(attackDesc?.available),
     disabledReason:attackDesc?.availability?.reason??(!movementComplete?"Complete all movement for this phase before firing.":""),
     aim,targetLabel:aim.isGround?"Ground square":String(targetSnapshot?.name??"")||"No target. Target a counter on the map, or choose one in Order.",
@@ -637,7 +662,7 @@ function buildRow2Verbs({align,jump,scope,descriptors=[],gmQueue,row2Folding,act
 /** Pure zero-Foundry view-model builder for TacticalBarApp & templates/tactical-bar.hbs. */
 export function buildTacticalBarContext(input={}) {
   const {
-    sheetId=TACTICAL_BAR_APP_ID,state=null,user={id:"",name:"",isGM:false},scene=null,hasActiveGM=true,gmViewingOtherScene=false,
+    sheetId=TACTICAL_BAR_APP_ID,state=null,ruleset=state?.rules?.ruleset||null,user={id:"",name:"",isGM:false},scene=null,hasActiveGM=true,gmViewingOtherScene=false,
     actor=null,items=[],actors=[],participants=[],obligations:providedObligations=null,actingToken=null,targetSnapshot=null,
     actingCrewId=null,crewSelectionStale=false,crewActors=null,isVehicleOwner=false,isSenderOwner=false,radioBlocked=false,
     gateEntry:providedGateEntry=null,commandGate=null,gateAction=null,now=null,layout:providedLayout=null,layoutInput={},
@@ -670,7 +695,7 @@ export function buildTacticalBarContext(input={}) {
   const drawerOpen=effectivePanel==="drawer";
   const open=visible&&Boolean(panelOpen||["drawer","tray","gm"].includes(effectivePanel));
   const crewCount=actor?.type==="driver"?1:Math.max(1,crewList.length||1);
-  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,crewCount,isPedestrian:actor?.type==="driver",drawerOpen,panelOpen:open});
+  const layout=providedLayout??computeTacticalBarLayout({...layoutInput,isGM,phases:phasesPerTurn(editionOf(state)),crewCount,isPedestrian:actor?.type==="driver",drawerOpen,panelOpen:open});
   const isDocked=layout.mode==="docked",collapsedDockBar=Boolean(visible&&isDocked&&layout.docked?.collapsedDockBar);
   const expandedPanel=isDocked?(layout.docked?.expandedPanel??computeExpandedDockPanel({viewportWidthPx:layoutInput.viewportWidthPx??320,viewportHeightPx:layoutInput.viewportHeightPx??256,rootPx:layoutInput.rootPx??16,cameraDock:layoutInput.cameraDock??null,panelOpen:open})):null;
   const recovery=expandedPanel?.recovery??resolveSpaceRecoveryControls({docked:false,panelOpen:false});
@@ -706,7 +731,7 @@ export function buildTacticalBarContext(input={}) {
 
   const movement=active&&actor?projectParticipantMovement(actor,state):{speed:0,allowance:0,spent:0,remaining:0};
   const gateBadge=buildGateBadgeContext({state,mode:scope.mode,gateEntry,hasActiveGM,gmViewingOtherScene,boundScene,now,moveOwed:movement.remaining>EPS});
-  const row1Folding=layout.row1??computeRow1Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,isGM});
+  const row1Folding=layout.row1??computeRow1Folding({availableWidthPx:layout.localAvailableWidthPx??768,rootPx:layoutInput.rootPx??16,isGM,phases:phasesPerTurn(editionOf(state))});
   const shown=new Set(row1Folding.visible??[]),folded=new Set(row1Folding.folded??[]);
   const phasePips=buildPhasePipsContext({actor,state});
   const handlingStatus=actor?.type==="vehicle"?Number(actor.system?.handlingStatus??actor.system?.handling??0):null;
@@ -748,6 +773,7 @@ export function buildTacticalBarContext(input={}) {
   const dockPanelHeading=drawerOpen?"Turn order":(!active?"Encounter Launcher":(section==="gm-queue"?"GM Resolution Queue":`${fullName} — ${MODE_LABELS[scope.mode]??"Actions"}`));
 
   return {
+    ruleset:ruleset?rulesetBadge(ruleset):null,
     sheetId,hidden:!visible,active,isInactive:!active,isGM,mode:scope.mode,modePriorityLevel:scope.priorityLevel,modePriorityOrder:MODE_PRIORITY_ORDER,
     globalStatusNotice:scope.globalStatusNotice,hasGlobalStatusNotice:Boolean(scope.globalStatusNotice),
     cancelIncompatiblePreviews:Boolean(scope.cancelIncompatiblePreviews),cancelIncompatibleOverrides:Boolean(scope.cancelIncompatibleOverrides),

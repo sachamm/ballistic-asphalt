@@ -49,7 +49,7 @@ try{
   const open=async(fixture,{theme,view,forced=false,details=true})=>{
     await browser.send("Emulation.setDeviceMetricsOverride",{width:view.width,height:view.height,deviceScaleFactor:view.scale,mobile:false});
     await browser.send("Emulation.setEmulatedMedia",{features:[{name:"forced-colors",value:forced?"active":"none"},{name:"prefers-color-scheme",value:theme}]});
-    await browser.load(render(fixture,{theme,rootFont:view.rootFont,textSpacing:Boolean(view.textSpacing),pseudoLocale}));
+    await browser.load(render(fixture,{theme,viewportPx:view.width,rootFont:view.rootFont,textSpacing:Boolean(view.textSpacing),pseudoLocale}));
     await browser.evaluate(`(()=>{${pageScript}\n})();true`);
     if(details)await browser.evaluate("baOpenDetails()");
     await browser.evaluate("baFitTray()");

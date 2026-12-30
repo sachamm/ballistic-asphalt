@@ -8,6 +8,7 @@
 		{{#if launcher.visible}}
 			<div class="ba-tactical-row ba-launcher-row" data-tactical-launcher>
 				<span class="ba-launcher-summary" data-launcher-summary>{{launcher.sceneSummary}}</span>
+				{{#if ruleset}}<span class="ba-badge ba-badge--info" data-ruleset-badge title="{{ruleset.title}}">{{ruleset.label}}</span>{{/if}}
 				{{#if launcher.showViewScene}}<button type="button" class="ba-btn ba-btn--compact" data-action="barViewScene" data-keyboard-focus="true">View scene</button>{{/if}}
 				{{#if launcher.showConflictDiagnostic}}
 					<button type="button" class="ba-btn ba-btn--compact" data-action="barOpenConflictDiagnostic" data-keyboard-focus="true">Inspect occupancy conflict</button>
@@ -122,6 +123,7 @@
 					<div class="ba-tray-title-group">
 						<h2 id="{{sheetId}}-tray-heading" class="ba-tray-heading">{{tray.heading}}</h2>
 						<span class="ba-badge {{row1.gateBadge.badgeClass}}">{{row1.gateBadge.clockLabel}} · {{row1.gateBadge.statusLabel}}</span>
+						{{#if ruleset}}<span class="ba-badge ba-badge--info" data-ruleset-badge title="{{ruleset.title}}">{{ruleset.label}}</span>{{/if}}
 					</div>
 					<button type="button" class="ba-btn ba-btn--compact" data-action="barCloseTray" data-keyboard-focus="true" aria-label="Close action tray">Close</button>
 				</div>
@@ -194,6 +196,10 @@
 						{{#if tray.move.inputs.isSpecial}}
 							<label class="ba-tray-field"><span>Special maneuver</span><select data-field="special" data-keyboard-focus="true"><option value="">Choose one</option>{{#each tray.move.inputs.specials}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
 						{{/if}}
+						{{#with tray.move.halfMoveChoice}}
+							{{#if offered}}<label class="ba-tray-field"><span>{{label}}</span><input type="checkbox" data-field="halfMove" data-keyboard-focus="true"{{#if elected}} checked{{/if}}></label>{{/if}}
+							{{#if note}}<p class="ba-tray-note" data-half-move-note>{{note}}</p>{{/if}}
+						{{/with}}
 						{{#with tray.move.inputs.step}}<label class="ba-tray-field"><span>{{label}}</span><select data-field="{{field}}" data-keyboard-focus="true">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>{{/with}}
 						{{#if tray.move.inputs.fields.length}}<div class="ba-tray-fields" data-move-fields>{{#each tray.move.inputs.fields}}{{> numberField}}{{/each}}</div>{{/if}}
 						{{#if tray.move.inputs.hint}}<p class="ba-tray-note">{{tray.move.inputs.hint}}</p>{{/if}}
@@ -253,6 +259,7 @@
 								</div>
 							</div>
 						{{/if}}
+						<p class="ba-tray-note" data-damage-timing>{{tray.fire.damageTiming}}.</p>
 						<p class="ba-tray-note" data-fire-target>Target: {{tray.fire.targetLabel}}</p>
 						<div class="ba-tray-fields" data-aim-fields>
 							<label class="ba-tray-field"><span>Target part</span><select data-field="targetType" data-keyboard-focus="true">{{#each tray.fire.aim.parts}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></label>
