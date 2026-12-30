@@ -207,8 +207,8 @@ polyRegion(gorge, "South creek river", [
   [2180, 0], [2620, 0], [2820, 1250], [2520, 2600], [2780, 4000],
   [2400, 4000], [2140, 2600], [2440, 1250]
 ], {kind: "water", depthFeet: 4}, "#1e3a5f");
-rectRegion(gorge, "North shallow ford", 2380, 680, 460, 320, {kind: "water", depthFeet: 1}, "#38bdf8");
-rectRegion(gorge, "Central shallow ford", 2280, 1960, 460, 380, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(gorge, "North shallow ford", 2280, 660, 540, 340, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(gorge, "Central shallow ford", 2150, 1880, 610, 500, {kind: "water", depthFeet: 1}, "#38bdf8");
 solidRect(gorge, "West timber mill", 420, 520, 640, 360, {...heavy, dp: 40, heightFeet: 16}, "#785a3a", 20);
 solidRect(gorge, "East logging cabin", 4020, 500, 580, 340, {...heavy, dp: 40, heightFeet: 16}, "#785a3a", 20);
 rectRegion(gorge, "SW logpile rubble", 980, 2860, 620, 380, {kind: "rubble"}, "#92400e");
@@ -261,7 +261,7 @@ blockhouse.summary = "A walled military proving ground splits into wide armored 
 blockhouse.scenario = {
   brief: "Two armored squads raid opposite halves of Blockhouse Complex at 40 mph to lock down the central vault before extraction.",
   objectives: [
-    "Hold an operational vehicle within 400 px of the central command vault uncontested at turns 10, 12, and 14 for 2 points per turn, or knock out all rivals."
+    "Hold an operational vehicle within 8 inches of the central command vault uncontested at turns 10, 12, and 14 for 2 points per turn, or knock out all rivals."
   ],
   tacticalNotes: [
     "Low median rails block vehicles without blocking cannon fire. Use the four outer bays for armored reload cover."

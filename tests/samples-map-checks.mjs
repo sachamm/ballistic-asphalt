@@ -10,23 +10,29 @@ import {detectTerrainRegions, pointInPolygon, polygonsOverlapInterior} from "../
 import {edgeCrossing, edgeFromWall} from "../module/rules/edges.mjs";
 
 const system = "ballistic-asphalt";
-const SOF_MARKERS = new Set([0xffc0, 0xffc1, 0xffc2, 0xffc3]);
+const SOF_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
 
 export function readJpegSize(data, label = "jpeg") {
   assert.ok(data.length >= 4 && data.readUInt16BE(0) === 0xffd8, `${label} is not a JPEG`);
   let frame = 2;
-  while (frame + 4 <= data.length) {
-    const marker = data.readUInt16BE(frame);
+  while (frame < data.length) {
+    if (data[frame] !== 0xff) assert.fail(`${label} unexpected non-marker byte at ${frame}`);
+    while (frame < data.length && data[frame] === 0xff) frame++;
+    if (frame >= data.length) break;
+    const marker = data[frame++];
+    if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS (image scan follows)
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue; // stuffed or standalone
     if (SOF_MARKERS.has(marker)) {
-      assert.ok(frame + 9 <= data.length, `${label} truncated SOF frame`);
-      const height = data.readUInt16BE(frame + 5);
-      const width = data.readUInt16BE(frame + 7);
+      assert.ok(frame + 7 <= data.length, `${label} truncated SOF frame`);
+      const height = data.readUInt16BE(frame + 3);
+      const width = data.readUInt16BE(frame + 5);
       assert.ok(width > 0 && height > 0, `${label} invalid JPEG dimensions ${width}x${height}`);
       return {width, height};
     }
-    const segLen = data.readUInt16BE(frame + 2);
+    assert.ok(frame + 2 <= data.length, `${label} truncated marker length`);
+    const segLen = data.readUInt16BE(frame);
     assert.ok(segLen >= 2, `${label} invalid JPEG segment length`);
-    frame += 2 + segLen;
+    frame += segLen;
   }
   assert.fail(`${label} missing SOF marker`);
 }

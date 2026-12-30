@@ -162,3 +162,36 @@ test("every edge wall drop normal points away from the drivable paved surface", 
     }
   }
 });
+
+test("shallow river fords on ultra-large off-road maps span deep channels across every row", () => {
+  for (const key of ["m-off-timber-gorge", "m-off-riverlands-frontier"]) {
+    const map = DELUXE_MAP_BY_KEY[key];
+    const scale = map.grid.size;
+    const deep = map.regions
+      .filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "water" && r.flags["ballistic-asphalt"].terrain.depthFeet > 1)
+      .map(r => {
+        const shape = r.shapes[0];
+        if (shape.type === "rectangle") return rectToPoly(r, scale);
+        const pts = [];
+        for (let i = 0; i < shape.points.length; i += 2) {
+          pts.push({x: shape.points[i] / scale, y: shape.points[i + 1] / scale});
+        }
+        return pts;
+      });
+    const fords = map.regions.filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "water" && r.flags["ballistic-asphalt"].terrain.depthFeet <= 1);
+    assert.ok(fords.length >= 2, `${key} must define at least two shallow fords`);
+    for (const ford of fords) {
+      const {x, y, width, height} = ford.shapes[0];
+      const steps = 20;
+      for (let i = 0; i <= steps; i++) {
+        const sy = (y + (height * i) / steps) / scale;
+        const west = {x: x / scale, y: sy};
+        const east = {x: (x + width) / scale, y: sy};
+        for (const poly of deep) {
+          assert.equal(pointInPolygon(west, poly), false, `${key} ${ford.name} west edge enters deep water at y=${Math.round(sy * scale)}`);
+          assert.equal(pointInPolygon(east, poly), false, `${key} ${ford.name} east edge enters deep water at y=${Math.round(sy * scale)}`);
+        }
+      }
+    }
+  }
+});

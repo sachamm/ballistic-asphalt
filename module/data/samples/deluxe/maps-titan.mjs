@@ -204,8 +204,8 @@ polyRegion(riverlands, "East river deep channel", [
 rectRegion(riverlands, "North gravel trail", 0, 720, W, 380, {kind: "gravel"}, "#a8a29e");
 rectRegion(riverlands, "Center gravel ridge", 2160, 3000, 2080, 400, {kind: "gravel"}, "#a8a29e");
 rectRegion(riverlands, "South gravel trail", 0, 5300, W, 380, {kind: "gravel"}, "#a8a29e");
-rectRegion(riverlands, "West shallow ford", 1500, 2980, 660, 440, {kind: "water", depthFeet: 1}, "#38bdf8");
-rectRegion(riverlands, "East shallow ford", 4240, 2980, 660, 440, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(riverlands, "West shallow ford", 1440, 2980, 720, 440, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(riverlands, "East shallow ford", 4240, 2980, 720, 440, {kind: "water", depthFeet: 1}, "#38bdf8");
 solidRect(riverlands, "North outpost bunker", 2880, 2120, 640, 420, {...heavy, dp: 45, heightFeet: 18}, "#5c6066", 20);
 solidRect(riverlands, "South outpost bunker", 2880, 3860, 640, 420, {...heavy, dp: 45, heightFeet: 18}, "#5c6066", 20);
 rectRegion(riverlands, "NW boulder rubble", 2180, 1520, 580, 420, {kind: "rubble"}, "#78716c");
@@ -220,7 +220,7 @@ riverlands.spawns = [
   {id: "sw-2", x: 640, y: 5420, rotation: 90},
   {id: "se-2", x: 5760, y: 5420, rotation: 270}
 ];
-riverlands.summary = "Wide curved deep rivers encircle a sprawling central frontier island linked by twin shallow cobblestone fords, dry gravel dikes, and fortified outpost bunkers.";
+riverlands.summary = "Wide curved deep rivers flank a sprawling central frontier island linked by twin shallow cobblestone fords, dry gravel dikes, and fortified outpost bunkers.";
 riverlands.scenario = {
   brief: "Eight off-road scouts and hovercraft fight over two concrete relay bunkers perched on the central island.",
   objectives: [

@@ -758,6 +758,17 @@ test("incremental world refresh assigns canonical MAP_SIZE_ORDER sort keys for n
       .sort((a, b) => a.sort - b.sort);
     assert.deepEqual(allSizeFolders.map(f => f.name), MAP_SIZE_ORDER.map(mapSizeFolderName));
     assert.deepEqual(allSizeFolders.map(f => f.sort), [10000, 20000, 30000, 40000, 50000, 60000, 70000, 80000]);
+    const megaScene = mock.scenes.find(s => s.flags?.["ballistic-asphalt"]?.sampleKey === "m-off-timber-gorge");
+    assert.ok(megaScene, "mega scene must be seeded");
+    assert.equal(megaScene.grid.size, 50);
+    assert.equal(megaScene.grid.style, "quarterInch");
+    delete megaScene.flags["ballistic-asphalt"].quarterInchGridMigrated;
+    megaScene.grid = {type: 1, size: 50, distance: 15, units: "ft", style: "solidLines", color: "#000000", alpha: 0.2, thickness: 1};
+    const migrated = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
+    assert.equal(migrated.scenesUpgraded, 1);
+    assert.equal(megaScene.grid.size, 50);
+    assert.equal(megaScene.grid.style, "quarterInch");
+    assert.equal(megaScene.flags["ballistic-asphalt"].quarterInchGridMigrated, true);
   } finally {
     globalThis.ui = prevUi;
     mock.restore();
