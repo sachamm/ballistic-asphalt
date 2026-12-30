@@ -3,6 +3,7 @@ import {requireCraftFit} from "../rules/craft-equipment.mjs";
 import {createPractice,restorePractice} from "./practice.mjs";
 import {createOwnedDriverAsset,deployOwnedToken,registerPlayerCreation} from "./owned-assets.mjs";
 import {installDriverPreset,reconcileDriverOperation} from "./driver-install.mjs";
+import {startWithWorkshop,vehicleWorkshop,WORKSHOP_ACTIONS} from "./workshop.mjs";
 import {blockingReceipt,clearForChange,operationBlocks} from "./operation-receipts.mjs";
 import {seatRefusal,seatsOf} from "./seat-guard.mjs";
 import {checkSeatPlan,recoverDeletedDriver,repairRoster,swapSeats} from "./driver-roster.mjs";
@@ -710,7 +711,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
+const GM_QUERY_ACTIONS=new Set([...WORKSHOP_ACTIONS,"scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -4626,7 +4627,10 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(action==="roadFork")return roadForkCommand(lead,payload,{roll});
     return dropPursuitDebris(lead,payload,state,{counter:record=>tokenFor(record,payload.tokenUuid,user),tokenPose});
   }
-  if(action==="start") return startEncounter(user);
+  if(action==="start") {
+    requireGM(user);
+    return startWithWorkshop(current.active?[]:startCandidateActors(),()=>startEncounter(user));
+  }
   if(action==="practice"){requireGM(user);if(encounter().active)throw new Error("End the encounter before creating a practice scene.");return createPractice(payload,{build:actor=>buildVehicle(actor,encounter()),ruleset:worldRuleset()});}
   if(action==="restorePractice"){requireGM(user);return restorePractice(payload,encounter());}
   if(action==="createOwnedDriverAsset")return createOwnedDriverAsset(payload,user);
@@ -4654,6 +4658,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(current.active)authorizeGuidance(actor,user);
   }
   // Personal equipment, counters and rosters: a Driver's commands come before the vehicle-only owned() check below.
+  if(WORKSHOP_ACTIONS.includes(action)||actor?.type==="vehicle"&&["installCataloguePreset","reconcileInstall"].includes(action))
+    return vehicleWorkshop(actor,action,payload,current,user,{designFor});
   if(action==="installCataloguePreset")return installDriverPreset(actor,payload,current,user,{postCard:postWorkshopCard});
   if(action==="reconcileInstall")return reconcileDriverOperation(actor,payload,current,user,{postCard:postWorkshopCard});
   if(action==="deployOwnedToken")return deployOwnedToken(actor,payload,current,user);
@@ -4806,7 +4812,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     await refreshHandlingEquipment(actor);
     return [`${actor.name}: ${conditions.surface}, ${conditions.weather}, ${conditions.bank}; handling class ${actor.system.handlingClass}.`,...straddleNotes].join(" ");
   }
-  if(action==="build") return buildVehicle(actor,state);
+  if(action==="build") {await clearForChange(actor);return buildVehicle(actor,state);}
   if(action==="assignAiming")return assignAiming(actor,payload,state);
   if(action==="configureSeat")return configureSeat(actor,payload,state);
   if(action==="feedElectronics")return feedElectronics(actor,payload,state);

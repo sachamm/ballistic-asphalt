@@ -73,7 +73,7 @@ export function blueprintFamily(body) {
   return "car";
 }
 
-function activeFacingsFor(design) {
+export function activeFacingsFor(design) {
   const body=design.body??"midsize";
   if(vehicleFamily(body)==="cycle")return ["front","rear"];
   if(isTruckCab(body))return [...CAB_FACINGS,...bedArmorPlaces(design.bed)];
@@ -160,7 +160,7 @@ function itemSummary(item,{kind="interior",allItems=[]}={}) {
   return {id:itemId(item),name:String(item?.name??""),type:item?.type??"component",kind:String(data.kind??""),mount:String(data.mount??"front"),spaces:destinationSpaceUsage(item,kind,{allItems}),weight:(Number(data.weight??0)||0)*qty,hostAttachments:hostAttachmentsFor(item)};
 }
 
-function projectCandidateForPool(pool,candidate) {
+export function projectCandidateForPool(pool,candidate) {
   const raw=candidate?.system??candidate??{},loc=raw.location==="cargo"?"equipment":(raw.location??"equipment");
   const base={...raw,location:loc,podSide:"",wingSide:"",onSidecar:false};
   const patch=pool.kind==="cargo"?{location:"cargo"}

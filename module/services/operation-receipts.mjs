@@ -8,6 +8,7 @@
 // Everything here runs on the active GM's client, inside the one GM queue (services/gameplay.mjs serialGM).
 import {confirmedWrite} from "./evening-out.mjs";
 import {failureText} from "./gm-notice.mjs";
+import {resizeVehicleCounters,vehicleCountersMatch} from "./counters.mjs";
 
 const ID="ballistic-asphalt",PATH=`flags.${ID}.operations`;
 export const RECEIPT_VERSION=1;
@@ -63,15 +64,22 @@ const open=receipt=>["applying","partial"].includes(receipt.status);
 // --- Steps -------------------------------------------------------------------------------------------------------------
 // {id, label, kind:"create", items:[{_id, name, type, system, ...}]}
 // {id, label, kind:"update", fields:[{path, before, after}], items:[{_id, fields:[{path, before, after}]}]}
+// {id, label, kind:"counters", body} follows the body update and derives geometry from each current grid.
 const read=(document,path)=>path.split(".").reduce((value,key)=>value?.[key],document);
 const holds=(document,fields,side)=>Boolean(document)&&(fields??[]).every(field=>same(read(document,field.path)??"",field[side]??""));
 const updated=(step,actor,side)=>holds(actor,step.fields,side)&&(step.items??[]).every(row=>holds(actor.items.get(row._id),row.fields,side));
 const created=(step,actor)=>step.items.filter(item=>actor.items.get(item._id));
-export const stepApplied=(step,actor)=>step.kind==="create"?created(step,actor).length===step.items.length:updated(step,actor,"after");
-export const stepUntouched=(step,actor)=>step.kind==="create"?created(step,actor).length===0:updated(step,actor,"before");
+export const stepApplied=(step,actor)=>step.kind==="counters"?vehicleCountersMatch(actor,step.body):
+  step.kind==="create"?created(step,actor).length===step.items.length:updated(step,actor,"after");
+export const stepUntouched=(step,actor)=>step.kind==="counters"?actor.system.design.body!==step.body:
+  step.kind==="create"?created(step,actor).length===0:updated(step,actor,"before");
 function runStep(step,actor) {
+  if(step.kind==="counters"){
+    if(actor.system.design.body!==step.body)throw new Error(VERSION_CHANGED);
+    return resizeVehicleCounters(actor);
+  }
   if(step.kind==="create")return actor.createEmbeddedDocuments("Item",structuredClone(step.items.filter(item=>!actor.items.get(item._id))),{keepId:true});
-  const values=fields=>Object.fromEntries(fields.map(field=>[field.path,structuredClone(field.after)]));
+  const values=fields=>Object.fromEntries(fields.map(field=>[field.path,field.replace?replace(structuredClone(field.after)):structuredClone(field.after)]));
   return actor.update({...values(step.fields??[]),...(step.items?.length?{items:step.items.map(row=>({_id:row._id,...values(row.fields)}))}:{})});
 }
 
@@ -105,7 +113,7 @@ async function save(actor,receipt) {
 }
 // A finished receipt keeps its identity and result; the step data is no longer needed.
 function closed(receipt,status,result) {
-  const {steps,...rest}=receipt;
+  const {steps,recovery,...rest}=receipt;
   return {...rest,status,steps:steps.map(({id,label})=>({id,label})),result:JSON.parse(JSON.stringify(result))};
 }
 async function prune(actor) {
@@ -136,10 +144,10 @@ export async function settleReceipts(actor) {
 }
 
 // The public card of a change, kept with its receipt so a repeated request names it instead of posting another.
-export async function recordReceiptMessage(actor,operationId,messageId) {
+export async function recordReceiptMessage(actor,operationId,messageId,cardStatus) {
   const receipt=messageId?receiptOf(actor,operationId):null;
   if(!receipt)return;
-  const saved=await save(actor,{...receipt,messageId});
+  const saved=await save(actor,{...receipt,messageId,...(cardStatus?{cardStatus}:{})});
   if(!saved.saved)console.warn("ballistic-asphalt | a receipt's card was not recorded",operationId,saved.error);
 }
 const cardOf=receipt=>receipt.messageId?{messageId:receipt.messageId}:{};
@@ -173,12 +181,14 @@ export async function runOperation(actor,operation) {
   if(earlier)return earlier;
   await clearForChange(actor);
   if(baseActorVersion!==undefined&&baseActorVersion!==actorVersion(actor))throw new Error(VERSION_CHANGED);
-  const {steps,label,text}=await operation.prepare();
+  const {steps,label,text,recovery,card}=await operation.prepare();
   const base=actorVersion(actor);
+  if(recovery&&base!==baseActorVersion)throw new Error(VERSION_CHANGED);
   const receipt=JSON.parse(JSON.stringify({version:RECEIPT_VERSION,operationId,targetActorUuid:actor.uuid,action,label,text,
-    requester:requester?.id??"",proposal:proposalDigest(proposal),baseActorVersion:base,at:Date.now(),status:"applying",steps}));
+    requester:requester?.id??"",proposal:proposalDigest(proposal),baseActorVersion:base,at:Date.now(),status:"applying",steps,recovery,card}));
   const opened=await save(actor,receipt);
   if(!opened.saved)throw Object.assign(new Error(`${actor.name}: the record of this change could not be saved (${opened.error?failureText(opened.error):"the update was refused"}); nothing changed.`),{publicMessage:`${actor.name}: the record of this change could not be saved; nothing changed.`});
+  if(recovery&&actorVersion(actor)!==base)return finish(actor,receipt,"refused",done(actor,VERSION_CHANGED));
   const stopped=await applySteps(actor,receipt);
   if(!stopped)return finish(actor,receipt,"complete",done(actor,text));
   const failure=stopped.failure,publicReason="the GM has the reason";

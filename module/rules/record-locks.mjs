@@ -77,9 +77,9 @@ export const ITEM_STAT_FIELDS=["power.value","power.max","plantType","feedsElect
 // a non-recursive update replaces system outright.
 const plain=value=>value&&typeof value==="object"&&!Array.isArray(value)&&[Object.prototype,null].includes(Object.getPrototypeOf(value));
 const bare=key=>String(key).split(".").map(part=>part.replace(/^(==|-=)/,"")).join(".");
-export function changedSystemPaths(changes,options={}) {
+export function changedSystemPaths(changes,options={},root="system") {
   const out=[];
-  const add=segments=>{if(segments[0]==="system")out.push(segments.slice(1).join("."));};
+  const add=segments=>{if(segments[0]===root)out.push(segments.slice(1).join("."));};
   const walk=(value,segments)=>{
     if(plain(value)&&Object.keys(value).length){for(const [key,child] of Object.entries(value))walk(child,extend(segments,key));}
     else add(segments);
@@ -91,7 +91,7 @@ export function changedSystemPaths(changes,options={}) {
   };
   for(const [key,value] of Object.entries(changes??{})) {
     const segments=extend([],key);
-    if(options?.recursive===false&&segments[0]==="system")add(["system"]);
+    if(options?.recursive===false&&segments[0]===root)add([root]);
     walk(value,segments);
   }
   return [...new Set(out)];
@@ -131,6 +131,9 @@ export function vehicleUpdateRefusal(actor,changes,user,options={}) {
     if(nextWheels!==undefined&&!isWaterBody(nextBody)&&!isHoverBody(nextBody)&&!isHelicopterBody(nextBody)&&Number(nextWheels)<2)return LAND_WHEELS_MIN;
   }
   if(user?.isGM)return null;
+  const flagPaths=changedSystemPaths(changes,options,"flags");
+  if(touches(flagPaths,["ballistic-asphalt.operations","ballistic-asphalt.workshopOpen"]))
+    return "Only the GM changes Workshop access and operation receipts.";
   const paths=changedSystemPaths(changes,options);
   const keptService=serviceUnchanged(actor,changes,options);
   if(!keptService&&touches(paths,["service"]))return LOCKED_SERVICE;
