@@ -9,6 +9,11 @@ import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
 import {INSTALLABLE_PRESETS} from "../../module/data/equipment.mjs";
 import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
+import {blueprintPublicView,blueprintView} from "../../module/sheets/view-models/blueprint-view-vm.mjs";
+import {buildPublicVehicleVM} from "../../module/sheets/view-models/public-vehicle-vm.mjs";
+import {buildVehicleSchematicVM} from "../../module/sheets/view-models/vehicle-schematic-vm.mjs";
+import {arcInsetSvg,wireframeFittings} from "../../module/sheets/blueprint-svg.mjs";
+import {effectiveWorkshopAccess} from "../../module/services/workshop-access.mjs";
 import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-hub-vm.mjs";
 import {practiceArena} from "../../module/sheets/view-models/practice-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
@@ -176,6 +181,27 @@ const vehicleCatalogue=(name,target)=>catalogue({name,target,targetType:"vehicle
 const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue-${name}.hbs`),partsClasses:"ba-catalogue",classes:"ballistic-asphalt",form:false,hostSized:true,title:"Equipment Catalogue"};
 const queued=(label,status,text="")=>({operationId:label,label,status,text});
 
+// The Vehicle Blueprint draws its own view models over a synthetic vehicle.
+const BLUEPRINT={partsClasses:"ba-blueprint",classes:"sheet ballistic-asphalt ba-blueprint-window",form:false,width:1000,title:"Synthetic vehicle"};
+const part=(id,name,type,system)=>({id,name,type,system:{location:"equipment",mount:"front",spaces:0,weight:0,durability:{value:2,max:2},...system}});
+const BLUEPRINT_ITEMS=[part("gun","Synthetic turret gun with a fairly long name","weapon",{kind:"machineGun",mount:"turret",spaces:1,weight:150,toHit:7,damage:"1d6",ammunition:{value:12,max:20},weaponCover:"component"}),
+  part("tube","Synthetic tube","weapon",{kind:"rocket",spaces:1/3,weight:50}),part("half","Synthetic half-space launcher","weapon",{kind:"rocket",spaces:0.5,weight:50}),
+  part("turret","Synthetic turret","component",{kind:"turret",mount:"turret",capacity:2,weight:200}),part("fake","Synthetic imitation port","component",{kind:"fakeWeapon",mount:"rear",portClass:"rocket"}),
+  part("plate","Synthetic plate","component",{kind:"decoyRamplate"}),part("radio","Synthetic radio with a fairly long name","component",{kind:"radio"})];
+const POINTS=Object.fromEntries(["front","rear","left","right","top","underbody","cabBack","leftBack","rightBack","topBack","underbodyBack"].map((face,index)=>[face,{value:[10,5,2,0][index%4],max:10,metal:index%2,metalMax:index%2*2}]));
+const STOCK={stockId:"stock1",facing:"front",layer:"plastic",remainingPoints:7,totalPoints:10,purchaseCost:140};
+const ARC={arcs:[[-12,-12,0,0,12,-12,0,-16]],blocked:[[-6,10,0,0,6,10]],zone:null,length:1,width:0.5};
+const vehicle=design=>({name:LONG_NAME,system:{initialized:true,design:{body:"midsize",crew:1,...design},armor:POINTS,sidecarArmor:design.sidecar?POINTS:{},bedBoxArmor:design.bedBox?POINTS:{},crew:[{actorId:"p1",role:"driver"}]}});
+const plainJson=value=>JSON.parse(JSON.stringify(value));
+const blueprint=({name,design={},selected=null,gm=true,active=false,clear=false,policy="theatre-of-mind",status="",failed=false})=>()=>{
+  const record=vehicle(design),vm=buildVehicleSchematicVM({vehicle:record,items:BLUEPRINT_ITEMS});
+  return plainJson({view:blueprintView({t,sheetId:id(name),name:LONG_NAME,bodyName:"Synthetic body",vm,items:BLUEPRINT_ITEMS,selected,arc:selected?.kind==="item"?{svg:arcInsetSvg(ARC),text:LONG}:null,fittings:wireframeFittings({vehicle:record,items:BLUEPRINT_ITEMS}),crewName:()=>"Synthetic driver",
+    access:effectiveWorkshopAccess({policy,initialized:true,encounterActive:active,role:{isGM:gm},ownership:"OWNER"}),workshopOpen:false,gm,encounterActive:active,initialized:true,
+    paid:{stock:[STOCK],log:[{operation:"installArmor",success:true,appliedPoints:3,total:9,threshold:7,minutes:60}],mechanics:[{id:"p1",name:"Synthetic mechanic with a long name"}],mechanic:"p1",tools:"basic",refusal:active?"Armor is fitted between encounters.":""},
+    clear:clear?{entry:STOCK}:null,deploy:{refusal:active?"Place counters between encounters.":""},busy:false,status,failed})});
+};
+const exterior=({name,near=false})=>()=>plainJson({view:blueprintPublicView({t,sheetId:id(name),bodyName:"Synthetic body",vm:buildPublicVehicleVM({vehicle:vehicle({}),items:BLUEPRINT_ITEMS,state:{known:{}},seesDecoysOverride:near})})});
+
 // The Driver Hub draws its own team view over the Driver contexts of fixtures.mjs.
 const HUB={parts:["head","team","gear","health","notes"].map(name=>`driver-hub-${name}.hbs`),partsClasses:"ba-driver-hub",classes:"sheet ballistic-asphalt record-sheet ba-driver-hub-window",form:true,width:820,title:"Synthetic driver"};
 const LONG_NAME="Synthetic roadster with a fairly long name";
@@ -203,6 +229,11 @@ const practice=({name,pending=false,status="",error="",arena=null})=>{
 };
 
 export const WINDOWS={
+  "vehicle blueprint: view":{...BLUEPRINT,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-view",selected:{kind:"item",id:"gun"}})},
+  "vehicle blueprint: view, clearing a paid record, narrow":{...BLUEPRINT,width:420,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-narrow",design:{body:"cabOverEngine",bed:"open",bedBox:true},selected:{kind:"facing",key:"bedBox:front"},clear:true,policy:"campaign-locked",failed:true,status:LONG})},
+  "vehicle blueprint: view in an encounter":{...BLUEPRINT,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-encounter",design:{body:"cycleHeavy",sidecar:"heavySidecar"},gm:false,active:true})},
+  "vehicle blueprint: public exterior":{...BLUEPRINT,parts:["vehicle-blueprint-public.hbs"],context:exterior({name:"blueprint-public"})},
+  "vehicle blueprint: public exterior beside a decoy, narrow":{...BLUEPRINT,width:320,parts:["vehicle-blueprint-public.hbs"],context:exterior({name:"blueprint-decoy",near:true})},
   "driver hub: team and garage":{...HUB,context:hub({name:"hub-team",tab:"team",from:"character between encounters (GM)"})},
   "driver hub: team and garage, working in an encounter, narrow":{...HUB,width:420,context:hub({name:"hub-locked",tab:"team",from:"character on foot in an encounter (player)",team:{locked:true,busy:true,team:[],garage:[],employer:null,repair:null}})},
   "driver hub: gear":{...HUB,context:hub({name:"hub-gear",tab:"gear",from:"character between encounters (GM)"})},

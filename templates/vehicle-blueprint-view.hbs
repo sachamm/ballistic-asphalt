@@ -1,0 +1,55 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{#*inline "hosts"}}{{#if hosts.length}}<ul class="ba-blueprint__hosts">{{#each hosts}}<li>{{label}} · <span aria-hidden="true">{{text}}</span><span class="ba-sr-only">{{speech}}</span></li>{{/each}}</ul>{{/if}}{{/inline}}
+{{#*inline "facings"}}<ul class="ba-blueprint__rows">{{#each facings}}<li><button type="button" class="ba-btn ba-blueprint__row" id="{{domId}}" data-action="selectFacing" data-facing="{{key}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"><strong>{{label}}</strong><span>{{armor}}{{#if metal}} · {{metal}}{{/if}} · {{stateText}}</span></button></li>{{/each}}</ul>{{/inline}}
+{{#with view}}<section class="ba-blueprint__page" id="{{sheetId}}-view" aria-labelledby="{{sheetId}}-view-heading"{{#if busy}} aria-busy="true"{{/if}}>
+  <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
+  <header class="ba-blueprint__head"><h2 id="{{sheetId}}-view-heading">{{name}}</h2><p>{{summary}}</p>
+    <span class="ba-badge ba-badge--{{workshop.badge}}">{{workshop.text}}</span>
+    <div class="ba-blueprint__actions">
+      {{#if workshop.toggle}}<button type="button" class="ba-btn" id="{{sheetId}}-workshop" data-action="toggleWorkshop" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{workshop.toggle.label}}</button>{{/if}}
+      <button type="button" class="ba-btn" id="{{sheetId}}-catalogue" data-action="openCatalogue" data-keyboard-focus="true">{{localize 'BA.Blueprint.OpenCatalogue'}}</button>
+      <button type="button" class="ba-btn" id="{{sheetId}}-deploy" data-action="deployToken" data-keyboard-focus="true"{{#if deploy.refusal}} aria-describedby="{{sheetId}}-deploy-why"{{/if}}{{#unless deploy.ready}} disabled{{else}}{{#if busy}} disabled{{/if}}{{/unless}}>{{localize 'BA.Blueprint.Deploy.Button'}}</button>
+    </div>
+    {{#if workshop.reason}}<p>{{workshop.reason}}</p>{{/if}}{{#if deploy.refusal}}<p id="{{sheetId}}-deploy-why">{{deploy.refusal}}</p>{{/if}}
+    {{#if status}}<p class="{{#if failed}}ba-danger{{/if}}" data-blueprint-status>{{status}}</p>{{/if}}
+  </header>
+  <div class="ba-blueprint__layout">
+    <div class="ba-blueprint__visual">{{{svg}}}
+      <h3>{{localize 'BA.Blueprint.Armor.Heading'}}</h3>{{> facings}}
+      {{#each boards}}<section class="ba-blueprint__board" aria-labelledby="{{headingId}}"><h3 id="{{headingId}}">{{heading}}</h3><p>{{note}}</p>{{> facings}}</section>{{/each}}
+      {{#if notes.length}}<ul class="ba-blueprint__plain">{{#each notes}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+      <dl class="ba-blueprint__facts">{{#each totals}}<div><dt>{{label}}</dt><dd>{{value}}</dd></div>{{/each}}</dl>
+      {{#if errors.length}}<h3>{{localize 'BA.Blueprint.Errors'}}</h3><ul class="ba-blueprint__plain ba-danger">{{#each errors}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+    </div>
+    <div class="ba-blueprint__bays">
+      <section class="ba-blueprint__bay ba-blueprint__inspector" aria-labelledby="{{sheetId}}-inspector"><h3 id="{{sheetId}}-inspector">{{localize 'BA.Blueprint.Inspector.Heading'}}</h3>
+        {{#with inspector}}<h4 data-inspector-heading>{{heading}}</h4>
+        <div class="ba-blueprint__detail"><dl class="ba-blueprint__facts">{{#each facts}}<div><dt>{{label}}</dt><dd>{{value}}</dd></div>{{/each}}</dl>{{#if arc.svg}}{{{arc.svg}}}{{/if}}</div>
+        {{> hosts}}{{#if arc}}<p>{{arc.text}}</p>{{/if}}
+        {{#if itemId}}<button type="button" class="ba-btn" id="{{openId}}" data-action="openItem" data-item-id="{{itemId}}" data-keyboard-focus="true">{{localize 'BA.Blueprint.Inspector.Open'}}</button>{{/if}}
+        {{else}}<p>{{localize 'BA.Blueprint.Inspector.Empty'}}</p>{{/with}}</section>
+      {{#each bays}}<section class="ba-blueprint__bay" data-destination-id="{{key}}" aria-labelledby="{{headingId}}"><h3 id="{{headingId}}">{{label}}</h3>
+        <p><span{{#if speech}} aria-hidden="true"{{/if}}>{{text}}</span>{{#if speech}}<span class="ba-sr-only">{{speech}}</span>{{/if}}{{#if over}} <span class="ba-badge ba-badge--crit">{{over}}</span>{{/if}}</p>
+        {{#if bar}}<div class="ba-slot-track" aria-hidden="true">{{#each bar.segments}}<span class="ba-slot-fill{{#if builtIn}} ba-slot-fill--built-in{{/if}}{{#if over}} ba-slot-over{{/if}}" style="flex-grow: {{grow}}">{{label}}{{#if ticks.length}}<span class="ba-slot-ticks">{{#each ticks}}<i class="ba-slot-tick"></i>{{/each}}</span>{{/if}}</span>{{/each}}{{#if bar.free}}<span class="ba-slot-free" style="flex-grow: {{bar.free}}"></span>{{/if}}</div>{{/if}}
+        {{#each notes}}<p>{{this}}</p>{{/each}}
+        {{#if items.length}}<ul class="ba-blueprint__rows">{{#each items}}<li><button type="button" class="ba-btn ba-blueprint__row" id="{{domId}}" data-action="selectItem" data-item-id="{{id}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"><strong>{{name}}</strong><span aria-hidden="true">{{text}}</span><span class="ba-sr-only">{{speech}}</span></button>{{> hosts}}</li>{{/each}}</ul>{{/if}}
+      </section>{{/each}}
+      <section class="ba-blueprint__bay" aria-labelledby="{{sheetId}}-rail"><h3 id="{{sheetId}}-rail">{{localize 'BA.Blueprint.Rail.Heading'}}</h3>
+        {{#if rail.length}}<ul class="ba-rail">{{#each rail}}<li><button type="button" class="ba-btn" id="{{domId}}" data-action="selectItem" data-item-id="{{id}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}"><span class="ba-rail__pill" aria-hidden="true">{{badge}}</span>{{name}}</button>{{> hosts}}</li>{{/each}}</ul>{{else}}<p>{{localize 'BA.Blueprint.None'}}</p>{{/if}}</section>
+      {{#if crates}}<section class="ba-blueprint__bay" aria-labelledby="{{sheetId}}-crates"><h3 id="{{sheetId}}-crates">{{localize 'BA.Blueprint.Crate.Heading'}}</h3>
+        <ol class="ba-blueprint__rows">{{#each crates}}<li class="ba-crate">{{#unless @first}}<span class="ba-crate__arrow" aria-hidden="true">▼</span>{{/unless}}<strong>{{label}}</strong>{{#if locked}}<span class="ba-badge ba-badge--info">{{localize 'BA.Blueprint.Crate.Locked'}}</span>{{/if}}{{#each items}}<span>{{name}}</span>{{/each}}</li>{{/each}}</ol></section>{{/if}}
+      <section class="ba-blueprint__bay" aria-labelledby="{{sheetId}}-paid"><h3 id="{{sheetId}}-paid">{{localize 'BA.Blueprint.Paid.Heading'}}</h3>
+        {{#if paid}}{{#with paid}}
+        {{#if refusal}}<p id="{{../sheetId}}-paid-why">{{refusal}}</p>{{/if}}{{#if noMechanic}}<p>{{localize 'BA.Blueprint.Paid.NoMechanic'}}</p>{{/if}}
+        <div class="ba-blueprint__actions"><label for="{{mechanicId}}">{{localize 'BA.Blueprint.Paid.Mechanic'}}</label><select class="ba-field" id="{{mechanicId}}" data-paid-choice="mechanic" data-keyboard-focus="true">{{#each mechanics}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
+          <label for="{{toolsId}}">{{localize 'BA.Blueprint.Paid.Tools'}}</label><select class="ba-field" id="{{toolsId}}" data-paid-choice="tools" data-keyboard-focus="true">{{#each tools}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select></div>
+        <ul class="ba-blueprint__plain">{{#each rows}}<li>{{text}}<div class="ba-blueprint__actions"><button type="button" class="ba-btn" id="{{installId}}" data-action="installArmor" data-stock="{{stock}}" data-keyboard-focus="true"{{#if ../refusal}} aria-describedby="{{../../sheetId}}-paid-why"{{/if}}{{#unless ../mayInstall}} disabled{{else}}{{#if ../../busy}} disabled{{/if}}{{/unless}}>{{localize 'BA.Blueprint.Paid.Install'}}</button>
+          {{#if mayClear}}<button type="button" class="ba-btn" id="{{clearId}}" data-action="previewClearArmor" data-stock="{{stock}}" data-keyboard-focus="true"{{#if ../../busy}} disabled{{/if}}>{{localize 'BA.Blueprint.Paid.Clear'}}</button>{{/if}}</div></li>{{else}}<li>{{localize 'BA.Blueprint.Paid.None'}}</li>{{/each}}</ul>
+        {{#if clear}}<div class="ba-blueprint__confirm" role="group" aria-labelledby="{{clear.headingId}}"><h4 id="{{clear.headingId}}">{{localize 'BA.Blueprint.Paid.ClearHeading'}}</h4><p>{{clear.text}}</p><p>{{localize 'BA.Blueprint.Paid.ClearNote'}}</p>
+          <div class="ba-blueprint__actions"><button type="button" class="ba-btn" id="{{clear.confirmId}}" data-action="confirmClearArmor" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Blueprint.Paid.ClearConfirm'}}</button><button type="button" class="ba-btn" data-action="cancelClearArmor" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Blueprint.Paid.ClearCancel'}}</button></div></div>{{/if}}
+        {{#if attempts.length}}<h4>{{localize 'BA.Blueprint.Paid.Attempts'}}</h4><ul class="ba-blueprint__plain">{{#each attempts}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+        {{/with}}{{else}}<p>{{localize 'BA.Blueprint.Paid.NotBuilt'}}</p>{{/if}}</section>
+    </div>
+  </div>
+</section>{{/with}}

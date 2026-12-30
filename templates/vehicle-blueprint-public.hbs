@@ -1,0 +1,19 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{#with view}}<section class="ba-blueprint__page" id="{{sheetId}}-public" role="region" tabindex="0" data-keyboard-focus="true" aria-labelledby="{{sheetId}}-public-heading">
+  <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
+  <header class="ba-blueprint__head"><h2 id="{{sheetId}}-public-heading">{{name}}</h2><p>{{summary}}</p>{{#if destroyed}}<span class="ba-badge ba-badge--crit">{{localize 'BA.Hub.Garage.Destroyed'}}</span>{{/if}}</header>
+  <div class="ba-blueprint__layout">
+    <div class="ba-blueprint__visual">{{{svg}}}
+      <h3>{{localize 'BA.Blueprint.Public.Places'}}</h3><ul class="ba-blueprint__plain">{{#each places}}<li>{{this}}</li>{{/each}}{{#each extras}}<li>{{this}}</li>{{/each}}</ul></div>
+    <div class="ba-blueprint__bays">
+      <p>{{localize 'BA.Blueprint.Public.Note'}}</p>
+      <section class="ba-blueprint__bay" aria-labelledby="{{sheetId}}-ports"><h3 id="{{sheetId}}-ports">{{localize 'BA.Blueprint.Public.Ports'}}</h3>
+        <ul class="ba-blueprint__plain">{{#each ports}}<li>{{name}}, {{place}}{{#if decoy}} <span class="ba-badge ba-badge--info">{{localize 'BA.Blueprint.Public.Decoy'}}</span>{{/if}}</li>{{else}}<li>{{localize 'BA.Blueprint.None'}}</li>{{/each}}</ul></section>
+      <section class="ba-blueprint__bay" aria-labelledby="{{sheetId}}-fittings"><h3 id="{{sheetId}}-fittings">{{localize 'BA.Blueprint.Public.Fittings'}}</h3>
+        <ul class="ba-blueprint__plain">{{#each fittings}}<li>{{name}}{{#if note}} ({{note}}){{/if}}</li>{{else}}<li>{{localize 'BA.Blueprint.None'}}</li>{{/each}}</ul></section>
+      <section class="ba-blueprint__bay" aria-labelledby="{{sheetId}}-known"><h3 id="{{sheetId}}-known">{{localize 'BA.Blueprint.Public.Known'}}</h3>
+        <ul class="ba-blueprint__plain">{{#each known}}<li>{{this}}</li>{{else}}<li>{{localize 'BA.Blueprint.None'}}</li>{{/each}}</ul></section>
+    </div>
+  </div>
+</section>{{/with}}
