@@ -8,7 +8,7 @@ import {BOAT_HULLS, WATERCRAFT_FRAMES, BOAT_PRESETS, boatBodyRow, watercraftBody
 import {bodyFacings} from "../module/rules/armor-locations.mjs";
 import {LAND_WHEELS_MIN, vehicleUpdateRefusal} from "../module/rules/record-locks.mjs";
 import {recordBoatMove} from "../module/services/boats.mjs";
-import {resetGameplay, driver, vehicle, command, token, setRuleset} from "./support/gameplay-fixture.mjs";
+import {resetGameplay, driver, vehicle, command, token, setRuleset, phases, gun, scene} from "./support/gameplay-fixture.mjs";
 import {encounter} from "../module/services/gameplay.mjs";
 
 for (const body of Object.keys(BOAT_HULLS)) BODIES[body] = boatBodyRow(body);
@@ -368,4 +368,63 @@ test("swamping to a stop saves the braking phase and the new flooding together",
   assert.equal(craft.system.turnState.boat.waterSpaces, 3);
   assert.equal(craft.system.turnState.stopStamp, 5);
   assert.equal(craft.system.turnState.crash ?? null, null);
+});
+
+test("minor swamping at 10 mph starts the stationary turn needed to reverse", async () => {
+  const {craft} = await makeBoat();
+  await command("build", craft);
+  craft.system.speed = 10;
+  await command("start", craft);
+  assert.match(await command("boatCrash", craft, {difficulty: 3}), /minorSwamping/);
+  assert.equal(craft.system.speed, 0);
+  await assert.rejects(command("speed", craft, {speed: -5}), /stop|stationary/i);
+  await phases(5);
+  assert.equal(craft.system.turnState.stoppedTurn, true);
+  await command("speed", craft, {speed: -5});
+  assert.equal(craft.system.speed, -5);
+});
+
+test("a non-braking loss that swamps the boat to a stop records the phase", async () => {
+  const {craft} = await makeBoat();
+  await command("start", craft);
+  craft.system.speed = 30;
+  craft.system.handling = -6;
+  assert.match(await command("hazard", craft, {difficulty: 6}), /majorSwamping/);
+  assert.equal(craft.system.speed, 0);
+  assert.equal(craft.system.turnState.stopStamp, 5);
+});
+
+for (const [difficulty, penalty] of [[2, -3], [5, -6], [10, null]]) {
+  test("a Table 5 loss at D" + difficulty + " enforces its aimed fire restriction", async () => {
+    const {pilot, craft} = await makeBoat("Firer", {speed: 40});
+    const other = driver("Target pilot"), target = vehicle("Target", other);
+    game.actors.push(other, target);
+    const weapon = await gun(craft);
+    canvas.scene = scene;
+    token(craft, 500, 500, 0);
+    const counter = token(target, 500, 100, 180);
+    await command("start");
+    craft.system.handling = -6;
+    await command("hazard", craft, {difficulty});
+    await command("skipMovement", craft);
+    const fire = () => command("attack", craft, {itemId: weapon.id, person: pilot.id, targetUuid: counter.uuid, side: "front"});
+    if (penalty === null) await assert.rejects(fire(), /crash prevents aimed fire/);
+    else assert.match(await fire(), new RegExp('"other":' + penalty + '(,|})'));
+    assert.equal(craft.system.turnState.firePenalty, penalty);
+    assert.equal(craft.system.turnState.crash ?? null, null);
+  });
+}
+
+test("manual Table 5 preserves the stricter firing restriction until turn end", async () => {
+  const {craft} = await makeBoat("Firer", {speed: 40});
+  await command("start", craft);
+  await command("boatCrash", craft, {difficulty: 5});
+  assert.equal(craft.system.turnState.firePenalty, -6);
+  await command("boatCrash", craft, {difficulty: 3});
+  assert.equal(craft.system.turnState.firePenalty, -6);
+  await command("boatCrash", craft, {modifier: 10});
+  await command("boatCrash", craft, {difficulty: 1});
+  assert.equal(craft.system.turnState.firePenalty, null);
+  await phases(5);
+  assert.equal(craft.system.turnState.firePenalty, 0);
 });

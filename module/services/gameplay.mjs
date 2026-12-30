@@ -2526,7 +2526,7 @@ const trailerFollowDeps=state=>({
   travelContacts:(trailer,trToken,path,outcome)=>travelContacts(trailer,trToken,{ground:path},state,outcome,{})
 });
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,brakingSpeed=null,onSpill=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,brakingSpeed=null,onSpill=null,onBoatCrash=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -2575,13 +2575,11 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   if(also) {
     const more=also(),items=[...(update.items??[]),...(more.items??[])];
     // Table 5 has already reduced the new braking speed in this same write.
-    const navalCrash=braking&&seen.naval&&Object.hasOwn(update,"system.turnState.boat");
-    if(navalCrash) {
-      Object.assign(update,{...more,...update});
-      if(update["system.speed"]===0)update["system.turnState.stopStamp"]=state.turn*turnLength(state)+state.phase-1;
-    } else Object.assign(update,more);
+    if(braking&&outcome.boatCrash)Object.assign(update,{...more,...update});
+    else Object.assign(update,more);
     if(items.length)update.items=items;
   }
+  if(outcome.boatCrash)onBoatCrash?.(outcome.boatCrash);
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
   const rigSpill=!braking&&!aloft&&difficulty>=SEMI_FLATBED_SPILL_DIFFICULTY?await coupledFlatbedSpillCheck(actor,difficulty,roll,{designFor,insideCargo,cargoSpacesOf,itemChange,refreshPerformance:refreshInstalledPerformance}):"";
   const trailerNotes=outcome.crash?.trailerLoose?await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 hitch break",heading:seen.heading,now}):[];
@@ -2641,7 +2639,7 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
     if(forceCrash&&check.success)summary+=forceCrash==="chute"?"; the open chute forces a crash roll":"; tire loss requires a crash result";
     if(seen.naval) {
       const boat=await boatCrashOutcome(seen.naval,dice,{speed:seen.speed,brakingSpeed,difficulty,skill:seen.skill,modifier:crashModifier});
-      return {update:{...update,...boat.update},summary:`${summary}${shockNote}${noise}; ${boat.summary}`,difficulty,crash:null,held:false};
+      return {update:{...update,...boat.update},boatCrash:boat,summary:`${summary}${shockNote}${noise}; ${boat.summary}`,difficulty,crash:null,held:false};
     }
     const skill=seen.skill,resolvedTable=crashTable??(seen.towing?3:table);
     let crash = crashResult({cycle:seen.cycle,...edition(state),table:resolvedTable,dice: (await dice(crashFormula(state))).total,speed: seen.speed,difficulty,skill,modifier:(aloft?0:terrainCrashModifier(conditions,edition(state)))+crashModifier});
@@ -8276,6 +8274,8 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
 // The optional concussion roll for one vehicle's people, from how much its speed changed.
 const ramConcussionFor=async(vehicle,change,state)=>({...await rollRamConcussion({state,vehicle,people:occupants(vehicle,state),driverId:controllerId(vehicle.system),sidecarRider:sidecarRiderId(vehicle),change,phase:state.phase,roll}),state});
 const collisionFinalSpeed=(speed,result)=>(Math.sign(speed||1)*result)||0;
+// A collision may stop the craft or leave it slower than swamping alone.
+const afterSwamping=(planned,saved)=>(Math.sign(planned)*Math.min(Math.abs(planned),Math.abs(saved)))||0;
 function movementReport(a,b,mover,type,result,over,simultaneous,override=null) {
   const {finish,push}=override??impactMovement(type,result,mover,over);
   const who=mover==="A"?a:b;
@@ -8563,9 +8563,8 @@ async function collide(actor,payload,state,user) {
   const preparedA=over==="A"||shots.length?null:await prepareVehicleDamage(actor,hitA,state);
   const preparedB=over==="B"||shots.length?null:await prepareVehicleDamage(target.actor,hitB,state);
   if(!shots.length)for(const hit of shareHits)await prepareVehicleDamage(flat,hit,state);
-  // Final speeds keep each vehicle's direction sign; computed once for the
-  // update and for any recovery report.
-  const finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
+  // Keep the direction sign for both the update and any recovery report.
+  let finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
   // Final pre-write validation boundary for accepted boundary decisions (UX6-B3):
   // revalidate encounter, phase, ordered token identities, defender authority,
   // current boundary geometry, and revision after async rolls, immediately before
@@ -8612,8 +8611,18 @@ async function collide(actor,payload,state,user) {
     else await damageVehicle(target.actor,hitB,state,preparedB);
     await applyRamConcussion(stunA);await applyRamConcussion(stunB);
     const swipe=selected.type==="sideswipe";
-    if(!(massive.applies&&result.hazardA===0))await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
-    if(!(massive.applies&&result.hazardB===0))await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
+    const controlSpeed=async(vehicle,hazard,heading,token,side,planned)=>{
+      if(massive.applies&&hazard===0)return planned;
+      let speed=planned;
+      await applyControl(vehicle,hazard,2,state,heading,{token,fishtailDirection:swipe?awayFrom(side):null,
+        onBoatCrash:({update,summary})=>{
+          if(update["system.speed"]!==vehicle.system.speed)speed=afterSwamping(planned,update["system.speed"]);
+          flightReports.push(` ${vehicle.name}: ${summary}`);
+        }});
+      return speed;
+    };
+    finalSpeedA=await controlSpeed(actor,result.hazardA,headingA,source,sideA,finalSpeedA);
+    finalSpeedB=await controlSpeed(target.actor,result.hazardB,headingB,target,sideB,finalSpeedB);
     for(const [vehicle,speed,role,counter,shape] of [[actor,finalSpeedA,"A",source,sourceShape],[target.actor,finalSpeedB,"B",target,targetShape]]){
       const drop=collisionDrop(vehicle,counter,shape.scale,state,speed);
       // Foundry can return undefined for an empty diff as well as a
@@ -8970,7 +8979,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
   const prepared=await prepareVehicleDamage(actor,hit,state);
   // The skid slowdown has already been saved. Keep the lower of the two speeds.
-  const finalSpeed=(Math.sign(initialSpeed)*Math.min(Math.abs(savedSpeed),result.finalSpeed))||0;
+  let finalSpeed=(Math.sign(initialSpeed)*Math.min(Math.abs(savedSpeed),result.finalSpeed))||0;
   const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved, so its roll (${impact}) is discarded: the damage, speed and hazard depend on what changed. No collision effects were applied; resolve the collision again.`;
   // Without the retry: used where a collision record may remain, and the
   // appended record status says whether a repeat is refused.
@@ -9139,16 +9148,32 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
       for(const {_id} of changes)items.find(([id])=>id===_id)[1].dropped=true;
       controls.push("vehicle");exact.vehicle=canonical([system,items]);
     };
-    await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:moving.impactSpeed,onSpill,...(moving.surface?{surface:moving.surface}:{})}),exact);
+    // Authorize exactly the Table 5 speed and any sinking, alongside the
+    // planned spill. The per-write guard still verifies every named field.
+    const onBoatCrash=({update,summary})=>{
+      controls.push("speed");
+      exact.speed=canonical(update["system.speed"]);
+      if(update["system.destroyed"]) {
+        const [system,items]=JSON.parse(exact.vehicle??expected.vehicle);
+        system.destroyed=true;
+        if(!controls.includes("vehicle"))controls.push("vehicle");
+        exact.vehicle=canonical([system,items]);
+      }
+      hazardReport+=" "+summary;
+    };
+    await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:moving.impactSpeed,onSpill,onBoatCrash,...(moving.surface?{surface:moving.surface}:{})}),exact);
+    // Neither a sideswipe nor a breakthrough restores speed lost to swamping.
+    const afterControl=JSON.parse(expected.speed);
+    finalSpeed=afterSwamping(finalSpeed,afterControl);
     // A sideswipe keeps its speed but can still knock a vehicle off an edge.
     // A stop records its time, as other stops do, so a full stationary turn is
     // recognised later; it also ends any pending T-stop or bootlegger.
     const stopFields=vehicle=>finalSpeed!==0?{}:{"system.turnState.stopStamp":state.turn*turnLength(state)+state.phase-1,"system.turnState.stoppedTurn":false,...(vehicle.system.turnState?.special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
     const drop=collisionDrop(actor,source,shape.scale,state,finalSpeed);
     if(drop?.report)moving.dropReport=drop.report;
-    const step=finalSpeed===savedSpeed?"the edge fall was saved":"the final speed was written";
-    if(finalSpeed!==savedSpeed||drop?.record)await commit(step,["speed","handling"],async vehicle=>{
-      const patch=finalSpeed===savedSpeed?{}:{"system.speed":finalSpeed,...stopFields(vehicle)};
+    const step=finalSpeed===afterControl?"the edge fall was saved":"the final speed was written";
+    if(finalSpeed!==afterControl||drop?.record)await commit(step,["speed","handling"],async vehicle=>{
+      const patch=finalSpeed===afterControl?{}:{"system.speed":finalSpeed,...stopFields(vehicle)};
       if(drop?.record){moving.dropReport=await saveCollisionDrop(vehicle,source,drop.record,patch);moving.dropped=true;}
       else await vehicle.update(patch);
     },{speed:canonical(finalSpeed)});

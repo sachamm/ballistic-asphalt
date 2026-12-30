@@ -147,6 +147,9 @@ export function boatCrashFacts(actor, state, designFor) {
   return {naval: {
     body, boat: boatStateOf(actor), currentSpeed: actor.system.speed ?? 0,
     destroyed: Boolean(actor.system.destroyed),
+    firePenalty: actor.system.turnState?.firePenalty === undefined ? 0 : actor.system.turnState.firePenalty,
+    // Match the turn-end stationary check and the speed command (turn is one-based).
+    stopStamp: state.turn * phasesPerTurn(activeRuleset(state)) + state.phase - 1,
     seaState: effectiveSea(actor.system, state.seaState),
     spoiler: hasWorkingSpoiler(actor), weightedKeel: Boolean(actor.system.design.weightedKeel),
     totalSpaces: Math.max(1, (stats?.spaces ?? 1) + (stats?.cargoSpaces ?? 0))
@@ -193,8 +196,14 @@ export async function boatCrashOutcome(facts, roll, {difficulty, skill, modifier
     }
   }
   const signedSpeed = speed === 0 ? 0 : Math.sign(movingSpeed) * speed;
+  // A later, milder crash cannot restore aimed fire during the same turn.
+  const firePenalty = facts.firePenalty === null || result.firePenalty === null
+    ? null : Math.min(facts.firePenalty, result.firePenalty);
   const update = {
     "system.turnState.boat": replace(next), "system.turnState.crash": null,
+    "system.turnState.firePenalty": firePenalty,
+    ...(currentSpeed !== 0 && signedSpeed === 0
+      ? {"system.turnState.stopStamp": facts.stopStamp, "system.turnState.stoppedTurn": false} : {}),
     "system.speed": signedSpeed, ...(destroyed ? {"system.destroyed": true} : {})
   };
   const summary = `Crash Table 5 roll 2d6=${crashRoll.total} (total ${result.total}, ${SEA_STATES[seaState].label}, D${difficulty}, skill ${skill}) -> ${result.kind}${addedWater ? ` (+${addedWater} water space${addedWater === 1 ? "" : "s"}, stage: ${next.floodStage ?? "dry"})` : ""}${next.sunk ? "; boat sinks!" : ""}, speed ${speed} mph.`;
@@ -366,6 +375,8 @@ export async function boatAction(actor, action, payload, state, user, deps) {
     const saved = await confirmedWrite(
       () => actor.update(update),
       () => sameFacts(actor.system.turnState?.boat ?? null, next) && actor.system.turnState?.crash == null
+        && actor.system.turnState.firePenalty === update["system.turnState.firePenalty"]
+        && (!Object.hasOwn(update, "system.turnState.stopStamp") || (actor.system.turnState.stopStamp === naval.stopStamp && actor.system.turnState.stoppedTurn === false))
         && (actor.system.speed ?? 0) === update["system.speed"] && Boolean(actor.system.destroyed) === destroyed
     );
     if (!saved.saved) throw new Error(`${actor.name}: Crash Table 5 outcome was not saved.`);

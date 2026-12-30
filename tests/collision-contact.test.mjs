@@ -328,3 +328,15 @@ test("a struck leader cannot resolve the follower's automatic rear-end from its 
   await assert.rejects(command("collision",b,{...payload,tokenUuid:payload.targetUuid,targetUuid:payload.tokenUuid}),/shows Follower as the ramming vehicle/);
   assert.equal(JSON.stringify([a.system,b.system]),before);
 });
+
+test("a sideswipe preserves speed lost to swamping on both craft",async()=>{
+  const {a,b,payload}=await sideswipe();
+  for(const car of [a,b]) {
+    car.system.amphibious={water:true};
+    car.system.speed=40;
+    car.system.handling=-6;
+  }
+  const report=await command("collision",a,{...payload,type:"auto",sideA:"auto",sideB:"auto"});
+  assert.deepEqual([a.system.speed,b.system.speed],[30,30]);
+  assert.match(report,/final speeds 30\/30 mph/);
+});
