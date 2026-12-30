@@ -118,6 +118,16 @@ test("a ceiling counts above the counter; other ground only at its elevation",()
   assert.deepEqual(input().features.map(({id,heightFeet})=>[id,heightFeet]),[["c",20]]);
 });
 
+test("a ceiling without a top is drawn and gives its height (#980)",()=>{
+  const {place,input,token}=setup();
+  place("c",{kind:"ceiling"},[2,3,2,1],{elevation:{bottom:20,top:null}});
+  assert.equal(token.elevation,0);
+  const drawn=buildSideElevation(input());
+  checkDrawing(drawn);
+  assert.ok(drawn.shapes.some(({role})=>role==="danger"),JSON.stringify(drawn.shapes));
+  assert.deepEqual(said(drawn).map(line=>line.split(":")[0]),["Ceiling, 20 ft up"]);
+});
+
 test("a player is told nothing of a Region they may not see or an edge their vehicle is not already over, and no names",()=>{
   for(const isGM of [false,true]) {
     const {place,wall,input}=setup({isGM});

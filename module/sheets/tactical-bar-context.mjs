@@ -253,7 +253,7 @@ const counterShape=token=>{const shape=poseOf(token);return shape&&{pose:{x:shap
 function gizmoInput({source,map,target,weapons}) {
   const own=poseOf(source);
   if(!own)return null;
-  const others=map.tokens.filter(t=>t!==source&&!(t.actor.type==="driver"&&t.actor.system.onFoot===false)).map(counterShape).filter(Boolean);
+  const others=map.tokens.filter(t=>t!==source&&!(t.actor?.type==="driver"&&t.actor.system.onFoot===false)).map(counterShape).filter(Boolean);
   const aimed=(weapons??[]).filter(row=>!row.dropped&&row.inArc!==undefined),at=({pose})=>({x:pose.x,y:pose.y});
   return {others,sightline:target?{from:at(own),to:at(target),range:target.range??null,inArc:aimed.length?aimed.some(row=>row.inArc):null}:null};
 }
@@ -267,9 +267,10 @@ function elevationInput(args) {
 /** Where each choice of pivot would leave this vehicle after another half inch of the push, for the map (#980). */
 function pushGhosts({due,row,source,map}) {
   const struck=row?.impact?.mover==="A"?1:0,rammer=map.tokens.find(t=>t.document.uuid===row?.tokens[1-struck]);
-  const pusher=counterShape(rammer),own=counterShape(source);
-  if(!pusher||!own)return [];
+  if(!rammer)return [];
   try {
+    const pusher=counterShape(rammer),own=counterShape(source);
+    if(!pusher||!own)return [];
     const next=movementPreview(pusher.pose,{kind:"straight",distance:.5,reverse:Number(rammer.actor.system.speed)<0,length:pusher.length,width:pusher.width});
     return due.choices.map(pivot=>({pivot,selected:pivot===due.pivot,length:own.length,width:own.width,
       pose:conformToAdvance(pusher,own,[next],struck?row.impact.sideB:row.impact.sideA,pivot).end}));

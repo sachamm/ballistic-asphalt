@@ -70,6 +70,8 @@ export function counterGap(first,second) {
 }
 export const nearestGap=({pose,length,width,others=[]})=>
   others.reduce((least,other)=>Math.min(least,counterGap({pose,length,width},other)),Infinity);
+// The gap keeps handles off the neighbours. A push has no handles, and its rammer always touches: only the zoom counts.
+const planGap=plan=>!plan.move&&plan.ghosts.length?Infinity:nearestGap(plan);
 
 /** What the handles need to know, from the bar's own input and view model; null where there is nothing to show. */
 export function canvasGizmoPlan({context,input}={}) {
@@ -199,7 +201,7 @@ export class CanvasGizmo {
   render() {
     if(!drawable(this.plan)||!enabled()){this.cancel({redraw:false});this.#remove();this.lod.reset();return false;}
     if(this.gesture)return true;
-    const zoom=zoomNow(),tier=this.lod.update(zoom,nearestGap(this.plan)),key=JSON.stringify([this.plan,tier]);
+    const zoom=zoomNow(),tier=this.lod.update(zoom,planGap(this.plan)),key=JSON.stringify([this.plan,tier]);
     if(destroyed(this.root)||this.root.parent!==canvas.controls||this.key!==key) {
       this.#remove();
       this.key=key;

@@ -285,6 +285,23 @@ test("the line to the target and the pivots of a push are passive, near only, an
   gizmo.clear();
 });
 
+test("a push shows its pivots although the rammer touches the counter; a move beside it still has no handles (#980)",()=>{
+  const gizmo=layer(),rammer=car(5,4),ghosts=[{pivot:"straight",label:"Pushed straight back",selected:false,...car(5,5.5)},{pivot:"frontLeft",label:"Turn",selected:true,...car(5.2,5.4,20)}];
+  const labels=()=>gizmo.root.children.filter(child=>child.text).map(child=>child.text),outlines=()=>gizmo.passive.calls.filter(([name])=>name==="drawPolygon").length;
+  assert.equal(nearestGap(plan({others:[rammer]})),0);
+  gizmo.show(plan({others:[rammer]}));
+  assert.deepEqual([gizmo.tier,gizmo.handles.length],["T3",0]);
+  gizmo.show(plan({move:null,ghosts,others:[rammer]}));
+  assert.deepEqual([gizmo.tier,labels(),outlines()],["T1",["Pushed straight back","Turn"],4]);
+  stage.scale.x=.4;gizmo.render();
+  assert.deepEqual([gizmo.tier,labels(),outlines()],["T3",[],0],"far out, the zoom still hides them");
+  stage.scale.x=1;gizmo.render();
+  assert.equal(gizmo.tier,"T1");
+  gizmo.show(plan({others:[rammer]}));
+  assert.deepEqual([gizmo.tier,gizmo.handles.length],["T3",0]);
+  gizmo.clear();
+});
+
 test("a plan is made only for an open tray that has something to show on the map",()=>{
   const slots=[{id:"straight",label:"Straight",selected:true,available:true},{id:"bend",label:"Bend",available:false}];
   const context=(tray,extra={})=>({active:true,showTraySection:true,tray:{move:{slots,distance:1,angle:15,drift:.25,skid:0,allowsAttachedSkid:false,skidOptions:[{value:.25}]},...tray},...extra});

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
 import {buildTacticalBarContext as bar} from "../module/sheets/tactical-bar-vm.mjs";
 import {OverrideLedger} from "../module/sheets/tactical-bar-state.mjs";
+import {nearestGap} from "../module/sheets/canvas-gizmo.mjs";
 import {contactKey} from "../module/rules/collision-contact.mjs";
 import {rammerContact} from "../module/sheets/tactical-bar-inputs.mjs";
 
@@ -604,11 +605,16 @@ test("a push shows where each choice of pivot would leave the struck vehicle (#9
   const contact=contactKey(car.uuid,enemy.uuid);
   state.collisionContacts=[{key:contact,actors:[enemy.uuid,car.uuid],tokens:[target.document.uuid,source.document.uuid],turn:1,phase:1,status:"applied",
     impact:{type:"head-on",sideA:"front",sideB:"front",mover:"A",finish:true,push:true,over:null,shapes:[shape(4.5,180),shape(5.5,0)]}}];
-  const {pushGhosts,pendingPush}=await get();
+  const {pushGhosts,pendingPush,gizmo,actingToken}=await get();
+  assert.equal(nearestGap({...actingToken,others:gizmo.others}),0,"the rammer touches, and is one of the other counters");
   assert.ok(pendingPush.dueThisPhase);
   assert.deepEqual(pushGhosts.map(ghost=>ghost.pivot),pendingPush.choices);
   assert.equal(pushGhosts.filter(ghost=>ghost.selected).length,1);
   const [straight]=pushGhosts;
   assert.ok(straight.pose.y>5.9&&straight.pose.y<6.1,`${straight.pose.y}`);
   assert.ok(pushGhosts.slice(1).some(ghost=>ghost.pose.rotation!==0),JSON.stringify(pushGhosts));
+  target.isVisible=false;
+  const unseen=await get();
+  assert.equal(unseen.actor.uuid,car.uuid,"without the rammer the bar is still built");
+  assert.deepEqual(unseen.pushGhosts??[],[]);
 });

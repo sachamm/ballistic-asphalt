@@ -79,8 +79,8 @@ export function sideElevationInput({token,actor,state,user,shape}={}) {
   const base=counterElevation(token)??0,visible=new Set(filterVisibleRegions([...scene?.regions?.contents??[]],user).map(region=>region.id));
   const range=id=>scene.regions.get(id)?.toObject?.(true)?.elevation??{};
   const sources=terrainRegionSources(scene,token,()=>true).filter(({id,terrain})=>visible.has(id)&&ELEVATION_KINDS.includes(terrain?.kind)&&
-    // A ceiling lies above the counter; other ground counts only at its elevation, as in play.
-    (terrain.kind==="ceiling"?!(range(id).top<=base):regionElevationIncludes(range(id),base)));
+    // A ceiling lies above the counter; other ground counts only at its elevation, as in play. No top has no limit.
+    (terrain.kind==="ceiling"?(range(id).top??Infinity)>base:regionElevationIncludes(range(id),base)));
   const features=sceneTerrainRegions(sources,scale).regions.flatMap(region=>
     merged(lanes.flatMap(lane=>stretches(lane,d,region.points,low,high))).map(([from,to])=>{
       const {id,kind,angle,depthFeet,widthFeet,hasRamp,climbFeet,direction}=region,{bottom}=range(id);
