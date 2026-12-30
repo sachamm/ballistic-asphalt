@@ -46,3 +46,36 @@ for (const [id, turn, distance] of [["emberline", 7, 11], ["rimehook", 6, 12.4]]
     }
   });
 }
+
+for (const key of ["cm-arena-glasshouse", "cm-stop-emberline", "cm-stop-rimehook"]) {
+  test(key + " warns before requesting an action without a selection", async () => {
+    const script = CLASSIC_MAP_BY_KEY[key].scenario.tacticalNotes.find(note => note.includes(".requestAction("));
+    const warnings = [], requests = [], controlled = [];
+    const run = () => runInNewContext("(async () => { " + script + " })()", {
+      canvas: {tokens: {controlled}},
+      ui: {notifications: {warn: message => warnings.push(message)}},
+      game: {ballisticAsphalt: {
+        encounter: () => ({id: "trial", turn: 2, phase: 3}),
+        requestAction: (...args) => requests.push(args)
+      }}
+    });
+    await run();
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /select/i);
+    assert.equal(requests.length, 0);
+
+    const actor = {uuid: "Actor.car"};
+    controlled.push({actor, document: {actor, uuid: "Token.car"}});
+    await run();
+    assert.equal(warnings.length, 1);
+    assert.equal(requests.length, 1);
+    const [action, uuid, payload] = requests[0];
+    assert.equal(uuid, actor.uuid);
+    if (key === "cm-arena-glasshouse") {
+      assert.equal(action, "shootCeiling");
+      assert.equal(payload.tokenUuid, "Token.car");
+      assert.equal(payload.phase, "trial:2:3");
+      assert.deepEqual([payload.itemId, payload.x, payload.y], ["WEAPON_ID", 20, 14]);
+    } else assert.equal(action, "fireArtillery");
+  });
+}
