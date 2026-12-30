@@ -696,11 +696,17 @@ test("a viewer who may not inspect the vehicle gets the notice and nothing about
   // A new acting counter starts with its tray closed.
   await f.hook("controlToken");
   await f.fire();
-  app.getInput = async args => ({...await get(args), firingArc: args.ui.arcWeaponId ? {weaponId:args.ui.arcWeaponId, ready:false, text:WEAPON_CONCEALMENT_NOTICE, overlay:null} : null});
+  app.getInput = async args => ({...await get(args), firingArc: args.ui.arcWeaponId ? {weaponId:args.ui.arcWeaponId, concealed:true, ready:false, text:WEAPON_CONCEALMENT_NOTICE, overlay:null} : null});
   await f.press("w1");
   assert.equal(app.element.querySelector("[data-weapon-concealment]").text,WEAPON_CONCEALMENT_NOTICE);
   assert.equal(f.toggle("w1"),undefined);
   assert.equal(drawn.length,1);
   assert.deepEqual(app.context.tray.fire.weapons,[]);
   assert.doesNotMatch(JSON.stringify(app.context.tray.fire),/Prow|Tail|Mount:|"w1"|"w2"/);
+  // The refused arc is off, so it does not come back by itself.
+  assert.equal(app.ui.arcWeaponId,undefined);
+  app.getInput = get;
+  await app.refresh();
+  assert.equal(f.toggle("w1").getAttribute("aria-pressed"),"false");
+  assert.equal(drawn.length,1);
 });

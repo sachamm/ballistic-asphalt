@@ -398,7 +398,7 @@ function normalizeOverrideContext(overrideLedger,overrideState) {
 
 function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false,fireDraft={},targets=[],errors={},firingArc=null,inspector=true}) {
   // Only the vehicle's owner or the GM sees its weapons, their mounts or an arc. Others get the notice alone.
-  const concealed=actor?.type==="vehicle"&&(!inspector||firingArc?.text===WEAPON_CONCEALMENT_NOTICE);
+  const concealed=actor?.type==="vehicle"&&(!inspector||firingArc?.concealed===true);
   if(concealed){items=[];weaponsInput=[];firingArc=null;}
   const attackDesc=descriptors.find(d=>d.id==="attack"||d.id==="personalAttack")??null;
   const sourceWeapons=Array.isArray(weaponsInput)?weaponsInput:items.filter(item=>item?.type==="weapon").map((item,idx)=>{

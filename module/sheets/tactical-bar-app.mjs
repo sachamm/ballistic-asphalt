@@ -132,8 +132,11 @@ export function createTacticalBarClass(Base) {
       let context = buildTacticalBarContext(input);
       if (this.ui.arcWeaponId && !this._keepsFiringArc(input, context)) {
         this._dropFiringArc();
-        input.firingArc = null;
-        context = buildTacticalBarContext(input);
+        // A refusal is still told once, by the notice in place of the weapons.
+        if (!context.tray.fire.concealed) {
+          input.firingArc = null;
+          context = buildTacticalBarContext(input);
+        }
       }
       return {input, context};
     }
@@ -144,9 +147,8 @@ export function createTacticalBarClass(Base) {
     }
 
     _keepsFiringArc(input, context) {
-      const {fire} = context.tray;
       return this._arcPlace === this._firingArcPlace(input, context) &&
-        (fire.concealed || fire.weapons.some(weapon => weapon.id === this.ui.arcWeaponId));
+        context.tray.fire.weapons.some(weapon => weapon.id === this.ui.arcWeaponId);
     }
 
     _showFiringArc() {

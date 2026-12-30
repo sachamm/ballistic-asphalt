@@ -33,7 +33,7 @@ import {contactPlaces, counterLayout, isLongBody, isTruckBody, placeLabel, longC
 import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
 import {turretBlockedEnd} from "../rules/turrets.mjs";
 import {ammunitionSupply} from "../rules/ammunition.mjs";
-import {DROPPED_KINDS} from "../rules/equipment.mjs";
+import {DROPPED_KINDS, equipmentInspector} from "../rules/equipment.mjs";
 import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {firingArcPlan} from "./firing-arc-overlay.mjs";
 import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
@@ -232,15 +232,16 @@ function weaponRows(actor,items,state,source,target,ground=false) {
   return weapons;
 }
 
-/** The firing arc the user switched on, planned from the live documents. firingArcPlan refuses a viewer who may not inspect the vehicle. */
+/** The firing arc the user switched on, planned from the live documents. `concealed` marks a viewer who may not inspect the vehicle, whom firingArcPlan refuses. */
 function firingArcInput({vehicle,source,map,user,ui}) {
   const weaponId=ui.arcWeaponId;
   if(!weaponId||!vehicle)return null;
   const weapon=list(vehicle.items).find(item=>item.id===weaponId),shape=poseOf(source);
-  try{return {weaponId,...firingArcPlan({actor:vehicle,weapon,user,counter:shape?{sceneId:map.scene.id,...shape}:null})};}
+  const concealed=!equipmentInspector(vehicle,user);
+  try{return {weaponId,concealed,...firingArcPlan({actor:vehicle,weapon,user,counter:shape?{sceneId:map.scene.id,...shape}:null})};}
   catch(error) {
     console.error("Tactical Bar firing arc",error);
-    return {weaponId,ready:false,text:"The firing arc could not be previewed.",overlay:null};
+    return {weaponId,concealed,ready:false,text:"The firing arc could not be previewed.",overlay:null};
   }
 }
 
