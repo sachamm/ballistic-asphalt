@@ -193,13 +193,17 @@ megahub.scenario = {
 
 // 4. Riverlands Frontier (offroad, 6400×6400 = 128"×128", 8 spawns)
 const riverlands = base("m-off-riverlands-frontier", "Riverlands Frontier", "offroad", "offroad");
-polyRegion(riverlands, "West river deep channel", [
-  [0, 1300], [1600, 1750], [2100, 3200], [1600, 4650], [0, 5100],
-  [0, 4450], [1180, 4150], [1560, 3200], [1180, 2250], [0, 1950]
+polyRegion(riverlands, "NW river deep channel", [
+  [0, 1300], [1600, 1750], [2024, 2980], [1472, 2980], [1180, 2250], [0, 1950]
 ], {kind: "water", depthFeet: 4}, "#163f63");
-polyRegion(riverlands, "East river deep channel", [
-  [6400, 1300], [4800, 1750], [4300, 3200], [4800, 4650], [6400, 5100],
-  [6400, 4450], [5220, 4150], [4840, 3200], [5220, 2250], [6400, 1950]
+polyRegion(riverlands, "SW river deep channel", [
+  [1472, 3420], [2024, 3420], [1600, 4650], [0, 5100], [0, 4450], [1180, 4150]
+], {kind: "water", depthFeet: 4}, "#163f63");
+polyRegion(riverlands, "NE river deep channel", [
+  [6400, 1300], [4800, 1750], [4376, 2980], [4928, 2980], [5220, 2250], [6400, 1950]
+], {kind: "water", depthFeet: 4}, "#163f63");
+polyRegion(riverlands, "SE river deep channel", [
+  [4928, 3420], [4376, 3420], [4800, 4650], [6400, 5100], [6400, 4450], [5220, 4150]
 ], {kind: "water", depthFeet: 4}, "#163f63");
 rectRegion(riverlands, "North gravel trail", 0, 720, W, 380, {kind: "gravel"}, "#a8a29e");
 rectRegion(riverlands, "Center gravel ridge", 2160, 3000, 2080, 400, {kind: "gravel"}, "#a8a29e");

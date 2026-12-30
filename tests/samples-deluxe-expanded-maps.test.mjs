@@ -5,7 +5,9 @@ import {readFileSync, statSync} from "node:fs";
 import {DELUXE_EXPANDED_MAPS, DELUXE_MAPS, DELUXE_MAP_BY_KEY} from "../module/data/samples/deluxe/maps.mjs";
 import {DELUXE_MAP_ROSTER, MAP_SIZE_ORDER, MAP_SIZE_TIERS} from "../module/data/samples/deluxe/catalog-roster.mjs";
 import {edgeFromWall} from "../module/rules/edges.mjs";
-import {pointInPolygon} from "../module/rules/terrain.mjs";
+import {pointInPolygon, polygonsOverlapInterior} from "../module/rules/terrain.mjs";
+import {sceneTerrainRegions} from "../module/rules/terrain-scene.mjs";
+import {tabletopScale} from "../module/services/scene-walls.mjs";
 import {readJpegSize} from "./samples-map-checks.mjs";
 
 const R14_TIERS = ["large", "panoramic", "grandSquare", "colossal"];
@@ -163,35 +165,71 @@ test("every edge wall drop normal points away from the drivable paved surface", 
   }
 });
 
-test("shallow river fords on ultra-large off-road maps span deep channels across every row", () => {
+test("shallow river fords on ultra-large off-road maps span deep channels without overlap and resolve to 1 ft", () => {
   for (const key of ["m-off-timber-gorge", "m-off-riverlands-frontier"]) {
     const map = DELUXE_MAP_BY_KEY[key];
     const scale = map.grid.size;
-    const deep = map.regions
-      .filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "water" && r.flags["ballistic-asphalt"].terrain.depthFeet > 1)
-      .map(r => {
-        const shape = r.shapes[0];
-        if (shape.type === "rectangle") return rectToPoly(r, scale);
-        const pts = [];
-        for (let i = 0; i < shape.points.length; i += 2) {
-          pts.push({x: shape.points[i] / scale, y: shape.points[i + 1] / scale});
-        }
-        return pts;
-      });
-    const fords = map.regions.filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "water" && r.flags["ballistic-asphalt"].terrain.depthFeet <= 1);
+    const sources = map.regions.map((r, i) => ({
+      id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
+    })).filter(r => r.terrain);
+    const {regions} = sceneTerrainRegions(sources, scale);
+    const deep = regions.filter(r => r.kind === "water" && r.depthFeet > 1);
+    const fords = regions.filter(r => r.kind === "water" && r.depthFeet <= 1);
     assert.ok(fords.length >= 2, `${key} must define at least two shallow fords`);
     for (const ford of fords) {
-      const {x, y, width, height} = ford.shapes[0];
+      const rawFord = map.regions.find(r => r.name === ford.name);
+      const {x, y, width, height} = rawFord.shapes[0];
       const steps = 20;
       for (let i = 0; i <= steps; i++) {
         const sy = (y + (height * i) / steps) / scale;
         const west = {x: x / scale, y: sy};
         const east = {x: (x + width) / scale, y: sy};
-        for (const poly of deep) {
-          assert.equal(pointInPolygon(west, poly), false, `${key} ${ford.name} west edge enters deep water at y=${Math.round(sy * scale)}`);
-          assert.equal(pointInPolygon(east, poly), false, `${key} ${ford.name} east edge enters deep water at y=${Math.round(sy * scale)}`);
+        for (const deepRegion of deep) {
+          assert.equal(pointInPolygon(west, deepRegion.points), false, `${key} ${ford.name} west edge enters deep water at y=${Math.round(sy * scale)}`);
+          assert.equal(pointInPolygon(east, deepRegion.points), false, `${key} ${ford.name} east edge enters deep water at y=${Math.round(sy * scale)}`);
         }
       }
+      for (const deepRegion of deep) {
+        assert.equal(polygonsOverlapInterior(ford.points, deepRegion.points), false, `${key} ${ford.name} must not overlap ${deepRegion.name}`);
+      }
+      const center = {x: (x + width / 2) / scale, y: (y + height / 2) / scale};
+      const waterAtCenter = regions.filter(r => r.kind === "water" && pointInPolygon(center, r.points));
+      assert.ok(waterAtCenter.length >= 1, `${key} ${ford.name} center must lie in water`);
+      assert.equal(Math.max(...waterAtCenter.map(r => r.depthFeet)), 1, `${key} ${ford.name} center must resolve to 1 ft depth`);
     }
   }
+});
+
+test("Redrock Canyon Causeway crossover decks guard every side lip facing the chasm", () => {
+  const causeway = DELUXE_MAP_BY_KEY["m-road-canyon-causeway"];
+  const scale = causeway.grid.size;
+  const expected = [
+    [1220, -1], [1860, 1],
+    [2680, -1], [3320, 1],
+    [4140, -1], [4780, 1],
+    [5600, -1], [6240, 1]
+  ];
+  const edges = causeway.walls
+    .map((w, idx) => ({wall: w, edge: edgeFromWall({...w, id: String(idx), flag: w.flags?.["ballistic-asphalt"]?.edge}, scale)}))
+    .filter(entry => entry.edge);
+  for (const [x, nx] of expected) {
+    const match = edges.find(({wall}) => wall.c[0] === x && wall.c[2] === x && wall.c[1] === 1500 && wall.c[3] === 2000);
+    assert.ok(match, `missing vertical chasm edge at x=${x}, y=1500..2000`);
+    assert.equal(match.edge.height, 3, `vertical chasm edge at x=${x} must be a 3-inch drop`);
+    assert.ok(Math.abs(match.edge.normal.x - nx) < 1e-9 && Math.abs(match.edge.normal.y) < 1e-9, `vertical chasm edge at x=${x} must point outward (nx=${nx})`);
+  }
+});
+
+test("grid.size 50 ultra-large scenes convert pixels to exact inches via tabletopScale and sceneTerrainRegions", () => {
+  const sector = DELUXE_MAP_BY_KEY["m-city-metro-sector-nine"];
+  assert.equal(tabletopScale(sector), 50);
+  const plaza = sector.regions.find(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "paved" && r.shapes?.[0]?.type === "rectangle");
+  assert.ok(plaza);
+  const {x, y, width, height} = plaza.shapes[0];
+  const {regions} = sceneTerrainRegions([{id: "0", name: plaza.name, shapes: plaza.shapes, terrain: plaza.flags["ballistic-asphalt"].terrain}], 50);
+  assert.equal(regions.length, 1);
+  assert.equal(regions[0].points[0].x, x / 50);
+  assert.equal(regions[0].points[0].y, y / 50);
+  assert.equal(regions[0].points[2].x, (x + width) / 50);
+  assert.equal(regions[0].points[2].y, (y + height) / 50);
 });

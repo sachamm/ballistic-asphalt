@@ -51,6 +51,7 @@ export function checkMapCatalog(maps, edition, checkTerrain) {
         assert.equal(imgWidth, map.width, path);
       } else {
         assert.ok(imgWidth <= map.width && imgHeight <= map.height, path);
+        // Combined with the 4000 px side cap, 8000 px scenes intentionally encode at 4000 px wide (0.5x floor).
         assert.ok(imgWidth * 2 >= map.width && imgHeight * 2 >= map.height, `${path} too low resolution (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
         assert.equal(imgWidth * map.height, imgHeight * map.width, `${path} aspect mismatch (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
       }

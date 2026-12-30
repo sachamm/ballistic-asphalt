@@ -253,6 +253,8 @@ rectRegion(causeway, "South bridge deck", 0, 2000, W, 820, {kind: "paved"}, "#33
 for (const [label, x] of [["West", 1220], ["Mid W", 2680], ["Mid E", 4140], ["East", 5600]]) {
   rectRegion(causeway, `${label} crossover deck`, x, 1500, 640, 500, {kind: "paved"}, "#475569");
   solidRect(causeway, `${label} blast divider`, x + 160, 1720, 320, 60, heavy, "#64748b", 20);
+  edgeWall(causeway, x, 1500, x, 2000, 1, 3);
+  edgeWall(causeway, x + 640, 1500, x + 640, 2000, 2, 3);
 }
 rectRegion(causeway, "North outer shoulder", 0, 590, W, 90, {kind: "shoulder"}, "#475569");
 rectRegion(causeway, "South outer shoulder", 0, 2820, W, 90, {kind: "shoulder"}, "#475569");

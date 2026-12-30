@@ -203,9 +203,14 @@ polyRegion(gorge, "North bypass track", [
   [1200, 1500], [2000, 680], [3200, 660], [3850, 1400],
   [3550, 1560], [3050, 960], [2180, 980], [1500, 1660]
 ], {kind: "gravel"}, "#a8a29e");
-polyRegion(gorge, "South creek river", [
-  [2180, 0], [2620, 0], [2820, 1250], [2520, 2600], [2780, 4000],
-  [2400, 4000], [2140, 2600], [2440, 1250]
+polyRegion(gorge, "Upper creek deep channel", [
+  [2180, 0], [2620, 0], [2726, 660], [2317, 660]
+], {kind: "water", depthFeet: 4}, "#1e3a5f");
+polyRegion(gorge, "Mid creek deep channel", [
+  [2388, 1000], [2780, 1000], [2820, 1250], [2680, 1880], [2300, 1880], [2440, 1250]
+], {kind: "water", depthFeet: 4}, "#1e3a5f");
+polyRegion(gorge, "Lower creek deep channel", [
+  [2189, 2380], [2569, 2380], [2520, 2600], [2780, 4000], [2400, 4000], [2140, 2600]
 ], {kind: "water", depthFeet: 4}, "#1e3a5f");
 rectRegion(gorge, "North shallow ford", 2280, 660, 540, 340, {kind: "water", depthFeet: 1}, "#38bdf8");
 rectRegion(gorge, "Central shallow ford", 2150, 1880, 610, 500, {kind: "water", depthFeet: 1}, "#38bdf8");
