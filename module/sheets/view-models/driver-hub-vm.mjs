@@ -35,7 +35,7 @@ function garageCard(vehicle,{t,sheetId,owner,locked,people,parentsOf,placing}) {
 /**
  * input: {t, sheetId, driver:{id, uuid, name}, owner, locked, mayCreate, mayPlace, employer:{uuid, name}|null,
  * team:[{id, uuid, name, owner, direct, place:"foot"|"aboard"|"reserved", vehicle}], garage:[...],
- * linkable:{vehicles, drivers}, people, parentsOf(vehicle), repair:{repairs, kept, revision}|null, busy, status}.
+ * linkable:{vehicles, drivers}, people, parentsOf(vehicle), repair:{repairs, kept, revision}|null, busy, status, failed}.
  */
 export function teamView(input) {
   const {t,sheetId,owner,locked,team,garage}=input,edit=owner&&!locked,placing=input.mayPlace&&!locked;
@@ -43,7 +43,7 @@ export function teamView(input) {
   const repair=input.repair?{none:!input.repair.repairs.length,rows:input.repair.repairs.map(({text,allowed})=>({text,allowed})),kept:input.repair.kept.map(row=>t(`${L}Repair.Kept`,{person:row.personName,vehicle:row.vehicleName,role:t(`${L}Role.${row.role}`)})),
     revision:input.repair.revision,mayApply:input.repair.repairs.some(row=>row.allowed)}:null;
   return {
-    owner,edit,busy:input.busy===true,status:input.status??"",locked:owner&&locked?t(`${L}Locked`):"",
+    owner,edit,busy:input.busy===true,status:input.status??"",failed:input.failed===true,locked:owner&&locked?t(`${L}Locked`):"",
     employer:input.employer?{...input.employer,label:t(`${L}Team.WorksFor`,{name:input.employer.name})}:null,mayLeave:edit&&Boolean(input.employer),
     mayPlaceSelf:owner&&placing,
     team:team.map(person=>({...person,headingId:`${sheetId}-crew-${person.id}`,openId:`${sheetId}-open-${person.id}`,placeId:`${sheetId}-place-${person.id}`,dismissId:`${sheetId}-dismiss-${person.id}`,

@@ -2,8 +2,8 @@
 {{#with hub}}<section class="record-body ba-hub-panel ba-hub-team" id="{{sheetId}}-panel-team" role="tabpanel" aria-labelledby="{{sheetId}}-tab-team" data-hub-panel="team" data-keyboard-focus="true" tabindex="0"{{#unless open.team}} hidden{{/unless}}{{#if team.busy}} aria-busy="true"{{/if}}>
   {{#with team}}
   {{#if locked}}<p>{{locked}}</p>{{/if}}
-  <p class="ba-hub-status" data-hub-status>{{status}}</p>
-  {{#if employer}}<div class="ba-hub-bar"><p>{{employer.label}}</p><div class="ba-hub-actions"><button type="button" class="ba-btn" id="{{../sheetId}}-open-employer" data-action="openHubRecord" data-uuid="{{employer.uuid}}" data-keyboard-focus="true">{{localize 'BA.Hub.Open'}}</button>
+  <p class="ba-hub-status{{#if failed}} ba-danger{{/if}}" data-hub-status>{{status}}</p>
+  {{#if employer}}<div class="ba-hub-bar"><p>{{employer.label}}</p><div class="ba-hub-actions">{{#if employer.uuid}}<button type="button" class="ba-btn" id="{{../sheetId}}-open-employer" data-action="openHubRecord" data-uuid="{{employer.uuid}}" data-keyboard-focus="true">{{localize 'BA.Hub.Open'}}</button>{{/if}}
     {{#if mayLeave}}<button type="button" class="ba-btn" id="{{../sheetId}}-leave" data-action="unlinkRecord" data-uuid="{{../driverUuid}}" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.Team.Leave'}}</button>{{/if}}</div></div>{{/if}}
   {{#if mayPlaceSelf}}<div class="ba-hub-actions"><button type="button" class="ba-btn" id="{{../sheetId}}-place-self" data-action="placeCounter" data-uuid="{{../driverUuid}}" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.PlaceSelf'}}</button></div>{{/if}}
   <section aria-labelledby="{{../sheetId}}-garage"><h2 id="{{../sheetId}}-garage">{{localize 'BA.Hub.Garage.Heading'}}</h2>

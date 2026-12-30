@@ -75,7 +75,7 @@ export function driverInstallLoad(actor,{key,destination="carried"}) {
   const added=steps.flatMap(step=>step.kind==="create"?step.items.map(item=>({...item,id:item._id})):[]);
   const armor=steps.flatMap(step=>step.fields??[]).find(field=>field.path==="system.bodyArmorType");
   const limit=personalCarryLimit(armor?{...actor.system,bodyArmorType:armor.after}:actor.system);
-  return {now:carriedGE(items,limit),after:carriedGE([...items,...added],limit),limit};
+  return {now:carriedGE(items,personalCarryLimit(actor.system)),after:carriedGE([...items,...added],limit),limit};
 }
 
 async function publish(actor,result,postCard,entry) {

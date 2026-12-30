@@ -49,7 +49,7 @@ export class DriverHubSheet extends BallisticActorSheet {
   // Every tab's panel stays in the window, hidden, so the commands find their inputs and nothing typed is lost.
   static PARTS={head:part("head"),team:part("team"),notes:part("notes")};
 
-  _hubTab="team";_hubBusy=false;_hubStatus="";_hubRepair=false;_hubScope=null;_lifecycleHooks=null;_hubCreate=null;
+  _hubTab="team";_hubBusy=false;_hubStatus="";_hubFailed=false;_hubRepair=false;_hubScope=null;_lifecycleHooks=null;_hubCreate=null;
 
   // --- What is shown ----------------------------------------------------------------------------------------------------
   async _prepareContext(options) {
@@ -71,11 +71,11 @@ export class DriverHubSheet extends BallisticActorSheet {
     const linkable=(actor,to)=>!pointerUpdateRefusal(actor,{[`system.${pointerFieldFor(actor)}`]:to.id},user,{},{actors:game.actors});
     const mine=owner&&!driver.isToken&&!state.active;
     const people=drivers.map(({id,name})=>({id,name}));
-    return {t,sheetId,owner:owner&&!driver.isToken,locked:state.active===true,busy:this._hubBusy,status:this._hubStatus,mayCreate:mayCreate(user,"ACTOR_CREATE"),mayPlace:mayCreate(user,"TOKEN_CREATE"),
+    return {t,sheetId,owner:owner&&!driver.isToken,locked:state.active===true,busy:this._hubBusy,status:this._hubStatus,failed:this._hubFailed,mayCreate:mayCreate(user,"ACTOR_CREATE"),mayPlace:mayCreate(user,"TOKEN_CREATE"),
       employer:this._employer(),
       team:team.map(person=>({id:person.id,uuid:person.uuid,name:person.name,owner:may(person,"OWNER"),direct:person.system.employerId===driver.id,...this._placeOf(person,world)})),
       garage:garage.map(vehicle=>this._vehicleCard(vehicle,state)),people,
-      parentsOf:vehicle=>mine?drivers.filter(actor=>actor.id!==driver.id&&linkable(vehicle,actor)).map(({id,name})=>({id,name})):[],
+      parentsOf:({id:vehicleId})=>{const vehicle=mine?game.actors.get(vehicleId):null;return vehicle?drivers.filter(actor=>actor.id!==driver.id&&linkable(vehicle,actor)).map(({id,name})=>({id,name})):[];},
       linkable:{vehicles:mine?world.filter(actor=>actor.type==="vehicle"&&may(actor,"OWNER")&&actor.system.ownerDriverId!==driver.id&&linkable(actor,driver)).sort(byName).map(({uuid,name})=>({id:uuid,name})):[],
         drivers:mine?drivers.filter(actor=>actor.id!==driver.id&&actor.system.employerId!==driver.id&&linkable(actor,driver)).map(({uuid,name})=>({id:uuid,name})):[]},
       repair:this._hubRepair&&mine?this._repairs():null};
@@ -107,8 +107,8 @@ export class DriverHubSheet extends BallisticActorSheet {
   }
   // The preview names only records this user can see; a repair elsewhere is mentioned without its name.
   _repairs() {
-    const {repairs,kept,revision}=rosterRepairs(this.document),seen=uuid=>may(fromUuidSync(uuid),"OBSERVER");
-    return {revision,repairs:repairs.map(row=>seen(row.documentUuid)?row:{...row,text:t("BA.Hub.Repair.Unseen")}),kept:kept.filter(row=>canInspectEquipment(fromUuidSync(row.vehicleUuid),game.user))};
+    const {repairs,kept,revision}=rosterRepairs(this.document),seen=uuid=>may(fromUuidSync(uuid),"OBSERVER"),inside=uuid=>{const vehicle=fromUuidSync(uuid);return Boolean(vehicle)&&canInspectEquipment(vehicle,game.user);};
+    return {revision,repairs:repairs.map(row=>seen(row.documentUuid)?row:{...row,text:t("BA.Hub.Repair.Unseen")}),kept:kept.filter(row=>inside(row.vehicleUuid))};
   }
 
   // --- Tabs -------------------------------------------------------------------------------------------------------------
@@ -131,13 +131,15 @@ export class DriverHubSheet extends BallisticActorSheet {
     root.dataset.baAppRoot="";
     if(!this._hubScope||this._hubScope.disposed)this._hubScope=new DomBindingScope();else this._hubScope.reset();
     this._hubScope.on(root,"keydown",event=>{const tab=event.target.closest?.('[role="tab"][data-tab-id]');if(tab&&["ArrowLeft","ArrowRight","Home","End"].includes(event.key))navigateTabs(event,tab);});
+    // The counts above the tabs follow a redraw of the team alone, which leaves the name field untouched.
+    const summary=root.querySelector("[data-hub-summary]");if(summary&&context.hub)summary.textContent=context.hub.summary;
     this.showTab(this._hubTab);
     this._watchHub();
   }
   _watchHub() {
     if(this._lifecycleHooks&&!this._lifecycleHooks.disposed)return;
     const hooks=this._lifecycleHooks=new HookRegistry({doc:this.element?.ownerDocument}),own=actor=>actor.uuid===this.document.uuid;
-    const all=()=>{if(this.rendered)void this.render({force:true});},team=()=>{if(this.rendered)void this.render({parts:["head","team"]});};
+    const all=()=>{if(this.rendered)void this.render({force:true});},team=()=>void this._redrawTeam();
     const roster=actor=>["driver","vehicle"].includes(actor?.type)&&!actor.isToken;
     // Rights that are taken away take effect now, not with the next drawing of the window.
     hooks.on("updateActor",actor=>{if(own(actor))this._checkAccess();});
@@ -169,7 +171,7 @@ export class DriverHubSheet extends BallisticActorSheet {
   }
 
   // --- Team and garage commands -----------------------------------------------------------------------------------------
-  // One at a time. The answer is shown on the tab and read out; a refusal is an alert.
+  // One at a time. The answer is shown on the tab and read out, a refusal as an alert.
   async _run(task) {
     if(this._hubBusy)return;
     this._hubBusy=true;this._alert("");this._rememberControls();
@@ -178,12 +180,12 @@ export class DriverHubSheet extends BallisticActorSheet {
     try{text=await task();}catch(error){failed=true;text=error.message??String(error);}
     this._hubBusy=false;
     if(!this.rendered||!may(this.document,"OBSERVER"))return;
-    this._hubStatus=failed?"":text;
+    this._hubStatus=text;this._hubFailed=failed;
     await this._redrawTeam();
     if(failed)this._alert(text);else announceLiveText(this.element,text);
   }
   _redrawTeam(){return this.rendered?this.render({parts:["team"]}):undefined;}
-  _alert(text){const alert=this.element?.querySelector("[data-sheet-alert]");if(alert){alert.textContent=text;alert.classList.toggle("ba-danger",Boolean(text));}}
+  _alert(text){const alert=this.element?.querySelector("[data-sheet-alert]");if(alert)alert.textContent=text;}
   _link(uuid,driverId) {
     return this._run(async()=>{
       const record=uuid?fromUuidSync(uuid):null;
@@ -214,6 +216,6 @@ export class DriverHubSheet extends BallisticActorSheet {
       return result.text;
     });
   }
-  async _checkRoster(){this._hubRepair=true;this._hubStatus="";await this._redrawTeam();const count=this._repairs().repairs.length;announceLiveText(this.element,t(count?"BA.Hub.Repair.Found":"BA.Hub.Repair.Clean",{count}));}
+  async _checkRoster(){this._hubRepair=true;this._hubStatus="";this._hubFailed=false;await this._redrawTeam();const count=this._repairs().repairs.length;announceLiveText(this.element,t(count?"BA.Hub.Repair.Found":"BA.Hub.Repair.Clean",{count}));}
   _applyRepairs(expectedRevision){return this._ask("repairRoster",this.document.uuid,{confirm:true,expectedRevision});}
 }

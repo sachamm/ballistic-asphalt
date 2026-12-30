@@ -186,7 +186,7 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     const name=PERSONAL_PRESETS[key]?.name;
     if(!name)return null;
     try{
-      // The place chosen in the footer, for an entry that can be worn at all: the same proposal Add sends.
+      // The place chosen in the footer, for an entry that can be worn at all. A fuse changes no load.
       const load=driverInstallLoad(actor,{key,destination:this.#options.destination==="worn"&&canStartWorn(PERSONAL_PRESETS[key].system)?"worn":"carried"});
       return characterUsesWeightEncumbrance(actor.system)?null:loadPreview(load,name,t);
     }catch(error){return loadPreview({refusal:error.message},name,t);}

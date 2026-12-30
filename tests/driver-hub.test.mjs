@@ -5,6 +5,7 @@ import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resetGameplay,driver,documents,owner,gm,observer,vehicle} from "./support/gameplay-fixture.mjs";
+import {execute} from "../module/services/gameplay.mjs";
 import {invalidateDriverIndex} from "../module/services/driver-index.mjs";
 import {HUB_TABS,gearView,hubTabs,teamView} from "../module/sheets/view-models/driver-hub-vm.mjs";
 
@@ -109,7 +110,38 @@ test("losing edit rights drops drafts and private parts at once; losing sight cl
   assert.equal(app.rendered,false);assert.equal(app.submits,0);
 });
 
+test("a vehicle can be given to another Driver this user owns",async()=>{
+  const pat=driver("Pat"),kim=driver("Kim"),car=vehicle("Car",pat);game.actors.push(pat,kim,car);car.system.ownerDriverId=pat.id;
+  const app=hubOf(pat,owner,{[`hub-transfer-${car.id}`]:kim.id});
+  assert.deepEqual(view(app).garage[0].parents,[{value:kim.id,label:"Kim"}]);
+  await act(app,"transferVehicle",{uuid:car.uuid,vehicleId:car.id});assert.equal(car.system.ownerDriverId,kim.id);
+});
+
+// The requester's side of a GM query, answered here by the same command code.
+function answering(reply) {
+  const sent=[];
+  globalThis.ChatMessage={create:async data=>({id:"m",...data})};
+  game.users.activeGM=Object.assign(gm,{active:true,query:async(name,data)=>{sent.push(data);return reply(data);}});
+  return sent;
+}
+test("seats are assigned, emptied and exchanged through the GM, and a refusal is shown and read out",async()=>{
+  const pat=driver("Pat"),gus=driver("Gus"),car=vehicle("Car",pat);game.actors.push(pat,gus,car);car.system.ownerDriverId=pat.id;
+  const app=hubOf(pat,owner,{[`hub-person-${car.id}`]:gus.id,[`hub-role-${car.id}`]:"gunner",[`hub-swap-a-${car.id}`]:pat.id,[`hub-swap-b-${car.id}`]:gus.id});
+  const sent=answering(async({action,actorUuid,payload})=>{game.user=gm;try{return await execute({action,actorUuid,payload},owner);}finally{game.user=owner;}}),row={uuid:car.uuid,vehicleId:car.id};
+  await act(app,"assignSeat",row);assert.match(app._hubStatus,/Gus assigned as gunner/);assert.equal(app._hubFailed,false);
+  await act(app,"swapSeats",row);assert.deepEqual(car.system.crew.map(member=>[member.actorId,member.role]),[[gus.id,"driver"],[pat.id,"gunner"]]);
+  await act(app,"unseat",{uuid:car.uuid,person:gus.id});assert.equal(car.system.crew.length,1);
+  assert.deepEqual(sent.map(row=>row.action),["crew","swapSeats","removeCrew"]);
+  await act(app,"swapSeats",row);assert.equal(app._hubFailed,true);assert.match(app._hubStatus,/Both people need a seat/);assert.equal(app.element.alert.textContent,app._hubStatus);
+});
+
 test("a new record's request keeps its id until it is answered",async()=>{
-  const pat=driver("Pat"),app=hubOf(pat,gm,{"hub-new-vehicle":"  "});
+  const pat=driver("Pat"),values={"hub-new-vehicle":"  "},app=hubOf(pat,owner,values);let ids=0;foundry.utils.randomID=()=>`operation-000${++ids}`;
   await act(app,"createAsset",{asset:"vehicle"});assert.equal(app.element.alert.textContent,t("BA.Hub.NameNeeded"));assert.equal(app._hubCreate,null);
+  values["hub-new-vehicle"]="Van";let answer=()=>{throw Object.assign(new Error("No answer."),{unanswered:true});};
+  const sent=answering(data=>answer(data));
+  await act(app,"createAsset",{asset:"vehicle"});assert.equal(app._hubFailed,true);
+  answer=()=>({status:"complete",text:"Van created."});
+  await act(app,"createAsset",{asset:"vehicle"});assert.equal(app._hubStatus,"Van created.");
+  assert.equal(sent.length,2);assert.equal(sent[0].payload.operationId,sent[1].payload.operationId);assert.equal(app._hubCreate,null);
 });
