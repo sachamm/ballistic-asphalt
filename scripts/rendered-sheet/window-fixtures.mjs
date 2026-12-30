@@ -3,6 +3,7 @@
 // the three tool windows and the chat cards the system posts. Like
 // fixtures.mjs, everything here is invented for layout and style checks; no
 // rule is evaluated and nothing is evidence of game behavior.
+import {buildSideElevation} from "../../module/sheets/view-models/side-elevation-vm.mjs";
 import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
 import {PUBLICATIONS} from "../../module/rules/publications.mjs";
@@ -134,6 +135,16 @@ const fireTray=()=>{
     weapon("oil","Synthetic oil jet",{disabled:true,showReason:true,disabledReason:"Out of ammunition."})]}}};
 };
 
+// The Move tray with everything the side view can show, as the bar's own view model draws it.
+const sideView=(isCompact=false)=>{
+  const at=(kind,from,to,extra={})=>({id:kind+from,kind,from,to,...extra});
+  const elevation=buildSideElevation({counter:"t",length:1,reach:3,flight:isCompact?{kind:"heli",feet:45}:null,climbing:null,features:[
+    at("slope",-.5,.4,{turn:180}),at("ramp",.7,1.3,{angle:30}),at("water",1.5,2,{depthFeet:2}),at("ditch",2.2,2.6,{widthFeet:6,hasRamp:true}),
+    at("ceiling",1,2.4,{heightFeet:20}),at("climb",2.8,3,{climbFeet:12}),at("edge",3.2,3.2,{heightFeet:15,down:true})]});
+  const base=tacticalBar();
+  return {...base,isCompact,tray:{...base.tray,elevation}};
+};
+
 // The Equipment Catalogue draws its own view model over a short list of the system's presets.
 const STRINGS=JSON.parse(readFileSync(new URL("../../lang/en.json",import.meta.url),"utf8"));
 const t=(key,data={})=>key.split(".").reduce((value,part)=>value?.[part],STRINGS).replace(/\{(\w+)\}/g,(match,name)=>data[name]??match);
@@ -183,6 +194,8 @@ export const WINDOWS={
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},
   "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
   "tactical bar: fire tray with a firing arc":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:fireTray},
+  "tactical bar: side view":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:()=>sideView()},
+  "tactical bar: side view, compact":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar ba-density-compact",form:false,frameless:true,atBottom:true,width:480,context:()=>sideView(true)},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},

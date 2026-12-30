@@ -14,6 +14,7 @@ import {addEdgeWallFields,checkEdgeWallCreate,checkEdgeWallUpdate} from "./modul
 import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/services/record-locks.mjs";
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
+import {registerCanvasGizmoSetting} from "./module/sheets/canvas-gizmo.mjs";
 import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
@@ -25,6 +26,7 @@ let tacticalBar;
 Hooks.once("init", () => {
   registerGameplay();
   registerSampleWorldSettings();
+  registerCanvasGizmoSetting();
   tacticalBar=registerTacticalBar();
   // Before any window registers its own hooks, so a window that redraws on a change reads a fresh index (#965).
   registerDriverIndexHooks();

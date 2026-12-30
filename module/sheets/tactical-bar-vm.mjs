@@ -20,6 +20,7 @@ import {COLLISION_TYPES,contactAdmission} from "../rules/collision-contact.mjs";
 import {isOversizedBody} from "../rules/oversized.mjs";
 import {helicopterClimbDeduction} from "../rules/helicopters.mjs";
 import {aimInputs,collisionInputs,currentErrors,grenadeInputs,moveInputs,paceInputs,previewReadout,rammerTicked,salvoRows,weaponModifier} from "./tactical-bar-inputs.mjs";
+import {buildSideElevation} from "./view-models/side-elevation-vm.mjs";
 import {phaseTurnState} from "../rules/movement-readiness.mjs";
 import {WEAPON_CONCEALMENT_NOTICE} from "./weapon-concealment.mjs";
 
@@ -646,7 +647,7 @@ export function buildTacticalBarContext(input={}) {
     forcedState=null,pendingPush=null,collision=null,salvoComposer=null,salvo=null,pointPicker=null,
     overrideLedger=null,overrideState=null,speedDraft={},moveDraft={},weapons=null,jumpInfo=null,returnVehicle=null,
     launcher={},gmQueue={},candidates=[],globalWaitingNotice="",actingChoices=[],
-    preview=null,paceDraft=null,fireDraft=null,exitDraft=null,grenadeDraft=null,rammerConfirmed=false,canPushPlant=false,rammerContact:rammerFor="",invalidFields=null,fieldErrors=null,targets=[],firingArc=null
+    preview=null,paceDraft=null,fireDraft=null,exitDraft=null,grenadeDraft=null,rammerConfirmed=false,canPushPlant=false,rammerContact:rammerFor="",invalidFields=null,fieldErrors=null,targets=[],firingArc=null,elevation=null,elevationDismissed=null
   }=input;
 
   const isGM=Boolean(user?.isGM),active=Boolean(state?.active),boundScene=Boolean(state?.scene);
@@ -775,7 +776,7 @@ export function buildTacticalBarContext(input={}) {
     },
     row1,row2,
     tray:{
-      section,heading:fullName,
+      section,heading:fullName,elevation:section==="gm-queue"?null:buildSideElevation(elevation,{dismissed:elevationDismissed}),
       isSpeed:section==="speed",isMove:section==="move",isFire:section==="fire",
       isOnFoot:section==="on-foot",isCollision:section==="collision",isGmQueue:section==="gm-queue",isForced:section==="forced",
       speed:buildSpeedSection({actor,items,state,speedDraft,canPushPlant,descriptors:summary.actions,errors}),

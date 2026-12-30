@@ -8,6 +8,7 @@ import {
 } from "./tactical-bar-layout.mjs";
 import {ParticipantDrawerApp, buildParticipantDrawerContext, closeDrawerSafely} from "./participant-drawer.mjs";
 import {setActingPin} from "./tactical-bar-counter.mjs";
+import {canvasGizmoPlan} from "./canvas-gizmo.mjs";
 import {showFiringArcOverlay, watchFiringArcOverlay} from "./firing-arc-overlay.mjs";
 
 const disclosures = {
@@ -49,7 +50,7 @@ export function createTacticalBarClass(Base) {
     static getInstance(options) { return instance ?? new this(options); }
     static open(options) { return this.getInstance(options).render({force: true}); }
 
-    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, clearPreview = null, showCollision = null, ...options} = {}) {
+    constructor({getInput, dispatch, Drawer = ParticipantDrawerApp, clearPreview = null, showCollision = null, showGizmo = null, ...options} = {}) {
       if (instance) return instance;
       if (typeof getInput !== "function" || typeof dispatch !== "function") {
         throw new TypeError("Tactical Bar requires getInput and dispatch.");
@@ -60,6 +61,7 @@ export function createTacticalBarClass(Base) {
       this.Drawer = Drawer;
       this.clearPreview = clearPreview;
       this.showCollision = showCollision;
+      this.showGizmo = showGizmo;
       this.ui = {commandGate: new CommandGate(), salvoComposer: new SalvoComposer(), overrideLedger: new OverrideLedger()};
       this.drawer = null;
       this._themes = new Set();
@@ -121,7 +123,7 @@ export function createTacticalBarClass(Base) {
       const input = {...live, layout: undefined, layoutInput: {...live.layoutInput, ...this._measure()}};
       for (const key of ["actingCrewId", "commandGate", "gateAction", "salvoComposer", "overrideLedger", "pointPicker",
         "activePanel", "panelOpen", "trayOpen", "activeTraySection", "drawerOpen", "moreOpen", "crewOverflowOpen",
-        "allActionsOpen", "gmMenuOpen", "actingChoices", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "rammerContact", "invalidFields", "fieldErrors"]) {
+        "allActionsOpen", "gmMenuOpen", "actingChoices", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "rammerContact", "invalidFields", "fieldErrors", "elevationDismissed"]) {
         if (Object.hasOwn(this.ui, key)) input[key] = this.ui[key];
       }
       for (const key of ["moveDraft", "speedDraft", "salvo", "launcher", "collision"]) {
@@ -238,6 +240,7 @@ export function createTacticalBarClass(Base) {
       const collisionShown = context.showTraySection && tray?.isCollision && tray.collision.showGmResolve;
       this.showCollision?.(collisionShown ? tray.collision.overlay : null);
       this._showFiringArc();
+      this.showGizmo?.(canvasGizmoPlan({context, input: this._input}), {onChange: draft => this._draftFromMap(draft)});
       this._bindObservers();
       this._bindControls();
       await this._syncDrawer(context);
@@ -345,14 +348,42 @@ export function createTacticalBarClass(Base) {
         drawerOpen: name === "drawer", trayOpen: name === "tray", panelOpen: !!name});
     }
 
+    // Whether the bar on screen is no longer the one a control was drawn for.
+    _outdated(input, context) {
+      return context.hidden || context.row1.actorUuid !== this.context.row1.actorUuid ||
+        context.active !== this.context.active || context.row1.tokenUuid !== this.context.row1.tokenUuid ||
+        input.state?.id !== this._renderedEncounterId || context.isGM !== this.context.isGM;
+    }
+
+    // A handle on the map drafts through the same commands as the Move tray's own controls. It commits nothing.
+    _draftFromMap(draft) {
+      return this._mapDraft = (this._mapDraft ?? Promise.resolve()).then(() => this._applyMapDraft(draft)).catch(report);
+    }
+
+    async _applyMapDraft({verb, value}) {
+      const send = async (action, dataset, fieldValue) => {
+        if (this._disposed || this._closing || !this.element) return false;
+        const {input, context} = await this._snapshot();
+        if (this._disposed || this._closing || !this.element) return false;
+        if (this._outdated(input, context) || !context.showTraySection || !context.tray.isMove) {
+          await this.refresh();
+          return false;
+        }
+        if (action === "barSelectMoveSlot" && context.tray.move.slots.some(slot => slot.id === dataset.moveSlot && slot.selected)) return true;
+        const result = await this.dispatch({action, event: null, target: {dataset, value: fieldValue}, ui: this.ui, app: this, input, context,
+          refresh: () => this.refresh()});
+        return result?.ok !== false;
+      };
+      if (verb === "skid") return send("barSelectSkid", {skidDistance: String(value)});
+      if (!["straight", "bend"].includes(verb) || !await send("barSelectMoveSlot", {moveSlot: verb})) return;
+      return send("barChange", {field: verb === "bend" ? "angle" : "distance"}, String(value));
+    }
+
     async _route(action, event, target) {
       if (!/^bar[A-Z]/.test(action) || this._disposed || this._closing) return;
       const {input, context} = await this._snapshot();
       if (this._disposed || this._closing || !this.element) return;
-      if (context.hidden || target.closest(owner) !== this.element ||
-          !this.element.contains(target) || context.row1.actorUuid !== this.context.row1.actorUuid ||
-          context.active !== this.context.active || context.row1.tokenUuid !== this.context.row1.tokenUuid ||
-          input.state?.id !== this._renderedEncounterId || context.isGM !== this.context.isGM) return this.refresh();
+      if (target.closest(owner) !== this.element || !this.element.contains(target) || this._outdated(input, context)) return this.refresh();
       if (Object.hasOwn(disclosures, action)) {
         const [key, selector] = disclosures[action];
         if (key === "gmMenuOpen" && !context.isGM) return;
@@ -391,6 +422,11 @@ export function createTacticalBarClass(Base) {
           }
           break;
         }
+        case "barDismissElevation":
+          // Kept away until something else on the ground, or the counter's own height, calls for it.
+          this.ui.elevationDismissed = context.tray.elevation?.signature;
+          this._nextFocus = '[data-action="barCloseTray"]';
+          break;
         case "barSelectCrew":
           if (!context.row2.crewTabs.tabs.some(tab => tab.id === target.dataset.crewId)) return;
           if (target.dataset.crewId !== context.row2.crewTabs.selectedId) this._resetDrafts();
@@ -555,6 +591,7 @@ export function createTacticalBarClass(Base) {
       if (instance === this) instance = null;
       this.clearPreview?.();
       this.showCollision?.(null);
+      this.showGizmo?.(null);
       this._dropFiringArc();
       const drawer = this.drawer;
       this.drawer = null;

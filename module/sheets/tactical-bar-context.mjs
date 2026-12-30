@@ -25,9 +25,9 @@ import {climbRecord} from "../rules/climbing.mjs";
 import {windShellClosed} from "../rules/wind-shell.mjs";
 import {isFunnyCar, shellOpen} from "../rules/drag-racing.mjs";
 import {contactKey, readContacts} from "../rules/collision-contact.mjs";
-import {pushesAgainst} from "../rules/vehicle-impact.mjs";
+import {conformToAdvance, pushesAgainst} from "../rules/vehicle-impact.mjs";
 import {validateBoundaryDecision} from "../rules/boundary-collision.mjs";
-import {arcFacing, counterCorners, overlaps} from "../rules/geometry.mjs";
+import {arcFacing, counterCorners, movementPreview, overlaps} from "../rules/geometry.mjs";
 import {counterDimensions, vehicleArc} from "../rules/vehicles.mjs";
 import {contactPlaces, counterLayout, isLongBody, isTruckBody, placeLabel, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
 import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
@@ -38,6 +38,7 @@ import {vehicleWeaponFireBlocker} from "../rules/weapon-readiness.mjs";
 import {firingArcPlan} from "./firing-arc-overlay.mjs";
 import {participantLabel, sceneTokenCandidates} from "./scene-targets.mjs";
 import {filterVisibleRegions} from "./preview-core.mjs";
+import {sideElevationInput} from "./side-elevation.mjs";
 import {oppositeDirections, rammerTicked} from "./tactical-bar-inputs.mjs";
 import {projectOccupantsAndOperator} from "./tactical-bar-state.mjs";
 
@@ -246,6 +247,35 @@ function firingArcInput({vehicle,source,map,user,ui}) {
   }
 }
 
+const counterShape=token=>{const shape=poseOf(token);return shape&&{pose:{x:shape.pose.x,y:shape.pose.y,rotation:shape.pose.rotation},length:shape.length,width:shape.width};};
+
+/** The canvas handles' surroundings (#980): the other counters this viewer sees, and the line to the target. */
+function gizmoInput({source,map,target,weapons}) {
+  const own=poseOf(source);
+  if(!own)return null;
+  const others=map.tokens.filter(t=>t!==source&&!(t.actor.type==="driver"&&t.actor.system.onFoot===false)).map(counterShape).filter(Boolean);
+  const aimed=(weapons??[]).filter(row=>!row.dropped&&row.inArc!==undefined),at=({pose})=>({x:pose.x,y:pose.y});
+  return {others,sightline:target?{from:at(own),to:at(target),range:target.range??null,inArc:aimed.length?aimed.some(row=>row.inArc):null}:null};
+}
+
+/** How the ground lies ahead of the counter. An unreadable scene leaves the side view out and the bar in place. */
+function elevationInput(args) {
+  try{return sideElevationInput(args);}
+  catch(error){console.error("Tactical Bar side view",error);return null;}
+}
+
+/** Where each choice of pivot would leave this vehicle after another half inch of the push, for the map (#980). */
+function pushGhosts({due,row,source,map}) {
+  const struck=row?.impact?.mover==="A"?1:0,rammer=map.tokens.find(t=>t.document.uuid===row?.tokens[1-struck]);
+  const pusher=counterShape(rammer),own=counterShape(source);
+  if(!pusher||!own)return [];
+  try {
+    const next=movementPreview(pusher.pose,{kind:"straight",distance:.5,reverse:Number(rammer.actor.system.speed)<0,length:pusher.length,width:pusher.width});
+    return due.choices.map(pivot=>({pivot,selected:pivot===due.pivot,length:own.length,width:own.width,
+      pose:conformToAdvance(pusher,own,[next],struck?row.impact.sideB:row.impact.sideA,pivot).end}));
+  } catch{return [];}
+}
+
 /** The places a contact on this vehicle may be given by name. */
 function placesOn(actor) {
   const {body,bed}=actor.system.design??{};
@@ -289,7 +319,8 @@ function contactInput({source,target,map,user,users,state,ui,services}) {
   const pendingPush=due?{contact:due.key,dueThisPhase:true,isStruckDriver:owns(source.actor,user),
     choices:due.choices,selectedPivot:due.pivot,pivotSaved:ui.savedPivot?.contact===due.key&&
       ui.savedPivot.phase===`${state.id}:${state.turn}:${state.phase}`&&ui.savedPivot.pivot===due.pivot}:null;
-  if(pendingPush||!target||!poseOf(source))return {pendingPush};
+  if(pendingPush)return {pendingPush,pushGhosts:pushGhosts({due,row:involved.find(c=>c.key===due.key),source,map})};
+  if(!target||!poseOf(source))return {pendingPush};
   const a=source.document,b=map.target.document;
   const contact=contactKey(source.actor.uuid,target.actorUuid);
   const prior=contacts.find(c=>c.key===contact);
@@ -440,10 +471,13 @@ export function createTacticalBarInput(deps={}) {
     const regions=list(map.scene?.regions);
     const waterNames=vehicle&&source&&filterVisibleRegions(regions,user).length===regions.length?
       services.vehicleWaterNames(source.document):[];
+    const weapons=weaponRows(actor,items,state,source,targetSnapshot,ui.fireDraft?.targetType==="ground");
     return {...base,state:safeState,actor,items,actors:related,participants,obligations,actingToken,targetSnapshot,
       isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
-      forcedState:forcedMode(actor,state),weapons:weaponRows(actor,items,state,source,targetSnapshot,ui.fireDraft?.targetType==="ground"),
+      forcedState:forcedMode(actor,state),weapons,
+      gizmo:gizmoInput({source,map,target:targetSnapshot,weapons}),
+      elevation:source?elevationInput({token:source.document,actor:selected,state,user,shape:poseOf(source)}):null,
       firingArc:firingArcInput({vehicle,source,map,user,ui}),
       // The visible participants a split salvo may add as targets.
       targets:sceneTokenCandidates(map.snapshot).filter(row=>row.value!==source?.document.uuid&&

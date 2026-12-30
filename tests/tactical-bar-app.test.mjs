@@ -5,6 +5,8 @@ import {setImmediate as settle} from "node:timers/promises";
 import {createTacticalBarClass, TacticalBarApp} from "../module/sheets/tactical-bar-app.mjs";
 import {BODY_DOCK_CSS_VARS} from "../module/sheets/sheet-lifecycle.mjs";
 import {CommandGate, SalvoComposer, OverrideLedger} from "../module/sheets/tactical-bar-state.mjs";
+import {createTacticalBarDispatch} from "../module/sheets/tactical-bar-actions.mjs";
+import {encounterRules} from "../module/rules/profiles.mjs";
 import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
 import {FIRING_ARC_NOTE} from "../module/sheets/firing-arc-overlay.mjs";
 import {WEAPON_CONCEALMENT_NOTICE} from "../module/sheets/weapon-concealment.mjs";
@@ -709,4 +711,59 @@ test("a viewer who may not inspect the vehicle gets the notice and nothing about
   await app.refresh();
   assert.equal(f.toggle("w1").getAttribute("aria-pressed"),"false");
   assert.equal(drawn.length,1);
+});
+
+test("a handle on the map drafts through the Move tray's own commands, one at a time, and commits nothing (#980)", async t => {
+  const {app,live,button} = fixture(t);
+  const shown = [], sent = [];
+  let draftFromMap;
+  app.showGizmo = (plan, options) => { shown.push(plan); draftFromMap = options?.onChange ?? draftFromMap; };
+  const previews = [];
+  const real = createTacticalBarDispatch({runViewerSafePreview: ({payload}) => (previews.push(payload), {ok:true}), requestAction: () => assert.fail("nothing is committed")});
+  app.dispatch = args => (sent.push([args.action, args.target.dataset, args.target.value]), real(args));
+  live.scene = {id:"s"};
+  live.state = {...live.state,rules:encounterRules([],{ruleset:"classic-2014"})};
+  Object.assign(live.actor.system,{speed:50,turnState:{}});
+  live.actingToken = {uuid:live.actor.tokenUuid, actorUuid:live.actor.uuid, scale:100, length:1, width:.5, pose:{x:3,y:5,rotation:0}};
+  live.gizmo = {others:[],sightline:null};
+  live.previewSnapshot = {};
+  await app.render();
+  assert.equal(shown.at(-1),null,"nothing without an open tray");
+  emit(app.element,button("barOpenTraySection"));
+  await settle();
+  assert.equal(shown.at(-1).move.verb,"straight");
+  assert.equal(shown.at(-1).tokenUuid,live.actor.tokenUuid);
+  await Promise.all([draftFromMap({verb:"straight",value:.5}),draftFromMap({verb:"bend",value:-30}),draftFromMap({verb:"skid",value:.25})]);
+  assert.deepEqual(sent.map(([action,data,value]) => [action,Object.values(data)[0],value]),[["barChange","distance","0.5"],
+    ["barSelectMoveSlot","bend",undefined],["barChange","angle","-30"],["barSelectSkid","0.25",undefined]]);
+  assert.equal(app.ui.moveDraft.kind,"bend");
+  assert.equal(app.ui.moveDraft.angle,-30);
+  assert.equal(app.ui.moveDraft.skid,.25);
+  assert.equal(previews.at(-1).angle,-30);
+  await app.refresh();
+  assert.deepEqual([shown.at(-1).move.verb,shown.at(-1).move.angle,shown.at(-1).move.skid],["bend",-30,.25]);
+  // The encounter moved on before the handle was let go.
+  const count = sent.length;
+  live.state = {...live.state,id:"next"};
+  await draftFromMap({verb:"straight",value:1});
+  assert.equal(sent.length,count);
+  await app.close();
+  assert.equal(shown.at(-1),null);
+});
+
+test("the side view is put away from its own button and comes back when the ground changes (#980)", async t => {
+  const {app,live,button,doc} = fixture(t);
+  const ramp = {id:"r",kind:"ramp",from:1,to:2,angle:30};
+  live.elevation = {counter:"t",length:1,reach:3,features:[ramp]};
+  await app.render();
+  emit(app.element,button("barOpenTraySection"));
+  await settle();
+  assert.equal(app.context.tray.elevation.dismissed,false);
+  emit(app.element,app.element.add("button",{"data-action":"barDismissElevation"}));
+  await settle();
+  assert.equal(app.context.tray.elevation.dismissed,true);
+  assert.equal(doc.activeElement,button("barCloseTray"));
+  live.elevation = {...live.elevation,features:[ramp,{id:"w",kind:"water",from:2,to:3,depthFeet:1}]};
+  await app.refresh();
+  assert.equal(app.context.tray.elevation.dismissed,false);
 });
