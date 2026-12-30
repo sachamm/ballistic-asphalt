@@ -93,8 +93,9 @@ const seatRow=(row)=>({id:row.slice(0,row.lastIndexOf(":")),role:row.slice(row.l
  */
 export function rosterRepairs(driver,{user=game.user,actors=game.actors}={}) {
   const everyone=list(actors),repairs=[];
+  // A link to someone else's Driver, or a seat holding one, is not this user's to clear.
   const add=(document,kind,text,update,seats=null)=>repairs.push({id:`${kind}:${document.id}`,kind,documentUuid:document.uuid,name:document.name,text,update,
-    allowed:owns(document,user)&&(!seats||!seatRefusal(seatsOf(document.system),seats,user,{actors}))});
+    allowed:owns(document,user)&&!(kind==="employer"&&pointerUpdateRefusal(document,update,user,{},{actors}))&&(!seats||!seatRefusal(seatsOf(document.system),seats,user,{actors}))});
   const mine=vehicle=>vehicle.system.ownerDriverId===driver.id||seatsOf(vehicle.system).passengerId===driver.id||seatsOf(vehicle.system).crew.some(row=>seatRow(row).id===driver.id);
   const team=everyone.filter(actor=>actor.type==="driver"&&(actor.id===driver.id||actor.system.employerId===driver.id));
   const garage=everyone.filter(actor=>actor.type==="vehicle"&&mine(actor));

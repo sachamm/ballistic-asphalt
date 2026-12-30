@@ -88,6 +88,16 @@ export function assertNoOpenOperation(actor) {
   if(receipt)throw new Error(operationBlocks(actor.name,receipt.label));
 }
 
+// Called before anything else changes the record. A receipt whose change was wholly saved or not begun is closed first: a
+// later change would otherwise make it look half saved. Throws when one is half saved, or cannot be closed.
+export async function clearForChange(actor) {
+  assertNoOpenOperation(actor);
+  if(!receiptsOf(actor).some(open))return;
+  await settleReceipts(actor);
+  const left=receiptsOf(actor).find(open);
+  if(left)throw new Error(`${actor.name}: the record of an earlier change (${left.label}) could not be closed, so nothing else was changed. Try again.`);
+}
+
 // --- Saving ------------------------------------------------------------------------------------------------------------
 async function save(actor,receipt) {
   const stored=()=>same(receiptOf(actor,receipt.operationId),receipt);
@@ -125,9 +135,18 @@ export async function settleReceipts(actor) {
   }
 }
 
+// The public card of a change, kept with its receipt so a repeated request names it instead of posting another.
+export async function recordReceiptMessage(actor,operationId,messageId) {
+  const receipt=messageId?receiptOf(actor,operationId):null;
+  if(!receipt)return;
+  const saved=await save(actor,{...receipt,messageId});
+  if(!saved.saved)console.warn("ballistic-asphalt | a receipt's card was not recorded",operationId,saved.error);
+}
+const cardOf=receipt=>receipt.messageId?{messageId:receipt.messageId}:{};
+
 function partialResult(actor,receipt,reason) {
   const missing=receipt.steps.filter(step=>!stepApplied(step,actor)).map(step=>step.label);
-  return {status:"partial",operationId:receipt.operationId,label:receipt.label,remaining:missing,
+  return {status:"partial",operationId:receipt.operationId,label:receipt.label,remaining:missing,...cardOf(receipt),
     text:`${actor.name}: ${receipt.label} was only partly saved${reason?` (${reason})`:""}. Not saved: ${missing.join("; ")}. Recovery required: finish the change, or the GM accepts the record as it is.`,
     resultingActorVersion:actorVersion(actor)};
 }
@@ -137,7 +156,7 @@ async function earlierAnswer(actor,{operationId,proposal}) {
   if(!receipt)return null;
   if(receipt.proposal!==proposalDigest(proposal))throw new Error(OPERATION_ID_REUSED);
   if(open(receipt)){await settleReceipts(actor);receipt=receiptOf(actor,operationId)??receipt;}
-  return {...(open(receipt)?partialResult(actor,receipt):{...receipt.result,status:receipt.status==="refused"?"failed":"complete",operationId}),repeated:true};
+  return {...(open(receipt)?partialResult(actor,receipt):{...receipt.result,status:receipt.status==="refused"?"failed":"complete",operationId}),...cardOf(receipt),repeated:true};
 }
 
 /**
@@ -152,8 +171,7 @@ export async function runOperation(actor,operation) {
   requireOperationId(operationId);
   const earlier=await earlierAnswer(actor,operation);
   if(earlier)return earlier;
-  assertNoOpenOperation(actor);
-  await settleReceipts(actor);
+  await clearForChange(actor);
   if(baseActorVersion!==undefined&&baseActorVersion!==actorVersion(actor))throw new Error(VERSION_CHANGED);
   const {steps,label,text}=await operation.prepare();
   const base=actorVersion(actor);
@@ -197,7 +215,7 @@ export async function reconcileOperation(actor,{operationId,mode="check"},user,{
   await settleReceipts(actor);
   const receipt=receiptOf(actor,operationId);
   if(!receipt)return {status:"complete",outcome:"not-found",operationId,...done(actor,`${actor.name}: this record holds no such request, so it changed nothing.`)};
-  if(!open(receipt))return {...receipt.result,status:"complete",outcome:receipt.status,operationId};
+  if(!open(receipt))return {...receipt.result,status:"complete",outcome:receipt.status,operationId,...cardOf(receipt)};
   if(mode==="check")return {...partialResult(actor,receipt),outcome:"recovery-required"};
   if(mode==="accept") {
     if(!user?.isGM)throw new Error("Only the GM accepts a partly saved change as it is.");

@@ -2,7 +2,7 @@
 import {requireCraftFit} from "../rules/craft-equipment.mjs";
 import {createOwnedDriverAsset,deployOwnedToken,registerPlayerCreation} from "./owned-assets.mjs";
 import {installDriverPreset,reconcileDriverOperation} from "./driver-install.mjs";
-import {assertNoOpenOperation,blockingReceipt,operationBlocks} from "./operation-receipts.mjs";
+import {blockingReceipt,clearForChange,operationBlocks} from "./operation-receipts.mjs";
 import {seatRefusal,seatsOf} from "./seat-guard.mjs";
 import {checkSeatPlan,recoverDeletedDriver,repairRoster,swapSeats} from "./driver-roster.mjs";
 import {WORKSHOP_POLICY_CHOICES,WORKSHOP_POLICY_DEFAULT,WORKSHOP_POLICY_SETTING} from "./workshop-access.mjs";
@@ -3680,9 +3680,9 @@ function startCandidateActors(startScene=canvas.scene??null) {
 }
 
 // A participant, or someone aboard one, whose last change was only partly saved keeps an encounter from starting (#965).
+const driversOf=(actors,state)=>[...new Set([...actors,...actors.filter(actor=>actor.type==="vehicle").flatMap(actor=>occupants(actor,state))])].filter(person=>person.type==="driver");
 function openOperation(actors,state) {
-  const people=[...actors,...actors.filter(actor=>actor.type==="vehicle").flatMap(actor=>occupants(actor,state))];
-  for(const person of new Set(people)){const receipt=person.type==="driver"?blockingReceipt(person):null;if(receipt)return operationBlocks(person.name,receipt.label);}
+  for(const person of driversOf(actors,state)){const receipt=blockingReceipt(person);if(receipt)return operationBlocks(person.name,receipt.label);}
   return "";
 }
 
@@ -3774,6 +3774,7 @@ async function startEncounter(user) {
   }
   const unfinished=openOperation(actors,proposedState);
   if(unfinished)throw new Error(unfinished);
+  for(const person of driversOf(actors,proposedState))await clearForChange(person);
   // No phase end is in progress in a new encounter; cleared before anything
   // is reset, so a failure here changes nothing.
   await clearPhaseDebris();
@@ -4643,7 +4644,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="reconcileInstall")return reconcileDriverOperation(actor,payload,current,user,{postCard:postWorkshopCard});
   if(action==="deployOwnedToken")return deployOwnedToken(actor,payload,current,user);
   // A Driver with a partly saved change takes no other change until it is reconciled (#965).
-  if(actor?.type==="driver"&&!current.active)assertNoOpenOperation(actor);
+  if(actor?.type==="driver"&&!current.active)await clearForChange(actor);
+  if(["crew","swapSeats"].includes(action)&&!current.active)for(const id of [payload.person,payload.other]){const person=id?game.actors.get(id):null;if(person)await clearForChange(person);}
   if(action==="repairRoster")return repairRoster(actor,payload,current,user);
   // One guard for every weapon command, before any of them runs.
   assertMayUseWeapons(actor,action,payload,{actors:game.actors});

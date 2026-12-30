@@ -31,11 +31,12 @@ function seatsAfter(current,changes,wholeSystem) {
   }
   return {crew,passengerId};
 }
-// Drivers whose place differs between two seat plans.
+// Drivers whose place differs between two seat plans, a seat listed twice counting twice.
 export function affected(before,after) {
   const list=seats=>[...seats.crew,...(seats.passengerId?[`${seats.passengerId}:sidecarPassenger`]:[])];
   const [a,b]=[list(before),list(after)];
-  return [...new Set([...a.filter(row=>!b.includes(row)),...b.filter(row=>!a.includes(row))].map(row=>row.slice(0,row.lastIndexOf(":"))))];
+  const count=(seats,row)=>seats.filter(other=>other===row).length;
+  return [...new Set([...a,...b].filter(row=>count(a,row)!==count(b,row)).map(row=>row.slice(0,row.lastIndexOf(":"))))];
 }
 // "" when `user` may move from one seat plan to the other. A seat naming a deleted Driver may always be cleared.
 export function seatRefusal(before,after,user,{actors=globalThis.game?.actors}={}) {

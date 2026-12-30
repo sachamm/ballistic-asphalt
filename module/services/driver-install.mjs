@@ -10,7 +10,7 @@ import {wornRoute} from "../rules/worn-gear.mjs";
 import {armorChange} from "./personal-armor.mjs";
 import {personalPresetItem} from "./personal-equipment.mjs";
 import {assertCarriedLoadLegal} from "./weight-encumbrance.mjs";
-import {receiptOf,reconcileOperation,runOperation} from "./operation-receipts.mjs";
+import {receiptOf,reconcileOperation,recordReceiptMessage,runOperation} from "./operation-receipts.mjs";
 import {failureText,gmNotice} from "./gm-notice.mjs";
 
 export const LOADOUT_LOCKED="Change personal loadouts between encounters.";
@@ -61,6 +61,10 @@ function installSteps(actor,item,destination) {
   return [add];
 }
 
+async function publish(actor,result,postCard,entry) {
+  result.messageId=await postCard(entry);
+  await recordReceiptMessage(actor,result.operationId,result.messageId);
+}
 const publicResult=({failure,failedStep,...result},actor)=>{
   if(failure)gmNotice(`${actor.name}: ${failedStep==="wear"?"wearing":"adding"} new equipment failed (${failureText(failure)}).`);
   return result;
@@ -88,7 +92,7 @@ export async function installDriverPreset(actor,payload,state,user,{postCard=asy
     name=preset.name;
     return {steps:installSteps(actor,{_id:foundry.utils.randomID(),...preset},destination),label:`adding ${name}`,text:`${actor.name}: ${name} added and ${destination}.`};
   }});
-  if(!result.repeated&&result.status!=="failed")result.messageId=await postCard({action:"installCataloguePreset",actor:user.name,vehicle:actor.name,
+  if(!result.repeated&&result.status!=="failed")await publish(actor,result,postCard,{action:"installCataloguePreset",actor:user.name,vehicle:actor.name,
     changes:[result.status==="partial"?result.text:`${name}, ${destination}`],status:result.status});
   return publicResult(result,actor);
 }
@@ -105,6 +109,6 @@ export async function reconcileDriverOperation(actor,payload,state,user,{postCar
     else assertCarriedLoadLegal(actor,items);
   }});
   if(["complete","accepted"].includes(result.outcome)&&open&&["applying","partial"].includes(open.status)&&payload.mode!=="check")
-    result.messageId=await postCard({action:"installCataloguePreset",actor:user.name,vehicle:actor.name,changes:[result.text],status:"complete"});
+    await publish(actor,result,postCard,{action:"installCataloguePreset",actor:user.name,vehicle:actor.name,changes:[result.text],status:"complete"});
   return publicResult(result,actor);
 }
