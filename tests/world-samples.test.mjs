@@ -528,7 +528,7 @@ test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter
   }
 });
 
-test("runSampleLibraryMenu upgrades default-SVG sample tokens and solidLines sample grids while preserving custom art and styles", async () => {
+test("runSampleLibraryMenu upgrades default-SVG sample tokens and unmigrated solidLines sample grids once while preserving custom art, sizes, and styles", async () => {
   const mock = createFoundryMock({worldRuleset: "deluxe-1985"});
   const prevUi = globalThis.ui;
   const notices = {info: [], warn: []};
@@ -537,45 +537,88 @@ test("runSampleLibraryMenu upgrades default-SVG sample tokens and solidLines sam
     await seedWorldSamples();
     const firstDriver = mock.actors.find(a => a.type === "driver");
     const customDriver = mock.actors.filter(a => a.type === "driver")[1];
+    const resizedSampleDriver = mock.actors.filter(a => a.type === "driver")[2];
     const firstVehicle = mock.actors.find(a => a.type === "vehicle");
     const defaultGridScene = mock.scenes[0];
     const customGridScene = mock.scenes[1];
+    const revertedGridScene = mock.scenes[3];
 
     firstDriver.prototypeToken.texture.src = "systems/ballistic-asphalt/assets/pedestrian.svg";
     firstDriver.prototypeToken.width = 0.75;
     firstDriver.prototypeToken.height = 0.75;
-    // Floating-point serialization drift within 1e-4 (e.g. 40/15) must not trigger repeated upgrades.
+    // Floating-point serialization drift within 1e-4 (e.g. 40/15) must not trigger repeated upgrades even when art updates.
     const busVehicle = mock.actors.find(a => a.type === "vehicle" && a.system?.design?.body === "bus40");
-    if (busVehicle) busVehicle.prototypeToken.height = 2.66667;
+    if (busVehicle) {
+      busVehicle.prototypeToken.texture.src = "systems/ballistic-asphalt/assets/vehicle.svg";
+      busVehicle.prototypeToken.height = 2.66667;
+    }
+    // Custom art + custom size must both survive a forced menu refresh.
     customDriver.prototypeToken.texture.src = "worlds/my-world/custom-driver.webp";
+    customDriver.prototypeToken.width = 0.5;
+    customDriver.prototypeToken.height = 0.5;
+    // Default bespoke .png art with a GM-adjusted size must also keep its custom size.
+    resizedSampleDriver.prototypeToken.width = 0.75;
+    resizedSampleDriver.prototypeToken.height = 0.75;
     firstVehicle.prototypeToken.texture.src = "systems/ballistic-asphalt/assets/vehicle.svg";
+    // Pre-migration scene (no quarterInchGridMigrated flag) still on Foundry defaults gets migrated once.
+    delete defaultGridScene.flags["ballistic-asphalt"].quarterInchGridMigrated;
     defaultGridScene.grid = {type: 1, size: 100, distance: 15, units: "ft", style: "solidLines", color: "#000000", alpha: 0.2, thickness: 1};
+    delete customGridScene.flags["ballistic-asphalt"].quarterInchGridMigrated;
     customGridScene.grid = {type: 1, size: 100, distance: 15, units: "ft", style: "dashedLines", color: "#123456", alpha: 0.5, thickness: 3};
+    // Already-migrated scene switched back to solidLines intentionally must stay solidLines.
+    revertedGridScene.grid = {type: 1, size: 100, distance: 15, units: "ft", style: "solidLines", color: "#000000", alpha: 0.2, thickness: 1};
     const hexSampleScene = mock.scenes[2];
+    delete hexSampleScene.flags["ballistic-asphalt"].quarterInchGridMigrated;
     hexSampleScene.grid = {type: 2, size: 100, distance: 15, units: "ft", style: "solidLines", color: "#000000", alpha: 0.2, thickness: 1};
     const otherRulesetScene = {id: "classic-other", name: "Classic Other", flags: {"ballistic-asphalt": {sampleKey: "cm-other", sampleRuleset: "classic-2014"}}, grid: {type: 1, size: 100, distance: 15, units: "ft", style: "solidLines", color: "#000000", alpha: 0.2, thickness: 1}};
     mock.scenes.push(otherRulesetScene);
 
+    const expectedActorsUpgraded = busVehicle ? 3 : 2;
     const res = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
     assert.equal(res.driversCreated, 0);
     assert.equal(res.vehiclesCreated, 0);
     assert.equal(res.mapsCreated, 0);
-    assert.equal(res.actorsUpgraded, 2);
+    assert.equal(res.actorsUpgraded, expectedActorsUpgraded);
     assert.equal(res.scenesUpgraded, 1);
     assert.match(firstDriver.prototypeToken.texture.src, /\.png$/i);
     assert.equal(firstDriver.prototypeToken.width, 0.25);
     assert.equal(firstDriver.prototypeToken.height, 0.25);
+    if (busVehicle) {
+      assert.match(busVehicle.prototypeToken.texture.src, /\.png$/i);
+      assert.equal(busVehicle.prototypeToken.height, 2.66667);
+    }
     assert.equal(customDriver.prototypeToken.texture.src, "worlds/my-world/custom-driver.webp");
+    assert.equal(customDriver.prototypeToken.width, 0.5);
+    assert.equal(customDriver.prototypeToken.height, 0.5);
+    assert.equal(resizedSampleDriver.prototypeToken.width, 0.75);
+    assert.equal(resizedSampleDriver.prototypeToken.height, 0.75);
     assert.match(firstVehicle.prototypeToken.texture.src, /\.png$/i);
     assert.equal(defaultGridScene.grid.style, "quarterInch");
     assert.equal(defaultGridScene.grid.color, "#dbe6f2");
     assert.equal(defaultGridScene.grid.alpha, 0.32);
     assert.equal(defaultGridScene.grid.thickness, 2);
+    assert.equal(defaultGridScene.flags["ballistic-asphalt"].quarterInchGridMigrated, true);
     assert.equal(customGridScene.grid.style, "dashedLines");
     assert.equal(customGridScene.grid.color, "#123456");
+    assert.equal(revertedGridScene.grid.style, "solidLines");
     assert.equal(hexSampleScene.grid.style, "solidLines");
     assert.equal(otherRulesetScene.grid.style, "solidLines");
-    assert.match(notices.info.at(-1), /Refreshed 2 sample token\(s\) and 1 sample map grid\(s\)/);
+    assert.match(notices.info.at(-1), new RegExp(`Refreshed ${expectedActorsUpgraded} sample token\\(s\\) and 1 sample map grid\\(s\\)`));
+
+    // Switching the migrated scene back to solidLines after migration sticks across future refreshes.
+    defaultGridScene.grid = {type: 1, size: 100, distance: 15, units: "ft", style: "solidLines", color: "#000000", alpha: 0.2, thickness: 1};
+    const afterRevert = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
+    assert.equal(afterRevert.scenesUpgraded, 0);
+    assert.equal(defaultGridScene.grid.style, "solidLines");
+
+    // Combined create + refresh run includes both added and refreshed counts in the notification.
+    const removedIdx = mock.scenes.findIndex(s => s.id === customGridScene.id);
+    mock.scenes.splice(removedIdx, 1);
+    firstDriver.prototypeToken.texture.src = "systems/ballistic-asphalt/assets/pedestrian.svg";
+    const mixed = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
+    assert.equal(mixed.mapsCreated, 1);
+    assert.equal(mixed.actorsUpgraded, 1);
+    assert.match(notices.info.at(-1), /Added 0 sample characters, 0 sample cars, and 1 sample maps.*refreshed 1 sample token\(s\) and 0 sample map grid\(s\)/i);
   } finally {
     globalThis.ui = prevUi;
     mock.restore();

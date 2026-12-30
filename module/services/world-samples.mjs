@@ -358,7 +358,18 @@ export function buildInitializedVehicleData(sample, {resolveVehicleItem, ruleset
 }
 
 export function buildSeededMapData(sample, {folder = null, sort = 0} = {}) {
-  return {...buildSceneData(sample, {folder}), sort};
+  const scene = buildSceneData(sample, {folder});
+  return {
+    ...scene,
+    sort,
+    flags: {
+      ...scene.flags,
+      [SYSTEM_ID]: {
+        ...scene.flags?.[SYSTEM_ID],
+        quarterInchGridMigrated: true
+      }
+    }
+  };
 }
 
 // --- Settings Registration & Idempotent Seeding Runtime ---
@@ -399,7 +410,8 @@ function buildActorRestorePatch(createdDoc, desiredData, {recoveryOnly = false} 
   const desiredToken = desiredData.prototypeToken?.texture?.src;
   const currentToken = createdDoc.prototypeToken?.texture?.src;
   const tokenIsDefault = !currentToken || DEFAULT_ACTOR_ART.has(currentToken);
-  if (desiredToken && currentToken !== desiredToken && (!recoveryOnly || tokenIsDefault)) {
+  const tokenArtUpdated = Boolean(desiredToken && currentToken !== desiredToken && (!recoveryOnly || tokenIsDefault));
+  if (tokenArtUpdated) {
     patch["prototypeToken.texture.src"] = desiredToken;
     patch["prototypeToken.texture.fit"] = desiredData.prototypeToken?.texture?.fit ?? "contain";
     changed = true;
@@ -408,11 +420,12 @@ function buildActorRestorePatch(createdDoc, desiredData, {recoveryOnly = false} 
   const desiredHeight = desiredData.prototypeToken?.height;
   const currentWidth = createdDoc.prototypeToken?.width;
   const currentHeight = createdDoc.prototypeToken?.height;
-  if (Number.isFinite(desiredWidth) && (!Number.isFinite(currentWidth) || Math.abs(currentWidth - desiredWidth) > 1e-4)) {
+  const shouldSyncSize = !recoveryOnly || tokenArtUpdated;
+  if (Number.isFinite(desiredWidth) && (!Number.isFinite(currentWidth) || (shouldSyncSize && Math.abs(currentWidth - desiredWidth) > 1e-4))) {
     patch["prototypeToken.width"] = desiredWidth;
     changed = true;
   }
-  if (Number.isFinite(desiredHeight) && (!Number.isFinite(currentHeight) || Math.abs(currentHeight - desiredHeight) > 1e-4)) {
+  if (Number.isFinite(desiredHeight) && (!Number.isFinite(currentHeight) || (shouldSyncSize && Math.abs(currentHeight - desiredHeight) > 1e-4))) {
     patch["prototypeToken.height"] = desiredHeight;
     changed = true;
   }
@@ -610,11 +623,16 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     for (const doc of sceneList) {
       const id = sampleIdentity(doc, resolvedRuleset);
       if (!id || !catalogSceneIds.has(id)) continue;
+      if (doc?.flags?.[SYSTEM_ID]?.quarterInchGridMigrated === true) continue;
       const g = doc?.grid ?? {};
       if ((g.type ?? 1) !== 1) continue;
       const isDefaultStyle = !g.style || g.style === "solidLines";
       if (!isDefaultStyle) continue;
-      const patch = {_id: doc.id, "grid.style": QUARTER_INCH_GRID_STYLE};
+      const patch = {
+        _id: doc.id,
+        "grid.style": QUARTER_INCH_GRID_STYLE,
+        "flags.ballistic-asphalt.quarterInchGridMigrated": true
+      };
       const isDefaultColor = !g.color || String(g.color).toLowerCase() === "#000000";
       if (isDefaultColor) patch["grid.color"] = DEFAULT_SCENE_GRID_APPEARANCE.color;
       if (g.alpha === undefined || g.alpha === null || Number(g.alpha) === 0.2) {
@@ -682,6 +700,8 @@ export async function runSampleLibraryMenu({getEncounter = null} = {}) {
       notify?.info?.(`All sample characters, cars, and maps for ${label} are already in this world.`);
     } else if (total === 0) {
       notify?.info?.(`Refreshed ${result.actorsUpgraded ?? 0} sample token(s) and ${result.scenesUpgraded ?? 0} sample map grid(s) for ${label}.`);
+    } else if (upgraded > 0) {
+      notify?.info?.(`Added ${result.driversCreated} sample characters, ${result.vehiclesCreated} sample cars, and ${result.mapsCreated} sample maps for ${label} (refreshed ${result.actorsUpgraded ?? 0} sample token(s) and ${result.scenesUpgraded ?? 0} sample map grid(s)).`);
     } else {
       notify?.info?.(`Added ${result.driversCreated} sample characters, ${result.vehiclesCreated} sample cars, and ${result.mapsCreated} sample maps for ${label}.`);
     }
