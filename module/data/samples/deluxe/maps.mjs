@@ -11,6 +11,9 @@ import {LARGE_MAPS} from "./maps-large.mjs";
 import {PANORAMIC_MAPS} from "./maps-panoramic.mjs";
 import {GRAND_SQUARE_MAPS} from "./maps-grand-square.mjs";
 import {COLOSSAL_MAPS} from "./maps-colossal.mjs";
+import {MEGA_MAPS} from "./maps-mega.mjs";
+import {GRAND_CORRIDOR_MAPS} from "./maps-grand-corridor.mjs";
+import {TITAN_MAPS} from "./maps-titan.mjs";
 
 // Keep imported scene edits isolated from the catalog and later imports.
 function freezeMap(value) {
@@ -22,7 +25,8 @@ function freezeMap(value) {
 }
 
 export const DELUXE_EXPANDED_MAPS = freezeMap([
-  ...LARGE_MAPS, ...PANORAMIC_MAPS, ...GRAND_SQUARE_MAPS, ...COLOSSAL_MAPS
+  ...LARGE_MAPS, ...PANORAMIC_MAPS, ...GRAND_SQUARE_MAPS, ...COLOSSAL_MAPS,
+  ...MEGA_MAPS, ...GRAND_CORRIDOR_MAPS, ...TITAN_MAPS
 ]);
 
 export const DELUXE_MAPS = freezeMap([

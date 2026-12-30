@@ -597,7 +597,7 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
   const missingMapSizesSet = new Set(missingMapEntries.map(({sample}) => sample.sizeTier ?? "standard"));
   const mapSizeSpecs = MAP_SIZE_ORDER
     .filter(tier => missingMapSizesSet.has(tier))
-    .map((tier, idx) => ({tier, type: "Scene", name: mapSizeFolderName(tier), folder: mapsFolder.id, sorting: "a", sort: (idx + 1) * SORT_STEP}));
+    .map(tier => ({tier, type: "Scene", name: mapSizeFolderName(tier), folder: mapsFolder.id, sorting: "a", sort: (MAP_SIZE_ORDER.indexOf(tier) + 1) * SORT_STEP}));
   const mapSizeFolders = new Map();
   const missingMapSizes = [];
   for (const spec of mapSizeSpecs) {

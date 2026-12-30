@@ -37,7 +37,7 @@ import {
   verifyDeluxeMap
 } from "./support/deluxe-1985-verifier.mjs";
 
-test("canonical Round 1 Deluxe roster covers 25 drivers, 49 vehicles (10 distinct family keys & 11 divisions), and 36 maps across 5 size tiers", () => {
+test("canonical Round 1 Deluxe roster covers 25 drivers, 49 vehicles (10 distinct family keys & 11 divisions), and 54 maps across 8 size tiers", () => {
   assert.equal(DELUXE_DRIVER_ROSTER.length, 25);
   assert.equal(new Set(DELUXE_DRIVER_KEYS).size, 25);
   for (const tier of Object.keys(SKILL_TIERS)) {
@@ -60,27 +60,30 @@ test("canonical Round 1 Deluxe roster covers 25 drivers, 49 vehicles (10 distinc
   assert.equal(Object.hasOwn(DELUXE_MANUFACTURERS, "granite"), false);
   assert.equal(DELUXE_VEHICLE_ROSTER.some(v => /ironhorse|granite|harrier|osprey|aegis/i.test(v.name)), false);
 
-  assert.deepEqual(MAP_SIZE_ORDER, ["standard", "large", "panoramic", "grandSquare", "colossal"]);
+  assert.deepEqual(MAP_SIZE_ORDER, ["standard", "large", "panoramic", "grandSquare", "colossal", "mega", "grandCorridor", "titan"]);
   for (const tier of MAP_SIZE_ORDER) {
     assert.ok(MAP_SIZE_TIERS[tier]?.label, `missing MAP_SIZE_TIERS.${tier}`);
   }
-  assert.equal(DELUXE_MAP_ROSTER.length, 36);
-  assert.equal(new Set(DELUXE_MAP_KEYS).size, 36);
-  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "city").length, 4);
-  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "arena").length, 8);
-  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "road").length, 5);
-  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "truckStop").length, 6);
-  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "military").length, 5);
-  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "offroad").length, 8);
+  assert.equal(DELUXE_MAP_ROSTER.length, 54);
+  assert.equal(new Set(DELUXE_MAP_KEYS).size, 54);
+  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "city").length, 7);
+  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "arena").length, 11);
+  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "road").length, 8);
+  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "truckStop").length, 9);
+  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "military").length, 8);
+  assert.equal(DELUXE_MAP_ROSTER.filter(m => m.category === "offroad").length, 11);
   assert.equal(DELUXE_MAP_ROSTER.some(m => m.key === "m-arena-split-oval"), true);
   assert.equal(DELUXE_MAP_ROSTER.filter(m => m.sizeTier === "standard").length, 16);
   for (const tier of ["large", "panoramic", "grandSquare", "colossal"]) {
     assert.equal(DELUXE_MAP_ROSTER.filter(m => m.sizeTier === tier).length, 5, `5 maps in ${tier}`);
   }
+  for (const tier of ["mega", "grandCorridor", "titan"]) {
+    assert.equal(DELUXE_MAP_ROSTER.filter(m => m.sizeTier === tier).length, 6, `6 maps in ${tier}`);
+  }
 
   assert.equal(filterSampleDrivers(DELUXE_DRIVER_ROSTER, { ruleset: "deluxe-1985" }).length, 25);
   assert.equal(filterSampleVehicles(DELUXE_VEHICLE_ROSTER, { ruleset: "deluxe-1985", query: "subcompact" }).length, 2);
-  assert.equal(filterSampleMaps(DELUXE_MAP_ROSTER, { ruleset: "deluxe-1985" }).length, 36);
+  assert.equal(filterSampleMaps(DELUXE_MAP_ROSTER, { ruleset: "deluxe-1985" }).length, 54);
 
   assert.equal(divisionForCost(5000), "div5");
   assert.equal(divisionForCost(5001), "div10");

@@ -10,6 +10,32 @@ import {detectTerrainRegions, pointInPolygon, polygonsOverlapInterior} from "../
 import {edgeCrossing, edgeFromWall} from "../module/rules/edges.mjs";
 
 const system = "ballistic-asphalt";
+const SOF_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
+
+export function readJpegSize(data, label = "jpeg") {
+  assert.ok(data.length >= 4 && data.readUInt16BE(0) === 0xffd8, `${label} is not a JPEG`);
+  let frame = 2;
+  while (frame < data.length) {
+    if (data[frame] !== 0xff) assert.fail(`${label} unexpected non-marker byte at ${frame}`);
+    while (frame < data.length && data[frame] === 0xff) frame++;
+    if (frame >= data.length) break;
+    const marker = data[frame++];
+    if (marker === 0xd9 || marker === 0xda) break; // EOI or SOS (image scan follows)
+    if (marker === 0x00 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) continue; // stuffed or standalone
+    if (SOF_MARKERS.has(marker)) {
+      assert.ok(frame + 7 <= data.length, `${label} truncated SOF frame`);
+      const height = data.readUInt16BE(frame + 3);
+      const width = data.readUInt16BE(frame + 5);
+      assert.ok(width > 0 && height > 0, `${label} invalid JPEG dimensions ${width}x${height}`);
+      return {width, height};
+    }
+    assert.ok(frame + 2 <= data.length, `${label} truncated marker length`);
+    const segLen = data.readUInt16BE(frame);
+    assert.ok(segLen >= 2, `${label} invalid JPEG segment length`);
+    frame += segLen;
+  }
+  assert.fail(`${label} missing SOF marker`);
+}
 
 export function checkMapCatalog(maps, edition, checkTerrain) {
   test("map backgrounds have native scene dimensions and unique provenance", () => {
@@ -19,19 +45,14 @@ export function checkMapCatalog(maps, edition, checkTerrain) {
       const path = "assets/samples/" + edition + "/maps/" + map.key + ".jpg";
       assert.equal(map.background, "systems/" + system + "/" + path);
       const data = readFileSync(new URL("../" + path, import.meta.url));
-      assert.equal(data.readUInt16BE(0), 0xffd8);
-      let frame = 2;
-      while (frame < data.length && ![0xffc0, 0xffc2].includes(data.readUInt16BE(frame))) {
-        frame += 2 + data.readUInt16BE(frame + 2);
-      }
-      assert(frame < data.length, path);
-      const imgHeight = data.readUInt16BE(frame + 5);
-      const imgWidth = data.readUInt16BE(frame + 7);
+      const {width: imgWidth, height: imgHeight} = readJpegSize(data, path);
       if (!map.sizeTier || map.sizeTier === "standard") {
         assert.equal(imgHeight, map.height, path);
         assert.equal(imgWidth, map.width, path);
       } else {
-        assert.ok(imgWidth > 0 && imgHeight > 0 && imgWidth <= map.width && imgHeight <= map.height, path);
+        assert.ok(imgWidth <= map.width && imgHeight <= map.height, path);
+        // Combined with the 4000 px side cap, 8000 px scenes intentionally encode at 4000 px wide (0.5x floor).
+        assert.ok(imgWidth * 2 >= map.width && imgHeight * 2 >= map.height, `${path} too low resolution (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
         assert.equal(imgWidth * map.height, imgHeight * map.width, `${path} aspect mismatch (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
       }
       const hash = createHash("sha256").update(data).digest("hex");

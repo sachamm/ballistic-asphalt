@@ -18,7 +18,7 @@ import {buildingWalls} from "../../module/rules/buildings.mjs";
 import {edgeWallRefusal} from "../../module/rules/edges.mjs";
 import {INSTALLABLE_PRESETS} from "../../module/data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
-import {DIVISIONS, SKILL_TIERS} from "../../module/data/samples/deluxe/catalog-roster.mjs";
+import {DIVISIONS, MAP_SIZE_TIERS, SKILL_TIERS} from "../../module/data/samples/deluxe/catalog-roster.mjs";
 
 // Deluxe 1985 pp. 26-27: exactly 10 core skills (running is free at 0).
 export const DELUXE_SKILLS = Object.freeze([
@@ -1671,8 +1671,10 @@ export function verifyDeluxeMap(map) {
   if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
     errors.push("Map width and height must be positive finite numbers.");
   }
-  if (scale !== 100 || Number(map.grid?.distance) !== 15 || map.grid?.units !== "ft") {
-    errors.push("Map grid must use size 100, distance 15, units 'ft'.");
+  const tierSpec = map.sizeTier === undefined ? MAP_SIZE_TIERS.standard : own(MAP_SIZE_TIERS, map.sizeTier);
+  const expectedScale = tierSpec ? (tierSpec.gridSize ?? 100) : undefined;
+  if (!expectedScale || scale !== expectedScale || Number(map.grid?.distance) !== 15 || map.grid?.units !== "ft") {
+    errors.push(`Map grid for tier "${map.sizeTier ?? "standard"}" must use size ${expectedScale ?? 100}, distance 15, units 'ft'.`);
   }
   if (!["road", "offroad"].includes(map.unmarkedGround)) {
     errors.push(`unmarkedGround must be "road" or "offroad"; got "${map.unmarkedGround}".`);
