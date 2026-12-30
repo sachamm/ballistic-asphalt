@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Pure zero-Foundry encounter action descriptors and shared service-equivalent
 // movement-obligation projection (spec §§2.1-2.4, 7.1).
-import {braking,consumeMovement,movementSchedule} from "../../rules/movement.mjs";
+import {braking,consumeMovement,phaseAllowancePlan} from "../../rules/movement.mjs";
 import {phaseTurnState,vehicleAccelerationBlocker,vehicleHazardBlocker,vehicleManeuverBlocker,vehicleMoveBlocker,vehicleSpeedBlocker} from "../../rules/movement-readiness.mjs";
 import {holdKey} from "../../rules/movement-order.mjs";
 import {representedOnFoot,resting} from "../../rules/pedestrians.mjs";
@@ -124,18 +124,22 @@ export function projectPhaseObligations(options) {
   return sharedProjectPhaseObligations(options);
 }
 
-export function movementWarnings({vehicle={},state,kind="straight",distance=0,skid=0}={}) {
+export function movementWarnings({vehicle={},state,kind="straight",distance=0,skid=0,halfMove=false}={}) {
   const warnings=[];
   if(!state?.active)return warnings;
   const speed=Number(vehicle.speed??0);
   const body=vehicle.design?.body??"midsize";
   const local=phaseTurnState(vehicle.turnState,state);
-  const baseAllowance=movementSchedule(speed)[state.phase-1]??0;
   const climbDeduct=helicopterClimbDeduction(vehicle.turnState?.heli,state.phase,`${state.id}:${state.turn}`);
-  const allowance=Math.max(0,baseAllowance-climbDeduct);
+  const plan=options=>phaseAllowancePlan(speed,state,vehicle.turnState??{},{climbDeduct,...options});
+  let allowance;
+  try{({allowance}=plan({halfMove}));}catch{({allowance}=plan());}
   const spent=Number(local.spent??0);
   const maneuvered=Boolean(local.maneuvered);
 
+  if(halfMove&&!["straight","evenOut","holdMovement","skipMovement"].includes(kind)&&Math.floor(allowance)-spent<1) {
+    warnings.push({code:"half-move-straight",message:"The short move leaves no whole inch this phase, so it can only be straight."});
+  }
   if(kind==="straight"&&!maneuvered&&Math.floor(allowance)-spent>=1&&Math.floor(allowance)-(spent+distance)<1) {
     warnings.push({code:"forfeit-maneuver",message:"Taking this straight distance leaves less than a whole inch and forfeits this phase's maneuver."});
   }

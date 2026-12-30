@@ -24,6 +24,7 @@ export const DOCK_FOCUS_COLLAPSE_SELECTORS=Object.freeze([
 ]);
 
 const ROW1_FOLDABLES=Object.freeze([
+  // For the five pips of a Classic turn; the ten of a Deluxe turn take a rem more for each.
   Object.freeze({id:"phasePips",rem:5}),
   Object.freeze({id:"wireframe",rem:5.5}),
   Object.freeze({id:"statusChip",rem:7.375})
@@ -63,7 +64,7 @@ function cameraDockMetrics(cameraDock,vh) {
 
 /** Progressive Row 1 folding: phasePips (5rem) -> wireframe -> statusChip, reserving More (4.75rem). */
 export function computeRow1Folding({
-  availableWidthPx=768,rootPx=16,isGM=false,mandatoryWidthPx,foldableWidths={},moreButtonRem=ROW1_MORE_BUTTON_REM
+  availableWidthPx=768,rootPx=16,isGM=false,phases=5,mandatoryWidthPx,foldableWidths={},moreButtonRem=ROW1_MORE_BUTTON_REM
 }={}) {
   const root=Math.max(1,finiteOr(rootPx,16)),budget=Math.max(0,finiteOr(availableWidthPx,0));
   const mandatory=Number.isFinite(mandatoryWidthPx)?Math.max(0,mandatoryWidthPx):(8.5+6.5+5+(isGM?4:0))*root;
@@ -71,7 +72,7 @@ export function computeRow1Folding({
   const baseVisible=["name","gateBadge","order",...(isGM?["gm"]:[])];
   const foldables=ROW1_FOLDABLES.map(item=>({
     id:item.id,
-    widthPx:Number.isFinite(foldableWidths[item.id])?Math.max(0,foldableWidths[item.id]):item.rem*root
+    widthPx:Number.isFinite(foldableWidths[item.id])?Math.max(0,foldableWidths[item.id]):(item.rem+(item.id==="phasePips"?Math.max(0,phases-5)*1.25:0))*root
   }));
   const full=mandatory+foldables.reduce((s,i)=>s+i.widthPx,0);
   if(full<=budget) {
@@ -203,7 +204,7 @@ export function computeTacticalBarLayout({
   viewportWidthPx=1280,viewportHeightPx=720,rootPx=16,uiScale=1,direction="ltr",documentDirection,
   interfaceRect=null,uiBottomRect=null,barRect=null,hotbarStackHeightPx,occupiedTopBottomPx=0,
   leftObstructions={},rightObstructions={},cameraDock=null,drawerOpen=false,panelOpen=false,
-  preferredDensity="standard",isGM=false,crewCount=1,isPedestrian=false,
+  preferredDensity="standard",isGM=false,phases=5,crewCount=1,isPedestrian=false,
   measuredRestingBarHeightPx=null,measuredDockHeightPx=null,previousState=null,
   reEvaluateUnlatch=false,forceCollapsedDockBar=false
 }={}) {
@@ -270,7 +271,7 @@ export function computeTacticalBarLayout({
   const desktopBarScreenWidth=Math.min(maxBarRem*root*scale,Math.max(0,availableHorizontalScreenPx));
   const localBarWidthPx=desktopBarScreenWidth/scale;
 
-  const row1=computeRow1Folding({availableWidthPx:localBarWidthPx,rootPx:root,isGM});
+  const row1=computeRow1Folding({availableWidthPx:localBarWidthPx,rootPx:root,isGM,phases});
   const row2=computeRow2Folding({availableWidthPx:localBarWidthPx,rootPx:root,crewCount,isPedestrian});
   const horizontalInsufficient=availableHorizontalScreenPx<=0||!row1.fitsMandatory||!row2.fitsMandatory;
 

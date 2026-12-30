@@ -13,7 +13,7 @@ import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {projectParticipantMovement} from "../rules/movement-obligations.mjs";
 import {PIVOT_LABELS} from "../rules/vehicle-impact.mjs";
 import {DomBindingScope,HookRegistry} from "./sheet-lifecycle.mjs";
-import {deluxeStep} from "./tactical-bar-inputs.mjs";
+import {deluxeStep} from "./movement-inputs.mjs";
 
 const ID="ballistic-asphalt";
 export const CANVAS_GIZMO_SETTING="canvasGizmos";
@@ -89,7 +89,7 @@ export function canvasGizmoPlan({context,input}={}) {
     ghosts:tray.isCollision?(input.pushGhosts??[]).map(ghost=>({...ghost,label:PIVOT_LABELS[ghost.pivot]??ghost.pivot})):[]};
   if(tray.isMove&&vehicle) {
     const {move}=tray,open=id=>move.slots.some(slot=>slot.id===id&&slot.available),armed=move.slots.find(slot=>slot.selected);
-    const {remaining}=projectParticipantMovement(input.actor,input.state);
+    const remaining=move.remaining??projectParticipantMovement(input.actor,input.state).remaining;
     const {system}=input.actor;
     plan.move={verb:armed?.id??move.selectedSlot,label:armed?.label??"",ready:Boolean(armed?.available),
       distance:move.distance,angle:move.angle,drift:move.drift,skid:move.skid,reverse:Number(system?.speed)<0,

@@ -244,7 +244,8 @@ export function sheetPages(handlebarsDir,{pseudoLocale:defaultPseudoLocale=false
         },entry.partsClasses);
       }
       if(entry.html){const raw=typeof entry.html==="function"?entry.html():entry.html;return pseudo?pseudoLocalize(raw):raw;}
-      const context=typeof entry.context==="function"?entry.context():(entry.context??{});
+      // A window that folds by its width is given the one it is drawn at.
+      const context=typeof entry.context==="function"?entry.context({viewportPx:options?.viewportPx,rootPx:options?.rootFont==="200%"?32:16}):(entry.context??{});
       return template(entry.template,pseudo)(context);
     });
     const spec=pseudo?{...entry,title:pseudoLocalize(entry.title??"Synthetic record")}:entry;
