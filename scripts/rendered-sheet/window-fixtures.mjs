@@ -187,7 +187,7 @@ const sideView=(isCompact=false)=>{
 const STRINGS=JSON.parse(readFileSync(new URL("../../lang/en.json",import.meta.url),"utf8"));
 const t=(key,data={})=>key.split(".").reduce((value,part)=>value?.[part],STRINGS).replace(/\{(\w+)\}/g,(match,name)=>data[name]??match);
 const CATALOGUE_PRESETS=Object.fromEntries(Object.entries(PERSONAL_PRESETS).filter(([,preset],index)=>index%16===0||preset.system.kind==="personalGrenade").slice(0,18));
-const catalogue=input=>()=>catalogueView({t,sheetId:id(input.name),presets:CATALOGUE_PRESETS,publications:new Set(Object.keys(PUBLICATIONS)),delay:2,radioAllowed:true,target:{state:"ready",name:"Synthetic driver with a fairly long name"},...input});
+const catalogue=input=>()=>catalogueView({t,sheetId:id(input.name),ruleset:"deluxe-1985",presets:CATALOGUE_PRESETS,publications:new Set(Object.keys(PUBLICATIONS)),delay:0,radioAllowed:true,target:{state:"ready",name:"Synthetic driver with a fairly long name"},...input});
 const GRENADE=Object.keys(CATALOGUE_PRESETS).find(key=>takesFuse(PERSONAL_PRESETS[key]));
 const vehicleCatalogue=(name,target)=>catalogue({name,target,targetType:"vehicle",
   presets:Object.fromEntries(["gun","gunTraining","heavyCannon","safetySeat","secondPlantCar1","cargoPlantCar1"].map(key=>[key,INSTALLABLE_PRESETS[key]])),
@@ -210,7 +210,7 @@ const vehicle=design=>({name:LONG_NAME,system:{initialized:true,design:{body:"mi
 const plainJson=value=>JSON.parse(JSON.stringify(value));
 const blueprint=({name,design={},selected=null,gm=true,active=false,clear=false,policy="theatre-of-mind",status="",failed=false})=>()=>{
   const record=vehicle(design),vm=buildVehicleSchematicVM({vehicle:record,items:BLUEPRINT_ITEMS});
-  return plainJson({view:blueprintView({t,sheetId:id(name),name:LONG_NAME,bodyName:"Synthetic body",vm,items:BLUEPRINT_ITEMS,selected,arc:selected?.kind==="item"?{svg:arcInsetSvg(ARC),text:LONG}:null,fittings:wireframeFittings({vehicle:record,items:BLUEPRINT_ITEMS}),crewName:()=>"Synthetic driver",
+  return plainJson({view:blueprintView({t,sheetId:id(name),ruleset:"deluxe-1985",name:LONG_NAME,bodyName:"Synthetic body",vm,items:BLUEPRINT_ITEMS,selected,arc:selected?.kind==="item"?{svg:arcInsetSvg(ARC),text:LONG}:null,fittings:wireframeFittings({vehicle:record,items:BLUEPRINT_ITEMS}),crewName:()=>"Synthetic driver",
     access:effectiveWorkshopAccess({policy,initialized:true,encounterActive:active,role:{isGM:gm},ownership:"OWNER"}),workshopOpen:false,gm,encounterActive:active,initialized:true,
     paid:{stock:[STOCK],log:[{operation:"installArmor",success:true,appliedPoints:3,total:9,threshold:7,minutes:60}],mechanics:[{id:"p1",name:"Synthetic mechanic with a long name"}],mechanic:"p1",tools:"basic",refusal:active?"Armor is fitted between encounters.":""},
     clear:clear?{entry:STOCK}:null,deploy:{refusal:active?"Place counters between encounters.":""},busy:false,status,failed})});
@@ -219,7 +219,7 @@ const builder=(step,{review=null,width=920,drag=false}={})=>({...BLUEPRINT,width
   const record=vehicle({chassis:"standard",suspension:"heavy",plant:"car3",tire:"standard",wheels:4,armorType:"plastic"});
   record.system.service={armorStock:[STOCK]};
   const vm=buildVehicleSchematicVM({vehicle:record,items:[],mode:"edit",activeDrag:drag?{preset:INSTALLABLE_PRESETS.gun}:null});
-  return plainJson({view:blueprintEditView({t,sheetId:id("builder-"+step),name:LONG_NAME,system:record.system,vm,step,
+  return plainJson({view:blueprintEditView({t,sheetId:id("builder-"+step),ruleset:"deluxe-1985",name:LONG_NAME,system:record.system,vm,step,
     crewName:()=>"Synthetic driver",access:effectiveWorkshopAccess({role:{isGM:true}}),publications:new Set(["compendium-2e-1990"]),
     dirty:true,changes:{installs:[{presetKey:"gun",destinationId:"facing:front"}]},review,proposedBody:"pickup",
     usedSpaces:vm.totals.usedSpaces,spaces:vm.totals.spaces,hovered:drag?"facing:front":"",errors:step===6?["Check front armor. "+LONG]:[]})});

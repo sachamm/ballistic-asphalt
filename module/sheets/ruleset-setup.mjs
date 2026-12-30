@@ -34,12 +34,13 @@ export class RulesetSetup extends SheetLifecycleMixin(HandlebarsApplicationMixin
     actions:{applyRuleset:RulesetSetup.#apply,openAudited:function(event,{dataset}){foundry.utils.fromUuidSync(dataset.uuid)?.sheet?.render({force:true});}}};
   static PARTS={main:{template:"systems/ballistic-asphalt/templates/ruleset-setup.hbs"}};
 
-  #target=null;#sending=false;#error="";#announce="";
+  #target=null;#onConfigured=null;#sending=false;#error="";#announce="";
 
   /** Opens the one window, for the active GM. */
-  static open() {
+  static open({onConfigured}={}) {
     if(!isActiveGM()){ui.notifications?.warn(t("NotActiveGM"));return null;}
     const app=foundry.applications.instances?.get(RULESET_SETUP_ID)??new this();
+    if(onConfigured)app.#onConfigured=onConfigured;
     void app.render({force:true});
     return app;
   }
@@ -74,7 +75,9 @@ export class RulesetSetup extends SheetLifecycleMixin(HandlebarsApplicationMixin
     if(button)button.disabled=true;
     try {
       if(!isActiveGM())throw new Error(t("NotActiveGM"));
+      const first=!isRulesetConfigured();
       await applyWorldRuleset(target,{encounter});
+      if(first)void this.#onConfigured?.();
       ui.notifications?.info(t("Applied",{label:rulesetLabel(target)}));
       this.#sending=false;
       await this.close();
@@ -86,10 +89,10 @@ export class RulesetSetup extends SheetLifecycleMixin(HandlebarsApplicationMixin
 }
 
 /** On ready, for the active GM: asks for the edition of a world that has not chosen, and names a fight without one. */
-export function maybeOpenRulesetSetup() {
+export function maybeOpenRulesetSetup({onConfigured}={}) {
   if(!isActiveGM())return null;
   if(legacyEncounter())gmNotice(t("LegacyEncounter",{label:rulesetLabel(activeRuleset(encounter()))}));
-  return isRulesetConfigured()?null:RulesetSetup.open();
+  return isRulesetConfigured()?null:RulesetSetup.open({onConfigured});
 }
 
 const bound=new WeakMap();

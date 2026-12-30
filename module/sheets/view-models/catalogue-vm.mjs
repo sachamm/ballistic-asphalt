@@ -3,6 +3,7 @@
 // is the localizer; every string a person reads comes through it or is a preset's own name.
 import {catalogTabsFor,classifyCatalogPreset,groupCatalogPresets} from "./catalog-categories.mjs";
 import {formatSpaceFraction} from "./vehicle-schematic-vm.mjs";
+import {grenadeDelayMin} from "../ruleset-view.mjs";
 import {icon} from "../icons.mjs";
 import {buyListOrder,buyListSearch} from "../../rules/buy-list.mjs";
 import {canStartWorn} from "../../rules/worn-gear.mjs";
@@ -57,7 +58,7 @@ function targetView({target,queue,t,vehicle}) {
 
 /**
  * input: {t, sheetId, targetType, presets, publications, termsOf, tab, query, selected, expanded:Set, pinned:[key],
- * destination, fuse, delay, radioAllowed, target:{state,name}, queue:{entries,busy,block,canAccept}, vertical}.
+ * destination, fuse, delay, ruleset, radioAllowed, target:{state,name}, queue:{entries,busy,block,canAccept}, vertical}.
  * target.state: "ready", "locked", "observer", "draft", "closed" or "none".
  */
 export function catalogueView(input) {
@@ -76,10 +77,11 @@ export function catalogueView(input) {
   const groups=new Map(groupCatalogPresets(offered,{targetType}).map(group=>[group.primaryKey,group]));
   const rows=buyListOrder([...groups.values()].map(group=>[group.primaryKey,group.entries[0].preset]))
     .map(([key])=>groups.get(key)).filter(group=>(tab==="all"||group.tabId===tab)&&group.entries.some(entry=>found.has(entry.key)));
-  const chosen=selected?presets[selected]:null,fuse=takesFuse(chosen)?{value:input.fuse==="radio"&&!input.radioAllowed?"timer":input.fuse??"timer",delay:input.delay??1}:null;
+  const minDelay=grenadeDelayMin(input.ruleset),delays=[0,1,2,3,4,5].slice(minDelay);
+  const chosen=selected?presets[selected]:null,fuse=takesFuse(chosen)?{value:input.fuse==="radio"&&!input.radioAllowed?"timer":input.fuse??"timer",delay:delays.includes(input.delay)?input.delay:1}:null;
   const fuseView=fuse?{legend:t(`${L}Options`,{name:chosen.name}),fuseId:`${sheetId}-fuse`,delayId:`${sheetId}-delay`,timed:fuse.value==="timer",
     choices:["timer","impact",...(input.radioAllowed?["radio"]:[])].map(value=>({value,label:t(`${L}Fuse.${value}`),selected:value===fuse.value})),
-    delays:[1,2,3,4,5].map(value=>({value,label:count(t,"Delay",value),selected:value===fuse.delay}))}:null;
+    delays:delays.map(value=>({value,label:count(t,"Delay",value),selected:value===fuse.delay}))}:null;
   const shared={t,sheetId,selected,pinned,fuseView,vehicle,ready,staging};
   const cards=rows.map(group=>{
     // A search that only a variant answers shows the card with that variant in view.
@@ -109,7 +111,7 @@ export function catalogueView(input) {
     selection:chosen?{key:selected,name:chosen.name,wearable,destination,destinations:vehicle?[]:["carried",...(wearable?["worn"]:[])].map(value=>({value,label:t(`${L}Destination.${value}`),selected:value===destination}))}:null,
     footer:{summary:chosen?chosen.name:t(`${L}NothingChosen`),add,disabled:!ready||!chosen||Boolean(unavailable),
       reason:!chosen?t(`${L}ChooseFirst`):unavailable||(!ready?queue.block?.text||view.message:"")},
-    selected,pinned,destination,fuse:fuse?.value??""
+    selected,pinned,destination,fuse:fuse?.value??"",delay:fuse?.delay??null
   };
 }
 /** Where focus goes when the focused card is gone: the row now in its place, else the last row, else the search box. */

@@ -2,7 +2,8 @@
 import {test,beforeEach,afterEach} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {resetGameplay,driver,documents,owner,gm,vehicle} from "./support/gameplay-fixture.mjs";
+import {resetGameplay,setRuleset,driver,documents,owner,gm,vehicle} from "./support/gameplay-fixture.mjs";
+import {rulesetBadge} from "../module/sheets/ruleset-view.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {buildVehicleSchematicVM} from "../module/sheets/view-models/vehicle-schematic-vm.mjs";
 import {blueprintEditView,designFields} from "../module/sheets/view-models/blueprint-edit-vm.mjs";
@@ -99,7 +100,29 @@ test("Blueprint is the default with an optional legacy sheet and a separate Edit
   assert.match(main,/BallisticActorSheet, \{\s*types: \["vehicle"\], makeDefault: false, label: "BA.Sheet"/);
   assert.deepEqual(Object.keys(VehicleBlueprintSheet.PARTS),["view","edit","public"]);
   level=2;await app.render({parts:["edit"]});await act("editBuild");await settle();
-  assert.equal(page(),"public");assert.equal(app._draft,null);assert.equal(view().editLabel,undefined);
+  assert.equal(page(),"public");assert.equal(app._draft,null);assert.equal(view().editLabel,undefined);assert.ok(!("ruleset" in view()));
+});
+
+for(const ruleset of ["classic-2014","deluxe-1985"])test("private View and Edit show the current edition and offer its bodies: "+ruleset,async()=>{
+  setRuleset(ruleset);await app.render();
+  assert.deepEqual(view().ruleset,rulesetBadge(ruleset));
+  await edit();
+  assert.deepEqual(view().ruleset,rulesetBadge(ruleset));
+  const bodies=view().fields.find(field=>field.key==="body").options.map(row=>row.value);
+  assert.ok(bodies.includes("midsize"));
+  assert.equal(bodies.includes("sedan"),ruleset==="classic-2014");
+  assert.ok(!bodies.includes("trailerMini"));
+});
+
+test("the Deluxe Builder checks trailer books and keeps an otherwise excluded saved body",()=>{
+  const options=body=>designFields({system:{design:{body}},access:{},t,ruleset:"deluxe-1985",publications:new Set(["compendium-2e-1990"])})
+    .find(field=>field.key==="body").options;
+  const offered=options("midsize").map(row=>row.value);
+  assert.ok(offered.includes("trailerMini")&&offered.includes("semiFlatbed"));
+  for(const body of ["sedan","semiDualFlatbed"]){
+    assert.ok(!offered.includes(body));
+    assert.equal(options(body).find(row=>row.selected).value,body);
+  }
 });
 
 test("all bodies have a family choice, active armor, craft controls and exactly 45 offer movable crates",()=>{

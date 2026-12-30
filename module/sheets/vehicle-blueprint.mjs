@@ -7,7 +7,7 @@ import {INSTALLABLE_PRESETS} from "../data/equipment.mjs";
 import {interiorOrder,interiorOrderOffered} from "../rules/interior-layout.mjs";
 import {actorVersion} from "../services/operation-receipts.mjs";
 import {worldPublications} from "../services/publications.mjs";
-import {worldRuleset} from "../services/ruleset.mjs";
+import {currentRuleset,worldRuleset} from "../services/ruleset.mjs";
 import {lowTechCampaignOn} from "../services/low-tech-campaign.mjs";
 import {assertPaidArmorReserved} from "../services/purchases.mjs";
 import {checkBuildSources} from "../services/workshop-build.mjs";
@@ -120,11 +120,11 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   }
   _access(){return {open:this.document.flags?.[ID]?.workshopOpen===true,access:vehicleAccess(this.document)};}
   _ownerView() {
-    const actor=this.document,{system}=actor,items=actor.items.contents.map(plain),{access,open}=this._access(),active=encounter().active===true;
+    const actor=this.document,{system}=actor,items=actor.items.contents.map(plain),{access,open}=this._access(),state=encounter(),active=state.active===true;
     // A design that can't be worked out is still drawn; its view model says which totals are missing.
     let constructionResult=null;try{constructionResult=designFor(actor);}catch{/* The view model names the problem. */}
     const vm=buildVehicleSchematicVM({vehicle:{name:actor.name,system},items,constructionResult,mode:"view"}),selected=this._kept(vm,items);
-    const view=blueprintView({t,sheetId:this.id,name:actor.name,bodyName:bodyDisplayName(vm.body),vm,items,selected,arc:this._arc(selected),fittings:wireframeFittings({vehicle:{system},items}),
+    const view=blueprintView({t,sheetId:this.id,ruleset:currentRuleset(state),name:actor.name,bodyName:bodyDisplayName(vm.body),vm,items,selected,arc:this._arc(selected),fittings:wireframeFittings({vehicle:{system},items}),
       crewName:id=>game.actors.get(id)?.name??t(`${L}Crate.Nobody`),access,workshopOpen:open,gm:game.user.isGM,encounterActive:active,initialized:system.initialized===true,
       paid:{stock:system.service?.armorStock??[],log:system.service?.log??[],...this._paidChoice(),refusal:this._paidRefusal(active)},clear:this._clear,deploy:{refusal:this._deployRefusal(active,vm)},
       busy:this._busy,status:this._status,failed:this._failed});
@@ -280,7 +280,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     workshopCoordinator.detachDraft(uuid,this,pending);
   }
   _fieldInput(){
-    return {system:this._draft.system,access:vehicleAccess(this.document),t,publications:worldPublications(),ruleset:worldRuleset()};
+    return {system:this._draft.system,access:vehicleAccess(this.document),t,publications:worldPublications(),ruleset:currentRuleset(encounter())};
   }
   _projections(){
     const draft=this._draft,system=draft.system,errors=[];

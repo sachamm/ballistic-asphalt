@@ -6,6 +6,7 @@ import {isLongBody,isTruckBody} from "../../rules/armor-locations.mjs";
 import {CORNERS,isCorner} from "../../rules/corner-mounts.mjs";
 import {isOversizedHover} from "../../rules/hovercraft.mjs";
 import {isTruckCab} from "../../rules/oversized.mjs";
+import {rulesetBadge} from "../ruleset-view.mjs";
 import {armorState,publicExteriorSvg,wireframeSvg} from "../blueprint-svg.mjs";
 import {blueprintFamily,formatSpaceFraction} from "./vehicle-schematic-vm.mjs";
 
@@ -120,7 +121,7 @@ function paidView(input) {
 }
 
 /**
- * input: {t, sheetId, name, bodyName, vm, items, selected:{kind:"item", id}|{kind:"facing", key}|null, arc:{svg, text}|null,
+ * input: {t, sheetId, ruleset, name, bodyName, vm, items, selected:{kind:"item", id}|{kind:"facing", key}|null, arc:{svg, text}|null,
  * fittings, crewName(id), access, workshopOpen, gm, encounterActive, initialized, paid:{stock, log, mechanics, mechanic, tools,
  * refusal}, clear, deploy:{refusal}, busy, status, failed}.
  */
@@ -132,7 +133,7 @@ export function blueprintView(input) {
   const words=svgWords(t),picked=selected?.kind==="facing"?selected.key:"";
   const figure=(key,now,max)=>({label:t(`${L}Total.${key}`),value:now===null||now===undefined?t(`${L}Bay.Unavailable`):max===undefined?String(now):t(`${L}Of`,{now,max})});
   return {
-    sheetId,name:input.name,summary:t(`${L}Summary`,{family:t(`${L}Family.${vm.family}`),body:input.bodyName}),busy:input.busy===true,status:input.status??"",failed:input.failed===true,
+    sheetId,name:input.name,ruleset:rulesetBadge(input.ruleset),summary:t(`${L}Summary`,{family:t(`${L}Family.${vm.family}`),body:input.bodyName}),busy:input.busy===true,status:input.status??"",failed:input.failed===true,
     svg:wireframeSvg(vm,{fittings:input.fittings,selected:picked,words}),
     facings:facingRows(t,vm,vm.facings,chosen),boards,
     notes:[...(vm.centerlineExposed?[t(`${L}Note.Exposed`)]:[]),...(vm.wheelCount?[t(`${L}Note.Wheels`,{count:vm.wheelCount})]:[]),...(vm.hoverSkirts.length?[t(`${L}Note.Skirts`,{count:vm.hoverSkirts.length})]:[]),

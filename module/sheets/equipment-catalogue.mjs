@@ -8,6 +8,7 @@ import {canInspectEquipment} from "../rules/equipment.mjs";
 import {vehicleDestinations,vehiclePreview,vehicleRequest,viewSnapshot} from "./catalogue-vehicle.mjs";
 import {GRENADE_RADIO_TRIGGER_SOURCE} from "../rules/grenades.mjs";
 import {RADIO_SOURCE} from "../rules/radio-control.mjs";
+import {currentRuleset} from "../services/ruleset.mjs";
 import {encounter} from "../services/gameplay.mjs";
 import {driverInstallLoad} from "../services/driver-install.mjs";
 import {worldPublications} from "../services/publications.mjs";
@@ -108,7 +109,7 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     }
     const source=vehicle?{targetType:"vehicle",presets:INSTALLABLE_PRESETS,termsOf:vehicleTerms,bays,incompatible,destinationId:this.#destinationId}:
       {targetType:"driver",presets:PERSONAL_PRESETS,termsOf:personalTerms};
-    const view=catalogueView({t,sheetId:this.id,...source,publications:worldPublications(),
+    const view=catalogueView({t,sheetId:this.id,...source,publications:worldPublications(),ruleset:currentRuleset(encounter()),
       tab:this.#tab,query:this.#query,selected:this.#selected,expanded:this.#expanded,pinned:this.#pinned,...this.#options,radioAllowed:this.#radioAllowed(),
       target,vertical:this.#vertical,
       queue:uuid?{entries:this.coordinator.entries(uuid),busy:this.coordinator.busy(uuid),block:this.coordinator.blockOf(uuid),canAccept:game.user.isGM}:undefined});
@@ -359,8 +360,9 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     }
     const uuid=this.#uuid,key=this.#selected,preset=PERSONAL_PRESETS[key];
     if(!uuid||!preset||!enabled(target))return;
-    const {destination,fuse,delay}=this.#options,view=catalogueView({t,sheetId:this.id,presets:PERSONAL_PRESETS,publications:worldPublications(),selected:key,destination,fuse,delay,radioAllowed:this.#radioAllowed(),target:this.#target()});
-    const options=!view.fuse?{}:view.fuse==="timer"?{grenadeDelay:delay}:{grenadeFuse:view.fuse};
+    const view=catalogueView({t,sheetId:this.id,presets:PERSONAL_PRESETS,publications:worldPublications(),ruleset:currentRuleset(encounter()),
+      selected:key,...this.#options,radioAllowed:this.#radioAllowed(),target:this.#target()});
+    const options=!view.fuse?{}:view.fuse==="timer"?{grenadeDelay:view.delay}:{grenadeFuse:view.fuse};
     // The page may be a moment older than the record.
     this.#alert(view.footer.disabled?view.footer.reason:"");
     if(view.footer.disabled)return;
