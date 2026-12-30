@@ -16,7 +16,6 @@ const DEFAULTS={
   refusal:actor=>!actor?"This record no longer exists.":!actor.testUserPermission(game.user,"OWNER")?NOT_YOUR_DRIVER:encounter().active?LOADOUT_LOCKED:""
 };
 export const DRAFT_HELD="Save or discard the unsaved draft of this record before installing equipment immediately.";
-export const ENTRY_STATUSES=Object.freeze(["queued","sending","complete","partial","failed","unconfirmed","cancelled"]);
 const text=(value,fallback)=>typeof value==="string"&&value?value:fallback;
 
 /**
@@ -32,7 +31,7 @@ export class WorkshopCoordinator extends EventTarget {
   lockTarget(uuid=""){if(uuid===this.#targetUuid)return;const before=this.#targetUuid;this.#targetUuid=uuid;this.#changed(before);this.#changed(uuid);}
   #state(uuid) {
     let state=this.#targets.get(uuid);
-    if(!state){state={entries:[],running:false,block:null,chain:null,drafts:new Set(),draftRevision:0};this.#targets.set(uuid,state);}
+    if(!state){state={entries:[],running:false,block:null,reconciling:null,chain:null,drafts:new Set(),draftRevision:0};this.#targets.set(uuid,state);}
     return state;
   }
   #changed(targetUuid){this.dispatchEvent(new CustomEvent("change",{detail:{targetUuid}}));}
@@ -52,7 +51,8 @@ export class WorkshopCoordinator extends EventTarget {
   // request, or one that the record itself shows.
   blockOf(uuid) {
     const state=this.#targets.get(uuid);
-    if(state?.block)return {...state.block};
+    const known=state?.block??state?.reconciling;
+    if(known)return {...known};
     if(state?.running)return null;
     const actor=this.#deps.resolve(uuid),receipt=actor?blockingReceipt(actor):null;
     return receipt?{operationId:receipt.operationId,status:"partial",text:`${actor.name}: ${receipt.label} was only partly saved.`}:null;
@@ -141,7 +141,8 @@ export class WorkshopCoordinator extends EventTarget {
     if(!block)return null;
     const state=this.#state(uuid);
     if(state.running)throw new Error("Wait for the current install to finish.");
-    state.running=true;this.#changed(uuid);
+    // A block read from the record stays one until the answer is in, though a running queue hides it otherwise.
+    state.running=true;state.reconciling=block;this.#changed(uuid);
     try{
       const {status,result}=await this.#deps.send("reconcileInstall",uuid,{operationId:block.operationId,mode});
       if(this.#targets.get(uuid)!==state)return null;
@@ -149,7 +150,7 @@ export class WorkshopCoordinator extends EventTarget {
       else if(status==="partial")state.block={...block,status:"partial",text:text(result?.text,block.text)};
       this.#notice(uuid,text(result?.text,block.text),status==="complete"?"done":"stopped");
       return result;
-    }finally{state.running=false;this.#changed(uuid);}
+    }finally{state.running=false;state.reconciling=null;this.#changed(uuid);}
   }
 
   // --- Records changing -------------------------------------------------------------------------------------------------

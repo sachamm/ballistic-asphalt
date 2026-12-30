@@ -61,6 +61,15 @@ test(`a ${name} install blocks the target until it is reconciled, and is never s
   assert.equal(b.coordinator.blockOf(T),null);b.actor.v="v9";b.add("c");assert.equal(b.sent.at(-1).baseActorVersion,"v9");
 });
 
+test("a half-saved change found on the record itself also blocks installs while it is being reconciled",async()=>{
+  const b=bench();
+  b.actor.flags={"ballistic-asphalt":{operations:{"operation-old":{operationId:"operation-old",targetActorUuid:T,status:"partial",label:"adding a radio",steps:[{id:"a",label:"a",kind:"update",fields:[{path:"v",before:"x",after:"y"}],items:[]}]}}}};
+  assert.throws(()=>b.add("a"),/partly saved/);const check=b.coordinator.reconcile(T,"finish");
+  assert.throws(()=>b.add("a"),/partly saved/);assert.equal(b.coordinator.blockOf(T).operationId,"operation-old");
+  delete b.actor.flags;await b.answer("complete");await check;assert.equal(b.coordinator.blockOf(T),null);
+  b.add("a");assert.equal(b.sent.at(-1).action,"installCataloguePreset");
+});
+
 test("an unsaved draft stops immediate installs and cancels the ones not sent yet",async()=>{
   const b=bench(),editor={};b.add("a");const second=b.add("b");
   b.coordinator.touchDraft(T,editor);assert.equal((await second).status,"cancelled");assert.equal(b.coordinator.activeDraftRevision(T),1);

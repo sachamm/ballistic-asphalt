@@ -3,8 +3,9 @@
 // GM's client makes the document for the authenticated requester, who becomes its owner. A link to a Driver is a roster
 // entry only: it never gives anyone permission on the linked records.
 import {userCanViewScene} from "./scene-access.mjs";
-import {assertNoOpenOperation,validOperationId} from "./operation-receipts.mjs";
+import {clearForChange,validOperationId} from "./operation-receipts.mjs";
 import {POINTER_REQUIRES_OWNER,validatePointerTarget} from "./driver-pointers.mjs";
+import {seatsOf} from "./seat-guard.mjs";
 
 const ID="ballistic-asphalt",OWNER=3;
 export const PLAYER_CREATION_SETTING="allowPlayerCreation";
@@ -55,7 +56,9 @@ export async function deployOwnedToken(actor,payload,state,user) {
   if(!mayCreate(user,"TOKEN_CREATE"))throw new Error(CREATION_OFF);
   if(!ASSET_TYPES.includes(actor?.type)||actor.isToken||game.actors.get(actor.id)!==actor)throw new Error("Choose a Driver or vehicle from the Actors list.");
   if(!actor.testUserPermission(user,"OWNER"))throw new Error(`Requires edit access to ${actor.name}.`);
-  assertNoOpenOperation(actor);
+  await clearForChange(actor);
+  // Everyone the vehicle carries comes with it.
+  if(actor.type==="vehicle"){const {crew,passengerId}=seatsOf(actor.system);for(const id of new Set([...crew.map(row=>row.slice(0,row.lastIndexOf(":"))),passengerId])){const person=game.actors.get(id);if(person)await clearForChange(person);}}
   if(state.active&&!user.isGM)throw new Error("Place counters between encounters.");
   const scene=payload.sceneId?game.scenes?.get(payload.sceneId):game.scenes?.active;
   if(!scene||!userCanViewScene(scene,user))throw new Error("Choose a scene you can view.");
@@ -69,8 +72,8 @@ export async function deployOwnedToken(actor,payload,state,user) {
     if(!Number.isFinite(payload[axis]))throw new Error("Choose a point on the scene.");
     return payload[axis];
   };
-  const x=Math.round(at("x")),y=Math.round(at("y")),{width=scene.width,height=scene.height}=scene.dimensions??{};
-  if(x<0||y<0||x>width||y>height)throw new Error("Choose a point on the scene.");
+  const x=Math.round(at("x")),y=Math.round(at("y")),{sceneX=0,sceneY=0,sceneWidth=scene.width,sceneHeight=scene.height}=scene.dimensions??{};
+  if(x<sceneX||y<sceneY||x>sceneX+sceneWidth||y>sceneY+sceneHeight)throw new Error("Choose a point on the scene.");
   const rotation=payload.rotation??0;
   if(!Number.isFinite(rotation))throw new Error("Choose a heading in degrees.");
   const data=(await actor.getTokenDocument({x,y,rotation,actorLink:true})).toObject();

@@ -115,6 +115,36 @@ test("interrupted before anything or after everything: the records settle it wit
   assert.equal(p.items.filter(item=>item.name===PERSONAL_PRESETS.rifle.name).length,1);
 });
 
+test("an install that finished without closing its receipt is closed before a later change can blur it",async()=>{
+  const p=person(),payload=request(p,"bodyArmor","worn"),update=p.update;
+  // Every write is saved but the last one, which would close the receipt.
+  p.update=async function(change,...rest){if(Object.values(change).some(value=>value?.value?.status==="complete"))throw new Error("page closed");return update.call(this,change,...rest);};
+  await send(p,payload);assert.equal(receiptOf(p,payload.operationId).status,"applying");assert.equal(p.system.wornArmor,p.items[0].id);
+  await assert.rejects(execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{itemId:""}},owner),/could not be closed/);assert.equal(p.system.wornArmor,p.items[0].id);
+  p.update=update;await execute({action:"wearPersonalArmor",actorUuid:p.uuid,payload:{itemId:""}},owner);
+  assert.equal(p.system.wornArmor,"");assert.equal(receiptOf(p,payload.operationId).status,"complete");assert.equal(blockingReceipt(p),null);
+});
+
+test("a request sent twice keeps its one public card, partly saved or complete",async()=>{
+  const p=person(),payload=request(p,"smg");
+  const first=await requestGmQueryResult("installCataloguePreset",p.uuid,payload),again=await requestGmQueryResult("installCataloguePreset",p.uuid,payload);
+  assert.equal(cards.length,1);assert.equal(again.status,"complete");assert.equal(again.message,first.message);
+  const worn=request(p,"bodyArmor","worn"),update=p.update;
+  p.update=async function(change,...rest){if("system.wornArmor" in change)throw new Error("no");return update.call(this,change,...rest);};
+  await requestGmQueryResult("installCataloguePreset",p.uuid,worn);p.update=update;assert.equal(cards.length,2);
+  assert.equal((await requestGmQueryResult("installCataloguePreset",p.uuid,worn)).status,"partial");
+  await requestGmQueryResult("reconcileInstall",p.uuid,{operationId:worn.operationId,mode:"check"});assert.equal(cards.length,2);
+  await requestGmQueryResult("reconcileInstall",p.uuid,{operationId:worn.operationId,mode:"finish"});assert.equal(cards.length,3,"finishing it is news");
+  await requestGmQueryResult("installCataloguePreset",p.uuid,worn);assert.equal(cards.length,3);
+});
+
+test("a vehicle is not placed, nor a seat given, with a Driver whose change is half saved",async()=>{
+  const p=person(),q=person("Other"),car=vehicle("Car",p),spare=vehicle("Spare",q);game.actors.push(car,spare);
+  await interrupted(p,request(p,"bodyArmor","worn"),true);
+  await assert.rejects(resolveGmQuery({action:"deployOwnedToken",actorUuid:car.uuid,payload:{}},{user:owner}),/Walker: an earlier change/);
+  await assert.rejects(execute({action:"crew",actorUuid:spare.uuid,payload:{person:p.id,role:"gunner"}},owner),/Walker: an earlier change/);
+});
+
 test("a second write that is refused reports partial; the GM may accept the record as it is",async()=>{
   const p=person(),payload=request(p,"bodyArmor","worn"),update=p.update;
   p.update=async function(change,...rest){if("system.wornArmor" in change)throw new Error("secret hook detail");return update.call(this,change,...rest);};

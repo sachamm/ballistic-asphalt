@@ -78,6 +78,8 @@ test("direct seat updates, imports and new copies follow the same rule",()=>{
   assert.equal(save({system:{crew:[seat(theirs),seat(mine,"gunner")]}}),true);
   assert.equal(save({system:{crew:[]}}),false);assert.equal(save({system:{crew:[seat(theirs,"gunner")]}}),false);
   assert.equal(save({system:{sidecar:{passengerId:theirs.id}}}),false);assert.equal(save({system:{sidecar:{passengerId:"nobody"}}}),false);
+  // A seat listed twice counts twice.
+  v.system.crew=[seat(theirs),seat(theirs)];assert.equal(save({system:{crew:[seat(theirs)]}}),false);v.system.crew=[seat(theirs)];assert.equal(save({system:{crew:[seat(theirs),seat(theirs)]}}),false);
   assert.equal(save({system:{notes:"x"}}),true);assert.equal(save({system:{crew:[]}},{},gm),true);
   class ForcedReplacement{constructor(value){this.value=value;}}class ForcedDeletion{}
   assert.equal(save({system:{crew:new ForcedReplacement([])}}),false);assert.equal(save({system:new ForcedReplacement({notes:""})}),false);assert.equal(save({system:{crew:new ForcedDeletion()}}),false);
@@ -128,6 +130,9 @@ test("repairs the requester may not make wait for the GM, and one link of a loop
   const result=await query(owner,"repairRoster",boss,{confirm:true,expectedRevision:preview.revision});
   assert.equal(result.applied,false);assert.match(result.text,/Left for the GM: Lent/);assert.equal(v.system.crew.length,2);
   await query(gm,"repairRoster",boss,{confirm:true,expectedRevision:rosterRepairs(boss,{user:gm}).revision});assert.equal(v.system.crew.length,1);
+  // Clearing a link to someone else's Driver needs both, in a loop too.
+  const mine=person("Mine"),theirs=foreign(person("Theirs",{employerId:mine.id}));mine.system.employerId=theirs.id;
+  assert.equal(rosterRepairs(mine,{user:owner}).repairs.find(row=>row.id===`employer:${mine.id}`).allowed,false);
   const a=person("A"),b=person("B",{employerId:a.id});a.system.employerId=b.id;
   await query(gm,"repairRoster",a,{confirm:true,expectedRevision:rosterRepairs(a,{user:gm}).revision});
   assert.deepEqual([a.system.employerId,b.system.employerId].filter(Boolean).length,1);
@@ -164,6 +169,9 @@ test("a player places one counter for a record they own on a scene they can view
   await assert.rejects(query(owner,"deployOwnedToken",p,{sceneId:"hidden"}),/scene you can view/);
   p.system.onFoot=false;p.system.seatedVehicle=v.uuid;await assert.rejects(query(owner,"deployOwnedToken",p,{}),/aboard Car/);
   p.system.onFoot=true;await assert.rejects(query(owner,"deployOwnedToken",p,{x:"left"}),/point on the scene/);await assert.rejects(query(owner,"deployOwnedToken",p,{x:5000,y:10}),/point on the scene/);
+  // The padding round the scene is no part of it.
+  scene.dimensions={width:1400,height:1200,sceneX:200,sceneY:200,sceneWidth:1000,sceneHeight:800};
+  try{await assert.rejects(query(owner,"deployOwnedToken",p,{x:100,y:300}),/point on the scene/);}finally{delete scene.dimensions;}
   await command("build",v);canvas.scene=scene;await command("start");
   await assert.rejects(query(owner,"deployOwnedToken",p,{}),/between encounters/);
 });
