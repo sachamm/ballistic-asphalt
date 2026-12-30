@@ -16,6 +16,7 @@
   {{/if}}
 {{/inline}}
 <section id="{{panelId}}" role="tabpanel" aria-labelledby="{{sheetId}}-tab-{{tab}}" class="ba-catalogue-results" data-keyboard-focus="true"{{#if empty}} tabindex="0"{{/if}}>
+  {{#if returnBlueprint}}<button type="button" class="ba-btn" id="{{sheetId}}-blueprint" data-action="returnBlueprint" data-target-private data-keyboard-focus="true">{{localize 'BA.Blueprint.Builder.View'}}</button>{{/if}}
   {{#if target.message}}<p class="ba-catalogue-state" data-target-state="{{target.state}}">{{target.message}}</p>{{/if}}
   {{#if bays}}<div class="ba-catalogue-row" data-target-private>
     <label for="{{sheetId}}-bay">{{localize 'BA.Catalogue.Bay'}}</label>

@@ -31,10 +31,10 @@ export function spacesText(t,value) {
   const text=formatSpaceFraction(value),key={"0":"none","1":"one","1/3":"third","2/3":"twoThirds","0.5":"half"}[text];
   return {text,speech:key?t(`${L}Spaces.${key}`):t(`${L}Spaces.many`,{count:text})};
 }
-const poolLabel=(t,vm,pool)=>pool.kind==="facing"?t(`${L}Bay.facing`,{place:placeText(t,vm.body,pool.mount)}):pool.kind==="turret"?placeText(t,vm.body,pool.poolId)
+export const poolLabel=(t,vm,pool)=>pool.kind==="facing"?t(`${L}Bay.facing`,{place:placeText(t,vm.body,pool.mount)}):pool.kind==="turret"?placeText(t,vm.body,pool.poolId)
   :pool.kind==="cargo"?t(`${L}Bay.${isTruckCab(vm.body)?"bed":"cargo"}`):pool.kind==="pod"?t(`${L}Bay.pod.${pool.podSide}`):pool.kind==="wing"?t(`${L}Bay.wing.${pool.wingSide}`):t(`${L}Bay.${pool.kind}`);
 // The limit in words. A place that can't be used says why, with the rule's own reason where there is one.
-function poolFigures(t,pool) {
+export function poolFigures(t,pool) {
   if(pool.used===null)return {text:t(`${L}Bay.Unavailable`),speech:""};
   const used=spacesText(t,pool.used);
   if(pool.exempt)return {text:`${t(`${L}Bay.NoLimit`)} · ${t(`${L}Bay.Used`,{used:used.text})}`,speech:""};
@@ -61,7 +61,7 @@ function facingRows(t,vm,rows,{sheetId,selected,prefix=""}) {
       armor:t(`${L}Armor.Plastic`,{now:row.plastic,max:row.plasticMax}),metal:row.hasMetal?t(`${L}Armor.Metal`,{now:row.metal,max:row.metalMax}):"",state,stateText:t(`${L}Armor.State.${state==="zero"&&row.plasticMax+row.metalMax<=0?"none":state}`)};
   });
 }
-function crateRows(t,vm,crewName) {
+export function crateRows(t,vm,crewName) {
   if(!vm.interiorOrderOffered)return null;
   return vm.interiorCrates.map(({location,items,lockedLast})=>({label:t(`${L}Crate.${location}`),locked:lockedLast===true,
     items:items.map(entry=>entry.role?{name:t(`${L}Crate.Person`,{role:t(`BA.Hub.Role.${entry.role}`),name:crewName(entry.id)})}:entry.id===location||entry.id===undefined?null:{name:entry.name}).filter(Boolean)}));
@@ -107,7 +107,7 @@ function workshopView(t,{access,open,gm}) {
     // Only a policy that locks built vehicles has a lock to open.
     toggle:gm&&access.canToggleWorkshopLock&&access.policy==="campaign-locked"?{open,label:t(`${L}Workshop.${open?"Relock":"Open"}`)}:null};
 }
-const stockText=(t,vm,{section,facing,layer,remainingPoints,totalPoints,purchaseCost})=>t(`${L}Paid.Row`,{place:section==="sidecar"?t(`${L}Board.sidecarPlace`,{place:placeText(t,"midsize",facing)}):section==="bedBox"?t(`${L}Board.bedBoxPlace`,{place:placeText(t,"midsize",facing)}):placeText(t,vm.body,facing),
+export const stockText=(t,vm,{section,facing,layer,remainingPoints,totalPoints,purchaseCost})=>t(`${L}Paid.Row`,{place:section==="sidecar"?t(`${L}Board.sidecarPlace`,{place:placeText(t,"midsize",facing)}):section==="bedBox"?t(`${L}Board.bedBoxPlace`,{place:placeText(t,"midsize",facing)}):placeText(t,vm.body,facing),
   layer:t(`${L}Paid.Layer.${layer==="metal"?"metal":"plastic"}`),left:remainingPoints,total:totalPoints,cost:purchaseCost??0});
 function paidView(input) {
   const {t,vm,sheetId,gm,paid,clear}=input,{stock,log,mechanics,refusal=""}=paid;

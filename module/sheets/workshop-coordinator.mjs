@@ -80,17 +80,23 @@ export class WorkshopCoordinator extends EventTarget {
   discardDraft(uuid,holder){const state=this.#state(uuid);if(!state.drafts.delete(holder))return;state.draftRevision++;this.#changed(uuid);}
 
   // Attach on entering Edit, even before the first edit. Only one editor may receive catalogue work.
+  buildRecovery(uuid){return this.#targets.get(uuid)?.buildRecovery??null;}
   attachDraft(uuid,holder,draft,onStage) {
     const actor=this.#deps.resolve(uuid),state=this.#state(uuid);
     if(actor?.type!=="vehicle"||!canInspectEquipment(actor,game.user)||!holder||!draft?.stage||
-      state.editor&&state.editor.holder!==holder||[...state.drafts].some(other=>other!==holder))throw new Error(DRAFT_HELD);
+      state.editor&&state.editor.holder!==holder||state.buildRecovery&&state.buildRecovery.draft!==draft||
+      [...state.drafts].some(other=>other!==holder))throw new Error(DRAFT_HELD);
+    delete state.buildRecovery;
     state.editor={holder,draft,onStage};
     if(this.#cancelQueued(state,DRAFT_HELD))this.#notice(uuid,DRAFT_HELD,"stopped");
     this.#changed(uuid);
   }
-  detachDraft(uuid,holder) {
+  detachDraft(uuid,holder,pending=null) {
     const state=this.#targets.get(uuid);
     if(!state?.editor||state.editor.holder!==holder)return;
+    // Closing a disconnected editor releases the window. Keep its frozen proposal
+    // on this client until the next editor resumes it or forget() revokes access.
+    if(pending)state.buildRecovery={draft:state.editor.draft,pending};
     delete state.editor;state.drafts.delete(holder);this.#changed(uuid);
   }
   activeDraft(uuid){return this.#targets.get(uuid)?.editor?.draft??null;}
@@ -99,6 +105,8 @@ export class WorkshopCoordinator extends EventTarget {
     if(!editor||[...state.drafts].some(other=>other!==editor.holder))throw new Error(DRAFT_HELD);
     const refusal=this.#deps.refusal(this.#deps.resolve(uuid))||this.blockOf(uuid)?.text;
     if(refusal)throw new Error(refusal);
+    const blocked=editor.holder.stagingRefusal?.();
+    if(blocked)throw new Error(blocked);
     const {presetKey,variant,hostItemId,destinationId,label}=vehicleRequest(request.variant||request.presetKey,request);
     if(request.variant&&request.presetKey!==presetKey)throw new Error("Choose a variant of this preset.");
     const install={presetKey,variant,hostItemId,destinationId};
@@ -153,7 +161,10 @@ export class WorkshopCoordinator extends EventTarget {
   endDrag() {
     if(!this.#drag)return;
     if(this.#drag.session===catalogueDragSession)catalogueDragSession=null;
+    const uuid=this.#drag.session.targetUuid;
     this.#drag=null;
+    // Clear bay highlighting independently of a pinned Catalogue preview.
+    this.dispatchEvent(new CustomEvent("clearHighlights",{detail:{targetUuid:uuid}}));
     const callbacks=[...this.#deferred.values()];this.#deferred.clear();
     for(const redraw of callbacks)redraw();
   }
@@ -165,7 +176,7 @@ export class WorkshopCoordinator extends EventTarget {
     if(uuid)this.dispatchEvent(new CustomEvent("preview",{detail:{targetUuid:uuid,clear:true}}));
   }
   // Register the Blueprint once per DOM scope. Its ordinary hook redraws use deferRender too.
-  bindBlueprint(uuid,holder,{root,signal,redraw,purge,onPreview,onError}) {
+  bindBlueprint(uuid,holder,{root,signal,redraw,purge,onPreview,onDrag,onError}) {
     if(signal.aborted)return;
     this.#surfaces.set(holder,uuid);
     const cleanup=new AbortController();
@@ -176,6 +187,7 @@ export class WorkshopCoordinator extends EventTarget {
       if(detail.targetUuid===uuid&&!this.deferRender(uuid,holder,redraw))redraw();
     },{signal});
     this.addEventListener("forget",({detail})=>{if(detail.targetUuid===uuid)purge();},{signal});
+    this.addEventListener("clearHighlights",({detail})=>{if(detail.targetUuid===uuid)onDrag?.(null);},{signal});
     let previewing=false;
     this.addEventListener("preview",({detail})=>{
       if(detail.targetUuid!==uuid)return;
@@ -188,14 +200,20 @@ export class WorkshopCoordinator extends EventTarget {
     },{signal,capture:true});
     const bay=event=>event.target.closest?.("[data-catalogue-destination]");
     root.addEventListener("dragover",event=>{
-      if(!this.dragFor(uuid)||!bay(event))return;
+      const session=this.dragFor(uuid),target=bay(event);
+      if(!session)return;
+      onDrag?.(session,target?.dataset.catalogueDestination);
+      if(!target)return;
       event.preventDefault();event.dataTransfer.dropEffect="copy";
     },{signal});
     root.addEventListener("drop",event=>{
       const target=bay(event);
       if(!this.dragFor(uuid)||!target)return;
       event.preventDefault();event.stopPropagation();
-      try{this.dropPreset(uuid,event.dataTransfer,{destinationId:target.dataset.catalogueDestination,hostItemId:target.dataset.hostItemId});}
+      try{
+        const result=this.dropPreset(uuid,event.dataTransfer,{destinationId:target.dataset.catalogueDestination,hostItemId:target.dataset.hostItemId});
+        if(result===false)onError?.(game.i18n.localize("BA.Blueprint.Builder.BadDrop"));
+      }
       catch(error){onError?.(error.message);}
     },{signal});
   }
@@ -207,6 +225,8 @@ export class WorkshopCoordinator extends EventTarget {
   // request, or one that the record itself shows.
   blockOf(uuid) {
     const state=this.#targets.get(uuid);
+    const pending=state?.buildRecovery?.pending;
+    if(pending)return {operationId:pending.payload.operationId,status:pending.partial?"partial":"unconfirmed",text:pending.text};
     const known=state?.block??state?.reconciling;
     if(known)return {...known};
     if(state?.running)return null;
@@ -302,9 +322,18 @@ export class WorkshopCoordinator extends EventTarget {
     try{
       const {status,result}=await this.#deps.send("reconcileInstall",uuid,{operationId:block.operationId,mode});
       if(this.#targets.get(uuid)!==state)return null;
-      if(status==="complete"){state.block=null;state.chain=null;}
-      else if(status==="partial")state.block={...block,status:"partial",text:text(result?.text,block.text)};
-      this.#notice(uuid,text(result?.text,block.text),status==="complete"?"done":"stopped");
+      const pending=state.buildRecovery?.pending;
+      const unresolved=pending?.partial&&["refused","not-found"].includes(result?.outcome);
+      if(status==="complete"&&!unresolved){
+        delete state.buildRecovery;
+        state.block=null;state.chain=null;
+      }
+      else if(status==="partial"){
+        const message=text(result?.text,block.text);
+        if(pending)Object.assign(pending,{partial:true,text:message});
+        else state.block={...block,status:"partial",text:message};
+      }
+      this.#notice(uuid,text(result?.text,block.text),status==="complete"&&!unresolved?"done":"stopped");
       return result;
     }finally{state.running=false;state.reconciling=null;this.#changed(uuid);}
   }

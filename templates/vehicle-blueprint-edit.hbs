@@ -1,0 +1,129 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{#with view}}
+<section class="ba-blueprint__page ba-builder" id="{{sheetId}}-edit" aria-labelledby="{{sheetId}}-builder-title"{{#if busy}} aria-busy="true"{{/if}}>
+  <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
+  <header class="ba-blueprint__head">
+    <h2 id="{{sheetId}}-builder-title">{{name}}</h2><p>{{summary}}</p>
+    <span class="ba-badge ba-badge--info">{{localize 'BA.Blueprint.Builder.Draft'}}</span>
+    {{#if locked}}<p>{{localize 'BA.Blueprint.Builder.Locked'}}</p>{{/if}}
+  </header>
+  {{#if blocked}}<p class="ba-danger">{{blocked}}</p>{{/if}}
+  {{#if status}}<p data-blueprint-status{{#if failed}} class="ba-danger"{{/if}}>{{status}}</p>{{/if}}
+  {{#if recovery}}<section class="ba-blueprint__confirm">
+    <h3>{{recovery.label}}</h3><p>{{recovery.text}}</p>
+    <div class="ba-blueprint__actions">
+      {{#if recovery.retry}}<button type="button" class="ba-btn" data-keyboard-focus="true" data-action="recoverBuild" data-mode="retry"{{#if busy}} disabled{{/if}}>{{localize 'BA.Blueprint.Builder.Retry'}}</button>{{/if}}
+      <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="recoverBuild" data-mode="check"{{#if busy}} disabled{{/if}}>{{localize 'BA.Blueprint.Builder.Check'}}</button>
+      {{#if recovery.finish}}<button type="button" class="ba-btn" data-keyboard-focus="true" data-action="recoverBuild" data-mode="finish"{{#if busy}} disabled{{/if}}>{{localize 'BA.Blueprint.Builder.Finish'}}</button>{{/if}}
+    </div>
+  </section>{{/if}}
+  <nav class="ba-builder__steps" aria-label="{{localize 'BA.Blueprint.Builder.Journey'}}">
+    {{#each steps}}<button type="button" class="ba-btn" data-keyboard-focus="true" id="{{../sheetId}}-step-{{number}}" data-action="builderStep" data-step="{{number}}"{{#if current}} aria-current="step"{{/if}}{{#if ../review}} disabled{{/if}}>{{number}} · {{label}}</button>{{/each}}
+  </nav>
+  <dl class="ba-blueprint__facts ba-builder__totals">{{#each totals}}<div><dt>{{label}}</dt><dd>{{value}}</dd></div>{{/each}}</dl>
+  <h3 id="{{sheetId}}-heading" tabindex="-1" data-keyboard-focus="true">{{heading}}</h3>
+  {{#if review}}
+    <section class="ba-blueprint__confirm">
+      <h3 id="{{sheetId}}-review" tabindex="-1" data-keyboard-focus="true">{{localize 'BA.Blueprint.Builder.Review'}} · {{review.body}}</h3>
+      <div class="ba-blueprint__detail">
+        {{#each review.groups}}<div><h4>{{label}}</h4>
+          <ul class="ba-blueprint__plain">{{#each entries}}<li>{{this}}</li>{{else}}<li>{{localize 'BA.Blueprint.None'}}</li>{{/each}}</ul>
+        </div>{{/each}}
+      </div>
+      <div class="ba-blueprint__actions">
+        <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="acceptBody"{{#if readOnly}} disabled{{/if}}>{{localize 'BA.Blueprint.Builder.Accept'}}</button>
+        <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="cancelBody">{{localize 'BA.Blueprint.Builder.Cancel'}}</button>
+      </div>
+    </section>
+  {{else}}
+    {{#if fields.length}}<div class="ba-blueprint__detail">
+      {{#each fields}}
+        <label class="ba-builder__field" for="{{../sheetId}}-{{key}}">{{label}}
+          {{#if options}}
+            <select class="ba-field" id="{{../sheetId}}-{{key}}" data-design="{{key}}"{{#if locked}} disabled{{else}}{{#if ../readOnly}} disabled{{/if}}{{/if}}>
+              {{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+          {{else}}
+            {{#if flag}}<input class="ba-field" type="checkbox" id="{{../sheetId}}-{{key}}" data-design="{{key}}"{{#if checked}} checked{{/if}}{{#if locked}} disabled{{else}}{{#if ../readOnly}} disabled{{/if}}{{/if}}>
+            {{else}}<input class="ba-field" type="number" min="0" step="1"{{#if max}} max="{{max}}"{{/if}} id="{{../sheetId}}-{{key}}" data-design="{{key}}" value="{{value}}"{{#if locked}} disabled{{else}}{{#if ../readOnly}} disabled{{/if}}{{/if}}>{{/if}}
+          {{/if}}
+        </label>
+      {{/each}}
+    </div>{{/if}}
+    {{#if crew}}
+      <ul class="ba-blueprint__plain">{{#each crewList}}<li>{{this}}</li>{{else}}<li>{{localize 'BA.Blueprint.Crate.Nobody'}}</li>{{/each}}</ul>
+      {{#if crates.length}}
+        <h4>{{localize 'BA.Blueprint.Crate.Heading'}}</h4>
+        <ol class="ba-blueprint__rows">
+          {{#each crates}}<li class="ba-blueprint__board"><strong>{{label}}</strong>
+            {{#each items}}<span>{{name}}</span>{{/each}}
+            {{#if locked}}{{localize 'BA.Blueprint.Crate.Locked'}}{{else}}
+              <div class="ba-blueprint__actions">
+                <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="moveCrate" data-index="{{index}}" data-delta="-1"{{#if first}} disabled{{else}}{{#if ../readOnly}} disabled{{/if}}{{/if}}>▲ {{localize 'BA.Blueprint.Builder.Up'}} <span class="ba-sr-only">{{label}}</span></button>
+                <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="moveCrate" data-index="{{index}}" data-delta="1"{{#if last}} disabled{{else}}{{#if ../readOnly}} disabled{{/if}}{{/if}}>▼ {{localize 'BA.Blueprint.Builder.Down'}} <span class="ba-sr-only">{{label}}</span></button>
+              </div>
+            {{/if}}
+          </li>{{/each}}
+        </ol>
+      {{/if}}
+    {{/if}}
+    {{#if armor}}
+      {{#if stock.length}}<section class="ba-blueprint__confirm"><h4>{{localize 'BA.Blueprint.Paid.Heading'}}</h4><p>{{localize 'BA.Blueprint.Builder.Reserved'}}</p>
+        {{#each stock}}<p>{{this}}</p>{{/each}}
+        {{#each problems}}<p class="ba-danger">{{message}}</p>{{/each}}
+      </section>{{/if}}
+      {{#each boards}}
+        <h4>{{heading}}</h4>
+        <div class="ba-blueprint__detail">
+          {{#each cells}}
+            <div class="ba-blueprint__board">
+              <strong>{{label}}</strong>
+              <label class="ba-builder__field" for="{{../../sheetId}}-{{key}}-max"><span class="ba-sr-only">{{../heading}} {{label}} </span>{{localize 'BA.Blueprint.Builder.Plastic'}}
+                <input class="ba-field" id="{{../../sheetId}}-{{key}}-max" type="number" min="0" step="1" data-armor="{{section}}" data-face="{{facing}}" data-layer="max" value="{{max}}"{{#if ../../readOnly}} disabled{{/if}}>
+              </label>
+              {{#if metal}}<label class="ba-builder__field" for="{{../../sheetId}}-{{key}}-metalMax"><span class="ba-sr-only">{{../heading}} {{label}} </span>{{localize 'BA.Blueprint.Builder.Metal'}}
+                <input class="ba-field" id="{{../../sheetId}}-{{key}}-metalMax" type="number" min="0" step="1" data-armor="{{section}}" data-face="{{facing}}" data-layer="metalMax" value="{{metalMax}}"{{#if ../../readOnly}} disabled{{/if}}>
+              </label>{{/if}}
+            </div>
+          {{/each}}
+        </div>
+      {{/each}}
+    {{/if}}
+    {{#if equipment}}
+      <h4>{{localize 'BA.Blueprint.Builder.Staged'}}</h4>
+      <ul class="ba-blueprint__rows ba-blueprint__plain">
+        {{#each staged}}<li class="ba-blueprint__actions">{{name}} · {{destination}}
+          <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="removeInstall" data-index="{{index}}"{{#if ../readOnly}} disabled{{/if}}>{{localize 'BA.Blueprint.Builder.Remove'}} <span class="ba-sr-only">{{name}}</span></button>
+        </li>{{else}}<li>{{localize 'BA.Blueprint.None'}}</li>{{/each}}
+      </ul>
+      <div class="ba-blueprint__actions"><button type="button" class="ba-btn" data-keyboard-focus="true" id="{{sheetId}}-catalogue" data-action="openCatalogue"{{#if readOnly}} disabled{{/if}}>{{localize 'BA.Blueprint.OpenCatalogue'}}</button></div>
+      <p data-blueprint-preview hidden></p>
+      <div class="ba-blueprint__detail">
+        {{#each bays}}
+          <section class="ba-blueprint__bay{{#if valid}} ba-bay--drag-valid{{/if}}{{#if invalid}} ba-bay--drag-invalid{{/if}}{{#if hovered}} ba-bay--hover{{/if}}"{{#unless ../readOnly}} data-catalogue-destination="{{key}}"{{/unless}}>
+            <h4 id="{{../sheetId}}-{{id}}" tabindex="-1" data-keyboard-focus="true">{{label}}</h4>
+            <p><span{{#if speech}} aria-hidden="true"{{/if}}>{{text}}</span>{{#if speech}}<span class="ba-sr-only">{{speech}}</span>{{/if}}</p>
+            {{#if items}}<p>{{items}}</p>{{/if}}
+            <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="openCatalogue" data-destination="{{key}}"{{#if unavailable}} disabled{{else}}{{#if ../readOnly}} disabled{{/if}}{{/if}}>{{localize 'BA.Blueprint.Builder.Choose'}} · {{label}}</button>
+          </section>
+        {{/each}}
+      </div>
+    {{/if}}
+    {{#if validate}}
+      {{#each problems}}<button type="button" class="ba-btn" data-keyboard-focus="true" data-action="builderStep" data-step="{{step}}" data-focus="{{target}}">{{message}}</button>
+      {{else}}<p>{{localize 'BA.Blueprint.Builder.Valid'}}</p>{{/each}}
+      <div class="ba-blueprint__actions">
+        <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="saveBuild"{{#unless canSave}} disabled{{/unless}}>{{saveLabel}}</button>
+        {{#if canReset}}<button type="button" class="ba-btn" data-keyboard-focus="true" data-action="resetBuild">{{localize 'BA.Blueprint.Builder.Reset'}}</button>{{/if}}
+      </div>
+    {{/if}}
+    <footer class="ba-blueprint__actions">
+      {{#if previous}}<button type="button" class="ba-btn" data-keyboard-focus="true" data-action="builderStep" data-step="{{previous}}">{{localize 'BA.Blueprint.Builder.Previous'}}</button>{{/if}}
+      {{#if next}}<button type="button" class="ba-btn" data-keyboard-focus="true" data-action="builderStep" data-step="{{next}}">{{localize 'BA.Blueprint.Builder.Next'}}</button>{{/if}}
+      <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="undoBuild"{{#unless dirty}} disabled{{else}}{{#if readOnly}} disabled{{/if}}{{/unless}}>{{localize 'BA.Blueprint.Builder.Undo'}}</button>
+      <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="discardBuild"{{#if busy}} disabled{{else}}{{#if recovery}} disabled{{/if}}{{/if}}>{{#if dirty}}{{localize 'BA.Blueprint.Builder.Discard'}}{{else}}{{localize 'BA.Blueprint.Builder.View'}}{{/if}}</button>
+    </footer>
+  {{/if}}
+</section>
+{{/with}}

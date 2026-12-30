@@ -7,10 +7,12 @@
   <header class="ba-blueprint__head"><h2 id="{{sheetId}}-view-heading">{{name}}</h2><p>{{summary}}</p>
     <span class="ba-badge ba-badge--{{workshop.badge}}">{{workshop.text}}</span>
     <div class="ba-blueprint__actions">
+      {{#if editLabel}}<button type="button" class="ba-btn" id="{{sheetId}}-edit-build" data-action="editBuild" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{editLabel}}</button>{{/if}}
       {{#if workshop.toggle}}<button type="button" class="ba-btn" id="{{sheetId}}-workshop" data-action="toggleWorkshop" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{workshop.toggle.label}}</button>{{/if}}
       <button type="button" class="ba-btn" id="{{sheetId}}-catalogue" data-action="openCatalogue" data-keyboard-focus="true">{{localize 'BA.Blueprint.OpenCatalogue'}}</button>
       <button type="button" class="ba-btn" id="{{sheetId}}-deploy" data-action="deployToken" data-keyboard-focus="true"{{#if deploy.refusal}} aria-describedby="{{sheetId}}-deploy-why"{{/if}}{{#unless deploy.ready}} disabled{{else}}{{#if busy}} disabled{{/if}}{{/unless}}>{{localize 'BA.Blueprint.Deploy.Button'}}</button>
     </div>
+    <p data-blueprint-preview hidden></p>
     {{#if workshop.reason}}<p>{{workshop.reason}}</p>{{/if}}{{#if deploy.refusal}}<p id="{{sheetId}}-deploy-why">{{deploy.refusal}}</p>{{/if}}
     {{#if status}}<p class="{{#if failed}}ba-danger{{/if}}" data-blueprint-status>{{status}}</p>{{/if}}
   </header>
@@ -29,7 +31,7 @@
         {{> hosts}}{{#if arc}}<p>{{arc.text}}</p>{{/if}}
         {{#if itemId}}<button type="button" class="ba-btn" id="{{openId}}" data-action="openItem" data-item-id="{{itemId}}" data-keyboard-focus="true">{{localize 'BA.Blueprint.Inspector.Open'}}</button>{{/if}}
         {{else}}<p>{{localize 'BA.Blueprint.Inspector.Empty'}}</p>{{/with}}</section>
-      {{#each bays}}<section class="ba-blueprint__bay" data-destination-id="{{key}}" aria-labelledby="{{headingId}}"><h3 id="{{headingId}}">{{label}}</h3>
+      {{#each bays}}<section class="ba-blueprint__bay" data-destination-id="{{key}}"{{#if ../editLabel}} data-catalogue-destination="{{key}}"{{/if}} aria-labelledby="{{headingId}}"><h3 id="{{headingId}}">{{label}}</h3>
         <p><span{{#if speech}} aria-hidden="true"{{/if}}>{{text}}</span>{{#if speech}}<span class="ba-sr-only">{{speech}}</span>{{/if}}{{#if over}} <span class="ba-badge ba-badge--crit">{{over}}</span>{{/if}}</p>
         {{#if bar}}<div class="ba-slot-track" aria-hidden="true">{{#each bar.segments}}<span class="ba-slot-fill{{#if builtIn}} ba-slot-fill--built-in{{/if}}{{#if over}} ba-slot-over{{/if}}" style="flex-grow: {{grow}}">{{label}}{{#if ticks.length}}<span class="ba-slot-ticks">{{#each ticks}}<i class="ba-slot-tick"></i>{{/each}}</span>{{/if}}</span>{{/each}}{{#if bar.free}}<span class="ba-slot-free" style="flex-grow: {{bar.free}}"></span>{{/if}}</div>{{/if}}
         {{#each notes}}<p>{{this}}</p>{{/each}}

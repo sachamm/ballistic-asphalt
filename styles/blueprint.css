@@ -81,3 +81,29 @@
 .ballistic-asphalt .ba-blueprint__detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.6rem; }
 .ballistic-asphalt .ba-blueprint .ba-btn[aria-pressed="true"] { border: 3px solid var(--ba-svg-hull-selected); font-weight: bold; }
 .ballistic-asphalt .ba-blueprint .ba-danger { color: var(--ba-error-text); background: var(--ba-error-bg); border-inline-start: 3px solid var(--ba-error-edge); padding: 0.4rem 0.5rem; }
+
+.ballistic-asphalt .ba-builder__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.4rem;
+}
+.ballistic-asphalt .ba-builder__steps .ba-btn[aria-current="step"]:enabled {
+  border: 3px solid var(--ba-svg-hull-selected);
+  font-weight: bold;
+}
+.ballistic-asphalt .ba-builder__field {
+  display: grid;
+  align-content: space-between;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.ballistic-asphalt .ba-builder__field .ba-field:not([type="checkbox"]) { width: 100%; min-width: 0; min-height: 2.75rem; }
+.ballistic-asphalt .ba-builder__field input[type="checkbox"] { width: 2rem; height: 2rem; margin: 0; }
+.ballistic-asphalt .ba-builder__totals {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem 1rem;
+}
+.ballistic-asphalt .ba-builder :is(h3,h4):focus { outline: 2px solid var(--ba-button-edge); }
+.ballistic-asphalt .ba-blueprint__bay.ba-bay--hover { outline: 2px solid var(--ba-bay-hover-edge); }
+.ballistic-asphalt .ba-blueprint__bay.ba-bay--drag-valid { border: 2px solid var(--ba-drag-valid-edge); background: var(--ba-drag-valid-bg); color: var(--ba-drag-valid-text); }
+.ballistic-asphalt .ba-blueprint__bay.ba-bay--drag-invalid { border: 2px dashed var(--ba-drag-invalid-edge); background: var(--ba-drag-invalid-bg); color: var(--ba-drag-invalid-text); }

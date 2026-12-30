@@ -178,6 +178,7 @@ function evaluateDrop(pool,candidate,mode,{body,design={},interiorPool=null,carg
   if(constructionUnavailable||pool.used===null)return {valid:false,reasons:["Construction totals are unavailable; resolve design errors before adding items."],projectedUsed:null,projectedOverage:null};
   const projected=projectCandidateForPool(pool,candidate),data=projected.system,parts=itemSpaceParts(projected),addSpace=destinationSpaceUsage(projected,pool.kind),reasons=[];
   if(!pool.applicable)reasons.push(...(pool.refusalReasons.length?pool.refusalReasons:["Cannot mount here."]));
+  if(pool.kind==="interior"&&projected.type==="weapon")reasons.push("Choose a weapon mount or the cargo bay.");
   if(data.personal===true)reasons.push("Assign carried personal equipment to character loadouts, rather than vehicle mounts.");
   if(pool.rocketOnly&&!platformRocket(projected))reasons.push("A rocket platform or rocket pod holds only rockets that are fired once.");
   if(["facing","turret","pod","sidecarTurret"].includes(pool.kind)) {

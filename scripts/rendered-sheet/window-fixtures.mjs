@@ -11,6 +11,7 @@ import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
 import {blueprintPublicView,blueprintView} from "../../module/sheets/view-models/blueprint-view-vm.mjs";
 import {buildPublicVehicleVM} from "../../module/sheets/view-models/public-vehicle-vm.mjs";
+import {blueprintEditView} from "../../module/sheets/view-models/blueprint-edit-vm.mjs";
 import {buildVehicleSchematicVM} from "../../module/sheets/view-models/vehicle-schematic-vm.mjs";
 import {arcInsetSvg,wireframeFittings} from "../../module/sheets/blueprint-svg.mjs";
 import {effectiveWorkshopAccess} from "../../module/services/workshop-access.mjs";
@@ -214,6 +215,15 @@ const blueprint=({name,design={},selected=null,gm=true,active=false,clear=false,
     paid:{stock:[STOCK],log:[{operation:"installArmor",success:true,appliedPoints:3,total:9,threshold:7,minutes:60}],mechanics:[{id:"p1",name:"Synthetic mechanic with a long name"}],mechanic:"p1",tools:"basic",refusal:active?"Armor is fitted between encounters.":""},
     clear:clear?{entry:STOCK}:null,deploy:{refusal:active?"Place counters between encounters.":""},busy:false,status,failed})});
 };
+const builder=(step,{review=null,width=920,drag=false}={})=>({...BLUEPRINT,width,parts:["vehicle-blueprint-edit.hbs"],context:()=>{
+  const record=vehicle({chassis:"standard",suspension:"heavy",plant:"car3",tire:"standard",wheels:4,armorType:"plastic"});
+  record.system.service={armorStock:[STOCK]};
+  const vm=buildVehicleSchematicVM({vehicle:record,items:[],mode:"edit",activeDrag:drag?{preset:INSTALLABLE_PRESETS.gun}:null});
+  return plainJson({view:blueprintEditView({t,sheetId:id("builder-"+step),name:LONG_NAME,system:record.system,vm,step,
+    crewName:()=>"Synthetic driver",access:effectiveWorkshopAccess({role:{isGM:true}}),publications:new Set(["compendium-2e-1990"]),
+    dirty:true,changes:{installs:[{presetKey:"gun",destinationId:"facing:front"}]},review,proposedBody:"pickup",
+    usedSpaces:vm.totals.usedSpaces,spaces:vm.totals.spaces,hovered:drag?"facing:front":"",errors:step===6?["Check front armor. "+LONG]:[]})});
+}});
 const exterior=({name,near=false})=>()=>plainJson({view:blueprintPublicView({t,sheetId:id(name),bodyName:"Synthetic body",vm:buildPublicVehicleVM({vehicle:vehicle({}),items:BLUEPRINT_ITEMS,state:{known:{}},seesDecoysOverride:near})})});
 
 // The Driver Hub draws its own team view over the Driver contexts of fixtures.mjs.
@@ -248,6 +258,13 @@ const practice=({name,pending=false,status="",error="",arena=null})=>{
 };
 
 export const WINDOWS={
+  "vehicle blueprint: family and body":builder(1),
+  "vehicle blueprint: proposed changes, narrow":builder(1,{width:320,review:{retained:["Synthetic gun"],removed:["Synthetic fitting"],remapped:[{field:"wheels",from:6,to:4}],unresolved:[LONG]}}),
+  "vehicle blueprint: chassis and plant":builder(2),
+  "vehicle blueprint: crew":builder(3),
+  "vehicle blueprint: armor, narrow":builder(4,{width:320}),
+  "vehicle blueprint: equipment, valid and invalid drop targets":builder(5,{drag:true}),
+  "vehicle blueprint: validation":builder(6),
   "vehicle blueprint: view":{...BLUEPRINT,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-view",selected:{kind:"item",id:"gun"}})},
   "vehicle blueprint: view, clearing a paid record, narrow":{...BLUEPRINT,width:420,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-narrow",design:{body:"cabOverEngine",bed:"open",bedBox:true},selected:{kind:"facing",key:"bedBox:front"},clear:true,policy:"campaign-locked",failed:true,status:LONG})},
   "vehicle blueprint: view in an encounter":{...BLUEPRINT,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-encounter",design:{body:"cycleHeavy",sidecar:"heavySidecar"},gm:false,active:true})},

@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Vehicle Blueprint (UI/UX Workbench spec §4.3, §5.1–§5.3): the owner's view of a vehicle, or its Public Exterior.
-// They are two parts with two templates, and a window only ever holds the one its viewer may have. Taking inspection
+// They have separate templates, and a window only ever holds the one its viewer may have. Taking inspection
 // away removes the owner's part at once, whatever the window is doing, and nothing typed or pending is saved.
 // This window reads and asks: every change goes through the GM's client, apart from the GM's own Workshop lock.
+import {INSTALLABLE_PRESETS} from "../data/equipment.mjs";
+import {interiorOrder,interiorOrderOffered} from "../rules/interior-layout.mjs";
+import {actorVersion} from "../services/operation-receipts.mjs";
+import {worldPublications} from "../services/publications.mjs";
+import {worldRuleset} from "../services/ruleset.mjs";
+import {lowTechCampaignOn} from "../services/low-tech-campaign.mjs";
+import {assertPaidArmorReserved} from "../services/purchases.mjs";
+import {checkBuildSources} from "../services/workshop-build.mjs";
+import {BlueprintDraft} from "./blueprint-draft.mjs";
+import {blueprintEditView,designFields,designPatch,dropState,moveCrate} from "./view-models/blueprint-edit-vm.mjs";
 import {bodyDisplayName} from "../data/stock-designs.mjs";
 import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {canInspectEquipment} from "../rules/equipment.mjs";
@@ -23,21 +33,32 @@ import {vehicleAccess,workshopCoordinator} from "./workshop-coordinator.mjs";
 
 export {VEHICLE_REFIT_SHEET};
 const {HandlebarsApplicationMixin}=foundry.applications.api,{ActorSheetV2}=foundry.applications.sheets;
-const ID="ballistic-asphalt",L="BA.Blueprint.",PRIVATE='[data-application-part="view"]';
+const ID="ballistic-asphalt",L="BA.Blueprint.",B=L+"Builder.",PRIVATE='[data-application-part="view"],[data-application-part="edit"]';
 const t=(key,data)=>data?game.i18n.format(key,data):game.i18n.localize(key);
 const part=name=>({template:`systems/${ID}/templates/vehicle-blueprint-${name}.hbs`});
 const plain=item=>({id:item.id,name:item.name,type:item.type,system:item.system});
 const LIVE=["[data-sheet-announcer]","[data-sheet-alert]"];
 
 export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplicationMixin(ActorSheetV2)) {
-  // Not a form: this window has no field of the record in it, so closing it has nothing to submit.
+  // Draft inputs never submit to Foundry. Only the explicit Workshop command writes.
   static DEFAULT_OPTIONS={
     tag:"section",classes:[ID,"ba-blueprint-window"],position:{width:920,height:720},viewPermission:2,window:{resizable:true,contentClasses:["ba-blueprint"]},
     actions:{
       selectItem:function(event,{dataset}){return this._select({kind:"item",id:dataset.itemId});},
       selectFacing:function(event,{dataset}){return this._select({kind:"facing",key:dataset.facing});},
       openItem:function(event,{dataset}){if(this._private())this.document.items.get(dataset.itemId)?.sheet.render({force:true});},
-      openCatalogue:function(event,target){if(this._private())EquipmentCatalogueApp.open(this.document,{opener:target});},
+      openCatalogue:function(event,target){return this._openCatalogue(target);},
+      editBuild:function(){return this._enterEdit();},
+      builderStep:function(event,{dataset}){return this._go(Number(dataset.step),dataset.focus);},
+      acceptBody:function(){return this._changeDraft(draft=>draft.accept());},
+      cancelBody:function(){if(this._editing()){this._draft.cancel();this._proposedBody=null;return this._go(1,"body");}},
+      moveCrate:function(event,{dataset}){return this._moveCrate(dataset);},
+      removeInstall:function(event,{dataset}){return this._changeDraft(draft=>draft.removeInstall(Number(dataset.index)));},
+      undoBuild:function(){return this._changeDraft(draft=>draft.undo());},
+      discardBuild:function(){return this._discardBuild();},
+      saveBuild:function(){return this._saveBuild();},
+      resetBuild:function(){return this._saveBuild(true);},
+      recoverBuild:function(event,{dataset}){return this._recoverBuild(dataset.mode);},
       toggleWorkshop:function(){return this._toggleWorkshop();},
       installArmor:function(event,{dataset}){const {mechanic,tools}=this._paidChoice();return this._run(()=>this._ask("installArmor",{stock:dataset.stock,person:mechanic,tools}));},
       previewClearArmor:function(event,{dataset}){return this._previewClear(dataset.stock);},
@@ -46,13 +67,13 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       deployToken:function(){return this._run(()=>this._ask("deployOwnedToken",{}));}
     }
   };
-  static PARTS={view:part("view"),public:part("public")};
+  static PARTS={view:part("view"),edit:part("edit"),public:part("public")};
 
   _selected=null;_paid={};_clear=null;_busy=false;_status="";_failed=false;_epoch=0;_shown=null;_decoys=false;_watched=null;
   get [VEHICLE_REFIT_SHEET](){return true;}
 
   // --- Which page ---------------------------------------------------------------------------------------------------------
-  _audience(){return !this.document.testUserPermission(game.user,"OBSERVER")?"none":canInspectEquipment(this.document,game.user)?"view":"public";}
+  _audience(){return !this.document.testUserPermission(game.user,"OBSERVER")?"none":!canInspectEquipment(this.document,game.user)?"public":this._draft?"edit":"view";}
   _private(){return this._shown==="view"&&this._audience()==="view";}
   _canRender(options){return this.rendered&&!this.document.testUserPermission(game.user,"OBSERVER")?false:super._canRender(options);}
   _configureRenderOptions(options) {
@@ -81,8 +102,11 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   // The public page gets no document, Items or editing flags: its context holds the public view and nothing beside it.
   async _prepareContext(options) {
     this._gmConnected=Boolean(game.users?.activeGM);
-    if((options?.baAudience??this._audience())!=="view")return {view:this._publicView()};
-    return {...await super._prepareContext(options),view:this._ownerView()};
+    const audience=this._audience();
+    if(!["view","edit"].includes(audience)||options?.baAudience&&options.baAudience!==audience)return {view:this._publicView()};
+    const context=await super._prepareContext(options);
+    if(this._audience()!==audience)return {view:this._publicView()};
+    return {...context,view:audience==="edit"?this._editView():this._ownerView()};
   }
   _seesDecoys() {
     const view=globalThis.canvas;
@@ -100,10 +124,13 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     // A design that can't be worked out is still drawn; its view model says which totals are missing.
     let constructionResult=null;try{constructionResult=designFor(actor);}catch{/* The view model names the problem. */}
     const vm=buildVehicleSchematicVM({vehicle:{name:actor.name,system},items,constructionResult,mode:"view"}),selected=this._kept(vm,items);
-    return blueprintView({t,sheetId:this.id,name:actor.name,bodyName:bodyDisplayName(vm.body),vm,items,selected,arc:this._arc(selected),fittings:wireframeFittings({vehicle:{system},items}),
+    const view=blueprintView({t,sheetId:this.id,name:actor.name,bodyName:bodyDisplayName(vm.body),vm,items,selected,arc:this._arc(selected),fittings:wireframeFittings({vehicle:{system},items}),
       crewName:id=>game.actors.get(id)?.name??t(`${L}Crate.Nobody`),access,workshopOpen:open,gm:game.user.isGM,encounterActive:active,initialized:system.initialized===true,
       paid:{stock:system.service?.armorStock??[],log:system.service?.log??[],...this._paidChoice(),refusal:this._paidRefusal(active)},clear:this._clear,deploy:{refusal:this._deployRefusal(active,vm)},
       busy:this._busy,status:this._status,failed:this._failed});
+    if(this.isEditable&&workshopCoordinator.buildRecovery(actor.uuid))view.editLabel=t(B+"Resume");
+    else if(access.allowed&&this.isEditable)view.editLabel=t(B+(this._return?"Return":"Edit"));
+    return view;
   }
   // A selected Item or facing that is no longer there is let go.
   _kept(vm,items) {
@@ -134,12 +161,13 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   }
   _deployRefusal(active,vm) {
     const {document:actor}=this,{user}=game;
+    if(workshopCoordinator.buildRecovery(actor.uuid))return t(B+"Waiting");
     return actor.isToken||!this.isEditable?t(`${L}Deploy.WorldOnly`):!actor.system.initialized||!vm.totals.valid?t(`${L}Deploy.NotBuilt`):!mayCreate(user,"TOKEN_CREATE")?t(`${L}Deploy.Off`)
       :active&&!user.isGM?t(`${L}Deploy.Encounter`):this._gmConnected?"":t(`${L}NoGm`);
   }
 
   // --- Listening ----------------------------------------------------------------------------------------------------------
-  // Nothing can be dropped here or dragged from here; equipment is changed in the Builder.
+  // Only the Catalogue binding handles drops. Never run the base sheet’s Item drop handler.
   _canDragStart(){return false;}
   _canDragDrop(){return false;}
   async _onRender(context,options) {
@@ -147,6 +175,10 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     if(this._closing||!this.rendered)return;
     this.element.dataset.baAppRoot="";
     this.domScope.on(this.element,"change",event=>{const key=event.target.dataset?.paidChoice;if(key)this._paid[key]=event.target.value;});
+    if(this._private()||this._editing()){
+      this._bindCatalogue();
+      if(this._editing())this.domScope.on(this.element,"change",event=>this._fieldChange(event.target));
+    }
     this._watch();
     this._checkAccess();
   }
@@ -158,7 +190,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     // Rights that are taken away take effect now, not with the next drawing of the window.
     // A counter with its own copy of the vehicle takes its rights from the vehicle it was copied from, which has the same id,
     // or from the counter itself.
-    hooks.on("updateActor",actor=>{if(actor.id===this.document.id)this._checkAccess();});
+    hooks.on("updateActor",actor=>{if(actor.id===this.document.id){this._checkAccess();if(this._draft)hooks.schedule(redraw);}});
     if(token)hooks.on("updateToken",changed=>{if(changed.uuid===token.uuid)this._checkAccess();});
     hooks.on("updateUser",user=>{if(user.id===game.user.id){this._checkAccess();hooks.schedule(redraw);}});
     hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged"],redraw,{coalesce:true});
@@ -173,6 +205,9 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   // While something from the Catalogue is dragged for this vehicle, a redraw waits for the drop. Losing access ends the
   // drag and forgets the wait; see _purge.
   async render(...args) {
+    if(this._live()&&["view","edit"].includes(this._shown)&&["public","none"].includes(this._audience())){
+      this._purge(this._audience()==="none");return this;
+    }
     if(this._live()&&workshopCoordinator.deferRender(this.document.uuid,this,()=>void this._redraw()))return this;
     return super.render(...args);
   }
@@ -182,27 +217,281 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   _checkAccess() {
     const now=this._audience();
     if(now==="none")return this._purge(true);
-    if(now==="public"&&this._shown==="view")return this._purge(false);
+    if(now==="public"&&(this._draft||this._shown==="view"))return this._purge(false);
     if(now==="view"&&this._shown==="public")void this._redraw();
   }
-  _purge(gone) {
+  _purge(gone,forgotten=false,closing=false) {
     // A page being drawn and an answer still on its way both belong to the access that is gone.
     this._epoch++;this._shown=gone?"none":"public";
     this._selected=null;this._paid={};this._clear=null;this._busy=false;this._status="";this._failed=false;
     // Ends a drag for this vehicle too, and drops the redraws that waited for it.
-    workshopCoordinator.forget(this.document.uuid);
     this._domScope?.abort();
+    this._cancelBuilder();
+    if(!forgotten)workshopCoordinator.forget(this.document.uuid);
     const root=this.element,tooltip=game.tooltip;
     if(root) {
       if(tooltip?.element&&root.contains(tooltip.element))tooltip.deactivate();
       for(const line of root.querySelectorAll(LIVE.join(",")))line.textContent="";
-      for(const page of root.querySelectorAll(PRIVATE))page.remove();
+      for(const page of root.querySelectorAll(PRIVATE)){page.remove();delete this.parts?.[page.dataset.applicationPart];}
     }
     for(const app of [...foundry.applications.instances?.values?.()??[]])if(app!==this&&app.document?.documentName==="Item"&&app.document.parent===this.document)void app.close({animate:false});
-    if(!this._live())return;
+    if(!this._live()||closing)return;
     if(gone)void this.close({animate:false});else void this.render();
   }
-  _onDisposeLifecycle(){this._watched=null;this._selected=null;this._clear=null;this._status="";this._failed=false;}
+  _cancelBuilder(preserve=false){
+    const prompt=this._prompt;this._prompt=null;
+    if(prompt?.dialog)void prompt.dialog.close({animate:false});
+    this._detach(false,preserve?this._pending:null);this._return=false;this._preview=null;this._dragPaint=null;
+  }
+  _onDisposeLifecycle(){
+    this._epoch++;this._busy=false;
+    this._cancelBuilder(Boolean(this._pending&&this._audience()==="edit"&&!this._isDocumentDeleted()));
+    this._watched=null;this._selected=null;this._clear=null;this._status="";this._failed=false;
+  }
+
+  // --- Local construction -------------------------------------------------------------------------------------------------
+  _draft=null;_step=1;_proposedBody=null;_pending=null;_return=false;_prompt=null;_preview=null;_dragPaint=null;
+  _editing(){return this._draft&&this._audience()==="edit"&&!this._closing;}
+  _writable(){return this._editing()&&this.isEditable&&vehicleAccess(this.document).allowed;}
+  stagingRefusal(){
+    return !this._writable()||this._busy||this._pending||this._prompt||this._draft.review?t(B+"Waiting"):"";
+  }
+  async _enterEdit(){
+    const actor=this.document;
+    if(!this._private()||this._busy||!this.isEditable)return;
+    const recovery=workshopCoordinator.buildRecovery(actor.uuid);
+    if(!vehicleAccess(actor).allowed&&!recovery)return;
+    const draft=recovery?.draft??new BlueprintDraft({vehicle:actor.toObject(),items:actor.items.contents.map(item=>item.toObject()),
+      baseActorVersion:actorVersion(actor),context:{ruleset:worldRuleset(),lowTech:lowTechCampaignOn()},publications:worldPublications()});
+    this._draft=draft;this._pending=recovery?.pending??null;this._step=recovery?6:1;this._clear=null;this._status="";this._failed=false;
+    try{
+      workshopCoordinator.attachDraft(actor.uuid,this,draft,()=>{this._step=5;this._status="";});
+    }catch(error){this._draft=null;this._pending=null;this._alert(error.message);return;}
+    await this._go(this._step);
+  }
+  _detach(discard=false,pending=null){
+    if(!this._draft)return;
+    const {uuid}=this.document;
+    if(discard){
+      this._draft.discard();
+      workshopCoordinator.discardDraft(uuid,this);
+    }
+    this._draft=null;this._proposedBody=null;this._pending=null;this._preview=null;this._dragPaint=null;
+    workshopCoordinator.detachDraft(uuid,this,pending);
+  }
+  _fieldInput(){
+    return {system:this._draft.system,access:vehicleAccess(this.document),t,publications:worldPublications(),ruleset:worldRuleset()};
+  }
+  _projections(){
+    const draft=this._draft,system=draft.system,errors=[];
+    let items=[],stats=null,reservationError="";
+    try{
+      items=draft.virtualItems;
+      stats=draft.validate();
+      errors.push(...stats.errors);
+      if(system.service?.armorStock?.length){
+        try{
+          assertPaidArmorReserved({system},(armor,sidecarArmor,bedBoxArmor,sidecarAttached)=>
+            designFor(this.document,items,{design:system.design,armor,sidecarArmor,bedBoxArmor,sidecarAttached}),this.document.system.design);
+        }catch(error){reservationError=error.message;errors.push(reservationError);}
+      }
+      checkBuildSources(system.design,system.initialized?this.document.system.design:{},items,worldPublications());
+    }catch(error){errors.push(error.message);}
+    return {vehicle:{system},items,constructionResult:stats,errors,reservationError};
+  }
+  _editView(){
+    const input=this._fieldInput(),{access}=input,draft=this._draft,projection=this._projections();
+    const vm=buildVehicleSchematicVM({...projection,mode:"edit"});
+    const block=workshopCoordinator.blockOf(this.document.uuid),pending=this._pending;
+    const recovery=pending?{label:t(B+(pending.partial?"Partial":"Unknown")),text:pending.text,
+      retry:!pending.partial&&access.allowed,finish:pending.partial&&access.allowed}:null;
+    return blueprintEditView({...input,sheetId:this.id,name:this.document.name,vm,step:this._step,
+      changes:draft.changes,dirty:draft.dirty,review:draft.review,proposedBody:this._proposedBody,
+      names:new Map(this.document.items.contents.map(item=>[item.id,item.name])),
+      crewName:id=>game.actors.get(id)?.name??t(L+"Crate.Nobody"),
+      status:this._status,failed:this._failed,busy:this._busy,recovery,
+      blocked:access.reason||(!this.isEditable?t(L+"Paid.NotEditable"):!pending&&block?.text||""),
+      errors:projection.errors,reservationError:projection.reservationError,usedSpaces:vm.totals.usedSpaces,spaces:vm.totals.spaces});
+  }
+  async _go(step,focus="heading"){
+    if(!this._editing()||!Number.isInteger(step)||step<1||step>6||this._draft.review&&step!==1)return;
+    this._step=step;
+    await this._redraw();
+    if(!this._editing())return;
+    const find=key=>this.element.ownerDocument?.getElementById(this.id+"-"+key);
+    const target=find(focus);
+    (target&&!target.disabled?target:find("heading"))?.focus();
+  }
+  _changeDraft(change){
+    if(!this._writable()||this._busy||this._pending||this._prompt||workshopCoordinator.blockOf(this.document.uuid))return;
+    const draft=this._draft;
+    try{
+      if(change(draft)===false)return;
+      this._status="";this._failed=false;
+      if(draft.review)return this._go(1,"review");
+      workshopCoordinator.touchDraft(this.document.uuid,this);
+    }catch(error){this._alert(error.message);}
+  }
+  _fieldChange(field){
+    const {design:key,armor,face,layer}=field.dataset;
+    if(!key&&!armor)return;
+    return this._changeDraft(draft=>{
+      if(field.validity?.valid===false)throw new Error(t(B+"BadNumber"));
+      const input=this._fieldInput(),d=input.system.design;
+      if(armor){
+        const n=field.valueAsNumber;
+        if(!Number.isSafeInteger(n)||n<0)throw new Error(t(B+"BadNumber"));
+        return draft.setArmor(armor,face,{[layer]:n});
+      }
+      const spec=designFields(input).find(row=>row.key===key&&row.step===this._step);
+      if(!spec||spec.locked)return false;
+      const value=spec.options?spec.options.find(row=>String(row.value)===field.value)?.value:spec.flag?field.checked:field.valueAsNumber;
+      if(value===undefined||typeof value==="number"&&(!Number.isSafeInteger(value)||value<0))throw new Error(t(B+"BadNumber"));
+      const patch=designPatch(d,spec,value);
+      if(key==="body"){
+        draft.proposeBody(value,patch);this._proposedBody=value;
+      }else draft.editDesign(patch);
+    });
+  }
+  _moveCrate({index,delta}){
+    this._changeDraft(draft=>{
+      const {design}=draft.system;
+      if(!interiorOrderOffered(design))return false;
+      const next=moveCrate(interiorOrder(design),Number(index),Number(delta));
+      if(!next)return false;
+      draft.editDesign({interiorOrder:next});
+    });
+  }
+
+  // --- Cross-window preview -----------------------------------------------------------------------------------------------
+  _openCatalogue(target){
+    if(!this._private()&&this.stagingRefusal())return;
+    return EquipmentCatalogueApp.open(this.document,{opener:target,blueprint:this,mode:this._draft?"edit":"view",destinationId:target.dataset.destination});
+  }
+  _bindCatalogue(){
+    const root=this.element,{uuid}=this.document,{signal}=this.domScope;
+    workshopCoordinator.bindBlueprint(uuid,this,{root,signal,
+      redraw:()=>this.hookRegistry.schedule(this._coordinatorRedraw),
+      purge:()=>this._purge(!this.document.testUserPermission(game.user,"OBSERVER")||this._isDocumentDeleted(),true),
+      onDrag:(session,hovered)=>this._paintBays(session,hovered),
+      onPreview:detail=>{this._preview=detail;this._paintBays();},onError:message=>this._alert(message)});
+    this._dragPaint=null;
+    if(this._preview)this._paintBays();
+  }
+  _coordinatorRedraw=()=>void this._redraw();
+  // During a drag neither window may replace its DOM. Recompute compatibility once
+  // per candidate and only change the bay classes as the pointer moves.
+  _paintBays(session=null,hovered=this._preview?.destinationId){
+    if(!this._private()&&!this._editing())return;
+    const candidate=session??this._preview;
+    const preset=candidate&&INSTALLABLE_PRESETS[candidate.variant||candidate.presetKey];
+    const note=this.element.querySelector("[data-blueprint-preview]");
+    if(note){note.hidden=!this._preview;note.textContent=this._preview?.text??"";}
+    if(!preset)this._dragPaint=null;
+    else if(this._dragPaint?.candidate!==candidate){
+      const projection=this._draft?this._projections():{vehicle:this.document,items:this.document.items.contents.map(plain)};
+      if(!this._draft){
+        try{projection.constructionResult=designFor(this.document);}catch{/* The schematic handles an incomplete design. */}
+      }
+      const vm=buildVehicleSchematicVM({...projection,mode:"edit",activeDrag:session?{preset}:null,hoveredPreset:session?null:preset});
+      this._dragPaint={candidate,pools:new Map(vm.pools.map(pool=>[pool.destinationId,pool]))};
+    }
+    for(const node of this.element.querySelectorAll("[data-catalogue-destination]")){
+      const pool=this._dragPaint?.pools.get(node.dataset?.catalogueDestination);
+      const state=pool?dropState(pool,hovered):{};
+      node.classList?.toggle("ba-bay--drag-valid",Boolean(state.valid));
+      node.classList?.toggle("ba-bay--drag-invalid",Boolean(state.invalid));
+      node.classList?.toggle("ba-bay--hover",Boolean(state.hovered));
+    }
+  }
+
+  // --- Explicit decisions and recovery ------------------------------------------------------------------------------------
+  async _decision(message,actions){
+    if(this._prompt)return null;
+    const token=this._prompt={};
+    try{
+      const answer=await foundry.applications.api.DialogV2.wait({
+        window:{title:t(L+"Title")},content:t(B+message),
+        buttons:actions.map(action=>({action,label:t(B+action),default:action===actions.at(-1),callback:()=>action})),
+        render:(_event,dialog)=>{if(this._prompt===token)token.dialog=dialog;else void dialog.close({animate:false});}
+      });
+      return this._prompt===token?answer:null;
+    }finally{if(this._prompt===token)this._prompt=null;}
+  }
+  async _discardBuild(){
+    if(!this._editing()||this._busy||this._pending)return;
+    if(this._draft.dirty&&await this._decision("ConfirmDiscard",["Discard","Cancel"])!=="Discard")return;
+    if(!this._editing())return;
+    this._status="";this._detach(true);
+    await this._redraw();
+  }
+  async _saveBuild(reset=false,confirmed=false){
+    if(this.stagingRefusal()||workshopCoordinator.blockOf(this.document.uuid))return false;
+    const draft=this._draft;
+    if(reset&&!vehicleAccess(this.document).canResetBuild)return false;
+    if(!reset&&this._projections().errors.length){await this._go(6);return false;}
+    const action=reset?"workshopResetBuild":"workshopSave",choice=reset?"Reset":this.document.system.initialized?"Save":"Build";
+    const operationId=foundry.utils.randomID(20);
+    const payload=reset?{operationId,baseActorVersion:actorVersion(this.document)}:draft.payload(operationId);
+    if(!confirmed&&await this._decision(reset?"ConfirmReset":"ConfirmSave",[choice,"Cancel"])!==choice)return false;
+    if(draft!==this._draft||this.stagingRefusal()||reset&&!vehicleAccess(this.document).canResetBuild)return false;
+    return this._sendBuild({action,payload});
+  }
+  async _recoverBuild(mode){
+    const pending=this._pending;
+    if(!pending||!this._editing()||this._busy||!["check","finish","retry"].includes(mode))return;
+    if(mode!=="check"&&!this._writable()||mode==="retry"&&pending.partial||mode==="finish"&&!pending.partial)return;
+    if(mode==="finish"&&await this._decision("ConfirmSave",["Finish","Cancel"])!=="Finish")return;
+    if(this._pending!==pending||mode==="finish"&&!this._writable())return;
+    return this._sendBuild(pending,mode);
+  }
+  async _sendBuild(request,mode){
+    const epoch=this._epoch,{action,payload}=request;
+    this._busy=true;this._failed=false;this._status="";
+    await this._redraw();
+    if(epoch!==this._epoch||!this._editing())return false;
+    if(mode!=="check"&&!this._writable()){this._busy=false;await this._redraw();return false;}
+    let answer;
+    try{
+      const reconcile=mode==="check"||mode==="finish";
+      answer=await requestGmQueryResult(reconcile?"reconcileInstall":action,this.document.uuid,
+        reconcile?{operationId:payload.operationId,mode}:payload,{quiet:true});
+    }catch{answer={status:"unconfirmed"};}
+    if(epoch!==this._epoch||!this._editing())return false;
+    this._busy=false;
+    const {status,result}=answer,text=typeof result==="string"?result:result?.text||t("BA.Hub.NoAnswer");
+    const resolved=status==="complete",saved=resolved&&!["not-found","refused"].includes(result?.outcome);
+    if(saved){
+      this._return=true;this._detach();
+    }else if(request.partial||status==="partial"||status==="unconfirmed"||mode&&!resolved){
+      // A refused recovery request cannot turn an interrupted write into a clean failure.
+      this._pending={action,payload,partial:status==="partial"||Boolean(request.partial),text};
+    }else this._pending=null;
+    this._status=this._pending?"":text;this._failed=!saved;
+    await this._redraw();
+    if(epoch!==this._epoch||!this._live())return false;
+    if(saved)announceLiveText(this.element,text);else this._alert(text);
+    return saved;
+  }
+  async close(options={}){
+    if((this._draft||this._shown==="view")&&["public","none"].includes(this._audience()))this._purge(true,false,true);
+    if(this._editing()&&this.isEditable&&!this._isDocumentDeleted()){
+      if(this._busy||this._prompt)return this;
+      if(this._pending){
+        if(await this._decision("PauseRecovery",["ClosePending","Stay"])!=="ClosePending")return this;
+      }else if(!this._writable()&&(this._draft.dirty||this._draft.review)){
+        if(await this._decision("ConfirmDiscard",["Discard","Stay"])!=="Discard")return this;
+      }else if(this._writable()&&(this._draft.dirty||this._draft.review)){
+        const answer=await this._decision("Dirty",["SaveClose","Discard","Stay"]);
+        if(!this._editing()||!this._writable())return this;
+        if(answer==="SaveClose"){
+          if(this._draft.review){await this._go(1,"review");this._alert(t(B+"FinishReview"));return this;}
+          if(!await this._saveBuild(false,true))return this;
+        }else if(answer!=="Discard")return this;
+      }
+    }
+    return super.close(options);
+  }
 
   // --- Commands -----------------------------------------------------------------------------------------------------------
   _alert(text){const line=this.element?.querySelector("[data-sheet-alert]");if(line)line.textContent=text;}
