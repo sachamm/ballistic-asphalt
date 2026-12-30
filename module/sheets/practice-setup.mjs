@@ -46,7 +46,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
     const sent=await runPracticeRequest(this,async()=>{
       needGM();
       const {status,result}=await requestGmQueryResult(action,null,payload,{quiet:true}),text=typeof result==="string"?result:result?.text??"";
-      if(status!=="complete"){if(status==="failed")this._practiceSent=null;throw new Error(text);}
+      if(status!=="complete"){if(status==="failed"&&action==="practice")this._practiceSent=null;throw new Error(text);}
       return text;
     },{notify,keepOpen:true});
     this._refresh();
@@ -76,7 +76,7 @@ export class PracticeSetup extends HandlebarsApplicationMixin(ApplicationV2) {
     applyPracticeRequestState(this.element,practiceRequestState(this));
     if(this._lifecycleHooks&&!this._lifecycleHooks.disposed)return;
     const hooks=this._lifecycleHooks=new HookRegistry({doc:this.element?.ownerDocument}),refresh=()=>this._refresh();
-    hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged","createToken","deleteToken","deleteActor","updateScene","canvasReady","userConnected"],refresh,{coalesce:true});
+    hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged","createToken","deleteToken","deleteActor","updateScene","deleteScene","canvasReady","userConnected"],refresh,{coalesce:true});
   }
   _onClose(options) {
     super._onClose(options);
