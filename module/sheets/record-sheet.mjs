@@ -901,9 +901,7 @@ function recordSheet(Base) {
       }
     };
 
-    static PARTS = {
-      record: { template: "systems/ballistic-asphalt/templates/record-sheet.hbs",scrollable:[""] }
-    };
+    static PARTS = {};
 
     // A ram face's own record would reveal whether it is a decoy (Classic p. 58),
     // and a vehicle weapon's record would name more than its declared port (p. 55),

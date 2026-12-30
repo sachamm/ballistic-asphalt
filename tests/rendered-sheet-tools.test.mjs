@@ -312,8 +312,8 @@ test("the other windows' fixtures name real templates, hold plain data and copy 
   const templates=new Set(walkHbs(new URL("../templates/",import.meta.url)));
   assert.ok(Object.keys(WINDOWS).length>=8);
   const windowTemplates=entry=>[entry.template,...(entry.parts??[]).map(part=>typeof part==="string"?part:part.template)].filter(Boolean);
-  // Every template a window uses is rendered by at least one fixture. The legacy sheet's has none, and is to be deleted (#978).
-  assert.deepEqual([...new Set(Object.values(WINDOWS).flatMap(windowTemplates))].sort(),[...templates].filter(name=>name!=="record-sheet.hbs").sort());
+  // Every shipped template must be rendered by at least one fixture.
+  assert.deepEqual([...new Set(Object.values(WINDOWS).flatMap(windowTemplates))].sort(),[...templates].sort());
   for(const [label,entry] of Object.entries(WINDOWS)) {
     assert.equal(typeof entry.classes,"string",label);assert.ok(entry.width>=280,label);
     if(entry.html){assert.equal(entry.template,undefined,label);continue;}
