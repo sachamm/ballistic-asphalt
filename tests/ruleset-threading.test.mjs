@@ -104,8 +104,8 @@ test("a grenade may be set for this turn in Deluxe and for one second or more in
 
 test("a live grenade's end is told in the encounter's own phases",()=>{
   const car={uuid:"Actor.v",name:"Car",type:"vehicle",system:{crew:[{actorId:"d",role:"driver"}]}},person={id:"d",uuid:"Actor.d",type:"driver",name:"Ann",system:{seatedVehicle:"Actor.v",health:{value:3,max:3}}};
-  const label=ruleset=>insideGrenadeRows({sheetId:"s",person,actors:[car,person],state:active(ruleset,{grenades:[{id:"g",type:"smoke",fuse:"timer",insideVehicle:"Actor.v",detonatesAt:17}]})})[0]?.label;
-  assert.match(label(DELUXE_RULESET),/timer ends turn 2, phase 8$/);assert.match(label(CLASSIC_RULESET),/timer ends turn 4, phase 3$/);
+  const label=ruleset=>insideGrenadeRows({sheetId:"s",person,actors:[car,person],state:active(ruleset,{grenades:[{id:"g",type:"smoke",fuse:"timer",insideVehicle:"Actor.v",detonatesAt:19}]})})[0]?.label;
+  assert.match(label(DELUXE_RULESET),/timer ends turn 2, phase 10$/);assert.match(label(CLASSIC_RULESET),/timer ends turn 4, phase 5$/);
 });
 
 test("damage wording is true of each edition and Classic's is unchanged",()=>{

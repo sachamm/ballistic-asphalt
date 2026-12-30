@@ -2,7 +2,7 @@
 // How the sheets word a rules edition (#828): its badge, clock, grenade delays, damage timing, the bodies it
 // offers, what a recharge costs, and what a change of edition would touch. Plain values in and out, no Foundry globals.
 import {CLASSIC_RULESET,DELUXE_RULESET,RULESETS,isDeluxeRuleset,phasesPerTurn,resolveRuleset,rulesetLabel,scalePhases,stampToTurnPhase} from "../rules/ruleset.mjs";
-import {deluxeLightBodyAllowed} from "../rules/deluxe/construction-light.mjs";
+import {DELUXE_RECHARGE_COSTS,deluxeLightBodyAllowed} from "../rules/deluxe/construction-light.mjs";
 import {rulesetCompatibilityReport} from "../rules/ruleset-compatibility.mjs";
 import {rechargeCost,rechargeMinutes} from "../rules/power-supply.mjs";
 import {builtCells,builtHighOutput} from "../rules/plant-boosters.mjs";
@@ -73,8 +73,8 @@ export function bodyOffered(body,{ruleset,families,publications=new Set(),saved=
  */
 export function rechargePreview({design={},power={},ruleset}) {
   const cells=builtCells(design).extraCells,highOutput=builtHighOutput(design).highOutputCells,family=rechargeFamily(design.body??""),minutes=rechargeMinutes(cells,highOutput);
-  try{return {cost:rechargeCost({value:power.value,max:power.max,cells,family,ruleset}),minutes,unavailable:""};}
-  catch{return {cost:null,minutes,unavailable:`${rulesetLabel(ruleset)} has no recharge price for a ${family}.`};}
+  if(isDeluxeRuleset(ruleset)&&!Object.hasOwn(DELUXE_RECHARGE_COSTS,family))return {cost:null,minutes,unavailable:`${rulesetLabel(ruleset)} has no recharge price for a ${family}.`};
+  return {cost:rechargeCost({value:power.value,max:power.max,cells,family,ruleset}),minutes,unavailable:""};
 }
 
 const FIELD_WORDS=Object.freeze({topSpeed:"Top speed",acceleration:"Acceleration",handlingClass:"Handling class","power.max":"Full power charge",
@@ -132,7 +132,8 @@ export function rulesetSetupView({t,sheetId,first=false,current,target,running=n
     current:first?"":t("InUse",{label:rulesetLabel(current)}),
     lockedText:locked?t("Locked",{label:rulesetLabel(running)}):"",legacyText:locked&&legacy?t("LegacyEncounter",{label:rulesetLabel(running)}):"",
     choices:RULESETS.map(id=>({...rulesetBadge(id),selected:id===target,summary:t(id===DELUXE_RULESET?"DeluxeSummary":"ClassicSummary")})),
-    audit:{heading:t("AuditHeading",{label}),
+    // Nothing can be changed during an encounter, so nothing is worked out for it.
+    audit:locked?null:{heading:t("AuditHeading",{label}),
       summary:same||!impact?t("AuditSame"):impact.compatible?t("AuditClear",{count:impact.checked}):t("AuditCount",{checked:impact.checked,rows:impact.rows.length}),
       rows:same?[]:(impact?.rows??[]).map(row=>({...row,typeLabel:t(row.type==="vehicle"?"RowVehicle":"RowDriver"),verdict:t(row.blocked?"RowBlocked":"RowCheck"),openLabel:t("OpenRecord",{name:row.name})}))},
     applyLabel:t(first?"ApplyFirst":"Apply"),canApply:!locked&&!same&&!sending};

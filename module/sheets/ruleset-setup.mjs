@@ -31,7 +31,7 @@ const evaluate=(actor,items,ruleset)=>designFor(actor,items.map(item=>item.toObj
 
 export class RulesetSetup extends SheetLifecycleMixin(HandlebarsApplicationMixin(ApplicationV2)) {
   static DEFAULT_OPTIONS={id:RULESET_SETUP_ID,classes:["ballistic-asphalt"],window:{title:"BA.Ruleset.Title",icon:"fa-solid fa-scale-balanced",resizable:true},position:{width:560},
-    actions:{applyRuleset:RulesetSetup.#apply,openAudited:function(event,{dataset}){fromUuidSync(dataset.uuid)?.sheet?.render({force:true});}}};
+    actions:{applyRuleset:RulesetSetup.#apply,openAudited:function(event,{dataset}){foundry.utils.fromUuidSync(dataset.uuid)?.sheet?.render({force:true});}}};
   static PARTS={main:{template:"systems/ballistic-asphalt/templates/ruleset-setup.hbs"}};
 
   #target=null;#sending=false;#error="";#announce="";
@@ -51,7 +51,7 @@ export class RulesetSetup extends SheetLifecycleMixin(HandlebarsApplicationMixin
     // First launch proposes the edition in use; a change proposes the other one.
     const target=this.#target??=first?current:RULESETS.find(id=>id!==current);
     return {...await super._prepareContext(options),...rulesetSetupView({t,sheetId:this.id||RULESET_SETUP_ID,first,current,target,running:state.active===true?activeRuleset(state):null,legacy:legacyEncounter(),
-      impact:!first&&target===current?null:rulesetImpact(rulesetRecords(),target,{evaluate}),sending:this.#sending,error:this.#error})};
+      impact:state.active===true||!first&&target===current?null:rulesetImpact(rulesetRecords(),target,{evaluate}),sending:this.#sending,error:this.#error})};
   }
   async _onRender(context,options) {
     await super._onRender(context,options);

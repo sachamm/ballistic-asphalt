@@ -13,7 +13,7 @@
       <p id="{{../sheetId}}-{{id}}-summary">{{summary}}</p>
     </div>{{/each}}
   </fieldset>
-  <section aria-labelledby="{{sheetId}}-audit" data-ruleset-audit>
+  {{#if audit}}<section aria-labelledby="{{sheetId}}-audit" data-ruleset-audit>
     <h3 id="{{sheetId}}-audit">{{audit.heading}}</h3>
     <p data-ruleset-audit-summary>{{audit.summary}}</p>
     {{#if audit.rows.length}}<p>{{localize 'BA.Ruleset.AuditNote'}}</p>
@@ -22,6 +22,6 @@
       <ul class="ba-ruleset-notices">{{#each notices}}<li data-issue-code="{{code}}">{{text}}</li>{{/each}}</ul>
       {{#if uuid}}<button type="button" id="{{../sheetId}}-open-{{@index}}" data-action="openAudited" data-uuid="{{uuid}}" data-keyboard-focus="true">{{openLabel}}</button>{{/if}}
     </details>{{/each}}{{/if}}
-  </section>
+  </section>{{/if}}
   <div class="ba-buttons"><button type="button" id="{{sheetId}}-apply" data-action="applyRuleset" data-keyboard-focus="true" aria-describedby="{{sheetId}}-alert{{#if locked}} {{sheetId}}-locked{{/if}}"{{#unless canApply}} disabled{{/unless}}>{{applyLabel}}</button></div>
 </section>

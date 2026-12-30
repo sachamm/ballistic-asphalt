@@ -96,7 +96,7 @@ test("choosing the edition in use lists nothing and cannot be applied",()=>{
 test("a running encounter closes the choice and says under which edition it runs",async()=>{
   fight();
   const view=await new RulesetSetup()._prepareContext({});
-  assert.equal(view.locked,true);assert.equal(view.canApply,false);assert.equal(view.legacyText,"");
+  assert.equal(view.locked,true);assert.equal(view.canApply,false);assert.equal(view.audit,null,"no design is worked out for a closed choice");assert.equal(view.legacyText,"");
   assert.equal(view.lockedText,t("Locked",{label:"Original (Deluxe 1985)"}));
   legacyFight();assert.equal((await new RulesetSetup()._prepareContext({})).legacyText,t("LegacyEncounter",{label:"Original (Deluxe 1985)"}));
 });
@@ -150,6 +150,12 @@ test("applying saves the edition once, marks the world as chosen and closes the 
   await apply.call(app);
   assert.equal(stored(RULESET_SETTING),CLASSIC_RULESET);assert.equal(stored(RULESET_CONFIGURED_SETTING),true);
   assert.equal(app.closes,1);assert.deepEqual(notes,[["info",t("Applied",{label:"Classic (2014)"})]]);
+});
+
+test("keeping the proposed edition on first launch still marks the world as chosen",async()=>{
+  unchosen();
+  const app=new RulesetSetup();await app._prepareContext({});await apply.call(app);
+  assert.equal(stored(RULESET_SETTING),DELUXE_RULESET);assert.equal(stored(RULESET_CONFIGURED_SETTING),true);assert.equal(maybeOpenRulesetSetup(),null);
 });
 
 test("an encounter begun while the window was open refuses the change, says so and saves nothing",async()=>{
