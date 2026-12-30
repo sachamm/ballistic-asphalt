@@ -11,7 +11,6 @@ import {counterDimensions} from "../rules/vehicles.mjs";
 import {designFor,encounter,requestGmQueryResult,tokenPose} from "../services/gameplay.mjs";
 import {mayCreate} from "../services/owned-assets.mjs";
 import {pendingPaidArmorPreview} from "../services/workshop.mjs";
-import {WORKSHOP_POLICY_SETTING,effectiveWorkshopAccess} from "../services/workshop-access.mjs";
 import {arcInsetSvg,wireframeFittings} from "./blueprint-svg.mjs";
 import {EquipmentCatalogueApp} from "./equipment-catalogue.mjs";
 import {FIRING_ARC_REACH,firingArcPlan} from "./firing-arc-overlay.mjs";
@@ -20,7 +19,7 @@ import {blueprintPublicView,blueprintView} from "./view-models/blueprint-view-vm
 import {buildPublicVehicleVM} from "./view-models/public-vehicle-vm.mjs";
 import {buildVehicleSchematicVM} from "./view-models/vehicle-schematic-vm.mjs";
 import {seesDecoys} from "./weapon-concealment.mjs";
-import {workshopCoordinator} from "./workshop-coordinator.mjs";
+import {vehicleAccess,workshopCoordinator} from "./workshop-coordinator.mjs";
 
 export {VEHICLE_REFIT_SHEET};
 const {HandlebarsApplicationMixin}=foundry.applications.api,{ActorSheetV2}=foundry.applications.sheets;
@@ -49,7 +48,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   };
   static PARTS={view:part("view"),public:part("public")};
 
-  _selected=null;_paid={};_clear=null;_busy=false;_status="";_failed=false;_epoch=0;_shown=null;_decoys=false;_activeDrag=null;_deferredRender=false;_watched=null;
+  _selected=null;_paid={};_clear=null;_busy=false;_status="";_failed=false;_epoch=0;_shown=null;_decoys=false;_watched=null;
   get [VEHICLE_REFIT_SHEET](){return true;}
 
   // --- Which page ---------------------------------------------------------------------------------------------------------
@@ -95,10 +94,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     const vm=buildPublicVehicleVM({vehicle:{name,system},items:this.document.items.contents,state:encounter(),seesDecoysOverride:this._decoys});
     return blueprintPublicView({t,sheetId:this.id,bodyName:bodyDisplayName(vm.body),vm});
   }
-  _access() {
-    const actor=this.document,open=actor.flags?.[ID]?.workshopOpen===true;
-    return {open,access:effectiveWorkshopAccess({policy:game.settings.get(ID,WORKSHOP_POLICY_SETTING),initialized:actor.system.initialized,encounterActive:encounter().active,role:game.user,ownership:actor.testUserPermission(game.user,"OWNER")?"OWNER":null,workshopOpenFlag:open})};
-  }
+  _access(){return {open:this.document.flags?.[ID]?.workshopOpen===true,access:vehicleAccess(this.document)};}
   _ownerView() {
     const actor=this.document,{system}=actor,items=actor.items.contents.map(plain),{access,open}=this._access(),active=encounter().active===true;
     // A design that can't be worked out is still drawn; its view model says which totals are missing.
@@ -171,11 +167,10 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   // turn, and one asked of a closed window does nothing. It isn't forced, which would bring the window to the front.
   _live(){return Boolean(this.element)&&!this._closing;}
   _redraw(){return this._live()?this.render():undefined;}
-  /** Holds redraws while something is dragged over the window. Losing access ends the hold; see _purge. */
-  holdRedraw(drag){this._activeDrag=drag??{};}
-  releaseRedraw(){this._activeDrag=null;if(!this._deferredRender)return undefined;this._deferredRender=false;return this._redraw();}
+  // While something from the Catalogue is dragged for this vehicle, a redraw waits for the drop. Losing access ends the
+  // drag and forgets the wait; see _purge.
   async render(...args) {
-    if(this._activeDrag&&this._live()){this._deferredRender=true;return this;}
+    if(this._live()&&workshopCoordinator.deferRender(this.document.uuid,this,()=>void this._redraw()))return this;
     return super.render(...args);
   }
 
@@ -190,7 +185,8 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   _purge(gone) {
     // A page being drawn and an answer still on its way both belong to the access that is gone.
     this._epoch++;this._shown=gone?"none":"public";
-    this._selected=null;this._paid={};this._clear=null;this._busy=false;this._status="";this._failed=false;this._activeDrag=null;this._deferredRender=false;
+    this._selected=null;this._paid={};this._clear=null;this._busy=false;this._status="";this._failed=false;
+    // Ends a drag for this vehicle too, and drops the redraws that waited for it.
     workshopCoordinator.forget(this.document.uuid);
     this._domScope?.abort();
     const root=this.element,tooltip=game.tooltip;
@@ -203,7 +199,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     if(!this._live())return;
     if(gone)void this.close({animate:false});else void this.render();
   }
-  _onDisposeLifecycle(){this._watched=null;this._selected=null;this._clear=null;this._status="";this._failed=false;this._activeDrag=null;this._deferredRender=false;}
+  _onDisposeLifecycle(){this._watched=null;this._selected=null;this._clear=null;this._status="";this._failed=false;}
 
   // --- Commands -----------------------------------------------------------------------------------------------------------
   _alert(text){const line=this.element?.querySelector("[data-sheet-alert]");if(line)line.textContent=text;}

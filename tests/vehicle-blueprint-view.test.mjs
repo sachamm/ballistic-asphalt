@@ -204,11 +204,11 @@ test("losing inspection removes the owner's page at once, even in a drag, and le
   let closed=0,hidden=0;foundry.applications.instances.set("item",{rendered:true,document:{documentName:"Item",parent:actor},close(){closed++;}});
   game.tooltip={element:"inside",deactivate(){hidden++;}};
   app._selected={kind:"facing",key:"front"};app._paid={tools:"garage"};app._clear={stock:"s"};app._status="Private words";app.element.pages[0].announcer.textContent="Private words";const line=app.element.pages[0].announcer;
-  const forget=workshopCoordinator.forget,forgotten=[];workshopCoordinator.forget=uuid=>forgotten.push(uuid);
-  app.holdRedraw({itemId:"gun"});await app.render({force:true});assert.equal(app._deferredRender,true,"an ordinary redraw waits for the drag");
-  try{level=2;fire("updateActor",actor);}finally{workshopCoordinator.forget=forget;}
-  assert.deepEqual(page(),[],"before anything is awaited");assert.equal(line.textContent,"");assert.equal(hidden,1);assert.equal(closed,1);assert.deepEqual(forgotten,[actor.uuid]);
-  assert.deepEqual([app._selected,app._paid,app._clear,app._status,app._activeDrag,app._deferredRender],[null,{},null,"",null,false]);
+  workshopCoordinator.lockTarget(actor.uuid);assert.equal(workshopCoordinator.startDrag(actor.uuid,"laser",{setData(){}}),true);
+  const before=app.renders;await app.render();assert.equal(app.renders,before,"an ordinary redraw waits for the drag");
+  level=2;fire("updateActor",actor);
+  assert.deepEqual(page(),[],"before anything is awaited");assert.equal(line.textContent,"");assert.equal(hidden,1);assert.equal(closed,1);assert.equal(workshopCoordinator.dragFor(actor.uuid),null);assert.equal(workshopCoordinator.targetUuid,"");
+  assert.deepEqual([app._selected,app._paid,app._clear,app._status],[null,{},null,""]);
   await settle();assert.deepEqual(page(),["public"]);assert.doesNotMatch(JSON.stringify(app.element.pages[0].context),/Private words/);assert.equal(app.submits,0);
   level=3;fire("updateActor",actor);await settle();assert.deepEqual(page(),["view"],"and it comes back with the right");
 });
