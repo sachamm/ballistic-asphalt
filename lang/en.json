@@ -19,6 +19,69 @@
       "Saving": "Saving edits. Wait for this save to finish before choosing a saved value.",
       "Resolved": "The save problem is resolved."
     },
+    "Catalogue": {
+      "Title": "Equipment Catalogue",
+      "Announcements": "Catalogue messages",
+      "TabList": "Equipment categories",
+      "Tabs": {
+        "all": "All", "hand-weapons": "Hand Weapons", "grenades-explosives": "Grenades & Explosives", "tripods-heavy": "Tripods & Heavy",
+        "armor-protection": "Armor & Protection", "carrying-kits": "Carrying & Kits", "vision-electronics": "Vision & Electronics",
+        "aquatic-escape": "Aquatic & Escape", "melee-gear": "Melee & Gear"
+      },
+      "Search": "Search equipment",
+      "ClearSearch": "Clear search",
+      "Found": {"One": "{count} entry", "Many": "{count} entries"},
+      "HiddenByBook": {"One": "{count} more is in a book the GM has turned off.", "Many": "{count} more are in books the GM has turned off."},
+      "OnlyInDisabledBooks": "Book disabled by GM. Everything that matches is in a book this world does not use.",
+      "NoResults": "No search results for “{query}”. Try fewer or other words.",
+      "NothingHere": "This category has no equipment in the books this world uses.",
+      "Target": {
+        "Heading": "Personal equipment",
+        "For": "Personal equipment for {name}",
+        "none": "No target open. Open the catalogue with Add Personal Gear on a Driver.",
+        "closed": "Closed target. That Driver is gone, or you can no longer view them. Open the catalogue from another Driver.",
+        "locked": "Target locked. Change {name}'s equipment between encounters.",
+        "observer": "Target locked. Requires edit access to {name}.",
+        "draft": "Target locked. Save or discard the unsaved draft of {name} first."
+      },
+      "Block": {
+        "Heading": "An earlier change needs a check",
+        "Check": "Check the record",
+        "Finish": "Finish the change",
+        "Accept": "Accept the record as it is"
+      },
+      "Queue": {
+        "Heading": "Installs",
+        "Waiting": {"One": "{count} install in progress", "Many": "{count} installs in progress"}
+      },
+      "Status": {
+        "queued": "Waiting", "sending": "Sending", "complete": "Added", "partial": "Recovery required",
+        "failed": "Refused", "unconfirmed": "Unconfirmed", "cancelled": "Cancelled"
+      },
+      "Stat": {
+        "load": "Load {value} GE", "fullLoad": "Takes the whole load", "weight": "Weight {value} lb", "spaces": "Spaces {value}", "cost": "Cost ${value}",
+        "points": "DP {value}", "toHit": "To hit {value}", "damage": "Damage {value}", "shots": "Shots {value}"
+      },
+      "Military": "Military",
+      "Choose": "Choose",
+      "Chosen": "Chosen",
+      "Pin": "Pin to compare",
+      "Unpin": "Unpin",
+      "Variants": {"One": "+{count} variant", "Many": "+{count} variants"},
+      "Compare": "Compare",
+      "Options": "Options for {name}",
+      "FuseLabel": "Fuse",
+      "Fuse": {"timer": "Timer", "impact": "Impact fuse (+$50)", "radio": "Radio trigger (+$50)"},
+      "DelayLabel": "Goes off after",
+      "Delay": {"One": "{count} phase", "Many": "{count} phases"},
+      "DestinationLabel": "Add as",
+      "Destination": {"carried": "Carried", "worn": "Worn"},
+      "Immediately": "Installs immediately",
+      "NothingChosen": "Nothing chosen",
+      "ChooseFirst": "Choose an entry first.",
+      "Add": "Add to Driver: {place}",
+      "Preview": "{name}: load {now} to {after} of {limit} GE"
+    },
     "Sheet": "Ballistic Asphalt record",
     "Name": "Name",
     "Notes": "Notes",

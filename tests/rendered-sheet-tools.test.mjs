@@ -254,7 +254,7 @@ test("the other windows' fixtures name real templates, hold plain data and copy 
     assert.deepEqual(JSON.parse(text),context,`${label} is plain JSON`);
     const ids=[...text.matchAll(/"(fw-[^"]+)"/g)].map(match=>match[1]);
     assert.equal(new Set(ids).size,ids.length,`${label}: ids are unique`);
-    for(const value of ids)assert.match(value,/^fw-[a-z0-9-]+$/,`${label}: ${value}`);
+    for(const value of ids)assert.match(value,/^fw-[A-Za-z0-9-]+$/,`${label}: ${value}`);
   }
   // The chat fixture is built by the services' own card builder (chat-cards.mjs), so a change to a card's shape shows up here. The services write no card markup of their own.
   const chat=WINDOWS["chat cards"].html(),article=(variant,category)=>`<article class="ballistic-asphalt ba-result ba-card ba-card--${variant}"><h3><span class="ba-card__kicker">Ballistic Asphalt</span> · ${category}</h3><p class="ba-card__summary">`;

@@ -164,8 +164,11 @@ export function formatLocalized(strings,key,hash={},{pseudoLocale=false}={}) {
   return resolved.replace(/\{([^{}\s]+)\}/g,(match,token)=>Object.hasOwn(hash,token)&&hash[token]!==undefined&&hash[token]!==null?String(hash[token]):match);
 }
 
-/** Assemble a multi-part window from `parts` into non-`data-host` part roots inside a `[data-audit-root]` wrapper. */
-export function assembleParts(parts,renderPart) {
+/**
+ * Assemble a multi-part window from `parts` into non-`data-host` part roots inside a `[data-audit-root]` wrapper, which
+ * takes the classes Foundry would put on the window's content element (`window.contentClasses`).
+ */
+export function assembleParts(parts,renderPart,wrapperClasses="") {
   const rendered=parts.map((part,index)=>{
     const partId=typeof part==="string"
       ?part.replace(/\.hbs$/i,"").replace(/[^a-z0-9_-]+/gi,"-").replace(/^-|-$/g,"")||`part-${index}`
@@ -173,11 +176,11 @@ export function assembleParts(parts,renderPart) {
     const classes=typeof part==="object"&&part?.classes?part.classes:"";
     return annotatePartRoot(String(renderPart(part,index)??""),partId,classes);
   }).join("");
-  return `<div class="ba-parts" data-audit-root>${rendered}</div>`;
+  return `<div class="ba-parts${wrapperClasses?` ${escapeAttr(wrapperClasses)}`:""}" data-audit-root>${rendered}</div>`;
 }
 
 /** Build the synthetic stand-in HTML document for one rendered page. */
-export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,pseudoLocale=false}={},{classes="sheet ballistic-asphalt record-sheet",form=true,hostSized=false,frameless=false,atBottom=false,width=720,title="Synthetic record"}={},css="") {
+export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,pseudoLocale=false}={},{classes="sheet ballistic-asphalt record-sheet",form=true,hostSized=false,partsClasses="",frameless=false,atBottom=false,width=720,title="Synthetic record"}={},css="") {
   const host=HOSTS[theme];
   if(!host)throw new Error(`Unknown theme: ${theme}`);
   const content=pseudoLocale?pseudoLocalize(body):body;
@@ -190,6 +193,7 @@ export function buildPageHtml(body,{theme="dark",rootFont="",textSpacing=false,p
   :where(.application *){box-sizing:border-box;}
   :where(.window-header){flex:0 0 auto;padding:0.4rem 0.8rem;border-bottom:1px solid ${host.border};}
   :where(.window-content){flex:1 1 auto;}
+  ${partsClasses?":where(.window-content){display:flex;flex-direction:column;}:where(.ba-parts){min-height:0;}":""}
   ${hostSized?":where(.application){max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem);}:where(.window-content){min-height:0;overflow-y:auto;}":""}
   ${atBottom?":where(body){display:flex;flex-direction:column;justify-content:flex-end;min-height:calc(100dvh - 0.5rem);}:where(.application){top:auto;}":""}
   :where(.application [data-application-part]){background:${host.surface};color:${host.text};}
@@ -237,7 +241,7 @@ export function sheetPages(handlebarsDir,{pseudoLocale:defaultPseudoLocale=false
           const partContext=typeof part.context==="function"?part.context(shared):(part.context??shared??{});
           if(part.html){const raw=typeof part.html==="function"?part.html(partContext):part.html;return pseudo?pseudoLocalize(raw):raw;}
           return template(part.template,pseudo)(partContext);
-        });
+        },entry.partsClasses);
       }
       if(entry.html){const raw=typeof entry.html==="function"?entry.html():entry.html;return pseudo?pseudoLocalize(raw):raw;}
       const context=typeof entry.context==="function"?entry.context():(entry.context??{});

@@ -3,6 +3,10 @@
 // the three tool windows and the chat cards the system posts. Like
 // fixtures.mjs, everything here is invented for layout and style checks; no
 // rule is evaluated and nothing is evidence of game behavior.
+import {readFileSync} from "node:fs";
+import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
+import {PUBLICATIONS} from "../../module/rules/publications.mjs";
+import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
 
 const id=key=>`fw-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
@@ -119,7 +123,19 @@ const tacticalBar=()=>({
   },
 });
 
+// The Equipment Catalogue draws its own view model over a short list of the system's presets.
+const STRINGS=JSON.parse(readFileSync(new URL("../../lang/en.json",import.meta.url),"utf8"));
+const t=(key,data={})=>key.split(".").reduce((value,part)=>value?.[part],STRINGS).replace(/\{(\w+)\}/g,(match,name)=>data[name]??match);
+const CATALOGUE_PRESETS=Object.fromEntries(Object.entries(PERSONAL_PRESETS).filter(([,preset],index)=>index%16===0||preset.system.kind==="personalGrenade").slice(0,18));
+const catalogue=input=>()=>catalogueView({t,sheetId:id(input.name),presets:CATALOGUE_PRESETS,publications:new Set(Object.keys(PUBLICATIONS)),delay:2,radioAllowed:true,target:{state:"ready",name:"Synthetic driver with a fairly long name"},...input});
+const GRENADE=Object.keys(CATALOGUE_PRESETS).find(key=>takesFuse(PERSONAL_PRESETS[key]));
+const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue-${name}.hbs`),partsClasses:"ba-catalogue",classes:"ballistic-asphalt",form:false,hostSized:true,title:"Equipment Catalogue"};
+const queued=(label,status,text="")=>({operationId:label,label,status,text});
+
 export const WINDOWS={
+  "equipment catalogue":{...CATALOGUE,width:620,context:catalogue({name:"catalogue",selected:GRENADE,fuse:"timer",expanded:new Set(Object.keys(CATALOGUE_PRESETS)),pinned:Object.keys(CATALOGUE_PRESETS).slice(0,3),queue:{busy:true,entries:[queued("Synthetic radio","sending"),queued("Synthetic goggles","queued")]}})},
+  "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
+  "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},
   "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},

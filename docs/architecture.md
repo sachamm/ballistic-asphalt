@@ -783,6 +783,11 @@ route and its one queue, between encounters only.
 - `module/sheets/workshop-coordinator.mjs` sends one install per target at a
   time, each against the version the previous answer named. Anything but
   `complete` cancels the installs not yet sent.
+- `module/sheets/equipment-catalogue.mjs` is the one Equipment Catalogue window.
+  `view-models/catalogue-vm.mjs` works out everything it shows from plain data;
+  the window adds the Driver, focus, the load preview and the redraws, and sends
+  installs only through the coordinator. When the Driver is deleted or may no
+  longer be seen, it drops the target and its queue at once.
 - Linking a vehicle or crew member needs edit access to the record and to both
   Drivers involved (`driver-pointers.mjs`). A change of seats needs it for the
   vehicle and everyone seated, displaced or removed (`seat-guard.mjs`). The same
