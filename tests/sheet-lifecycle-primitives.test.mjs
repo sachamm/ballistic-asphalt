@@ -209,8 +209,9 @@ test("static checks: quote listenerOptions, zero <output>, single announcer, and
   for(const prefix of ["tireChange","suspension","sidecarFrame"])assert.match(sheetJs,new RegExp(`querySelectorAll\\('\\[data-input\\^="${prefix}"\\]'\\)\\)input\\.addEventListener\\("change",announce,listenerOptions\\)`),prefix);
   assert.match(sheetJs,/wheelguards:vehicle\?concealWheelguardRows\(/);
   for(const [name,text] of shippedTemplates())assert.doesNotMatch(text,/<output\b/i,name);
-  for(const [name,text] of shippedTemplates().filter(([name])=>["driver-hub-head","item-sheet","vehicle-blueprint-view","vehicle-blueprint-edit","catalogue-search"].includes(name)))
-    assert.equal(text.match(/data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"/g)?.length,1,name);
+  const texts=new Map(shippedTemplates());
+  for(const name of ["driver-hub-head","item-sheet","vehicle-blueprint-view","vehicle-blueprint-edit","catalogue-search"])
+    assert.equal(texts.get(name)?.match(/data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"/g)?.length,1,name);
   for(const p of ["practice-setup.hbs","fight-awards.hbs"]){
     const ids=[...readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8").matchAll(/(?<![-\w])id="([^"]+)"/g)].map(m=>m[1]);
     assert.ok(ids.length>=3);for(const id of ids)assert.match(id,/^\{\{(?:\.\.\/)*sheetId\}\}-/,`${p}: ${id}`);

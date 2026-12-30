@@ -212,6 +212,10 @@ test("the Builder session draws the real draft, its problems and the control tha
   assert.deepEqual(view().problems,[{message:"Budget exceeded.",step:1,target:"budget"}]);assert.equal(view().canSave,false);
   session.go(2);session.change({key:"radial",checked:true});
   assert.equal(view().fields.find(field=>field.key==="radial").checked,true);
+  const stopped=name=>WINDOWS[`vehicle blueprint: ${name}`].context().view;
+  assert.ok(stopped("a save the GM did not confirm").recovery.finish);assert.ok(stopped("equipment, closed to changes").blocked);
+  // The tab-key check runs this module inside the page, where it cannot import another.
+  assert.doesNotMatch(readFileSync(new URL("../module/sheets/apg-tabs.mjs",import.meta.url),"utf8"),/^import /m);
 });
 
 // Inventory only the reviewed paths. An unrelated keydown handler elsewhere

@@ -330,7 +330,7 @@ export const WINDOWS={
   // An imitation weapon, fitted in a built vehicle: its port, and a host that needs its crew chosen first.
   "ComponentSheet: imitation weapon (player)":itemWindow("component","player",{fakePorts:FAKE_PORTS(),fakeTurret:true,partStatsLocked:true,aerodynamicItem:false,host:{name:"",needsCrew:true,command:"attachBayonet",options:options("Primary rifle")}}),
   "ComponentSheet: imitation weapon (observer)":itemWindow("component","observer",{fakePorts:FAKE_PORTS(),wornArmorItem:false,personalFullLoad:false}),
-  "ComponentSheet: raised turret and an unset guard":itemWindow("component","raised",{turretElevation:"Turret elevation: raised by 1 foot.",bodyPriced:true,guardNeedsConfiguration:true}),
+  "ComponentSheet: raised turret and an unset guard":itemWindow("component","GM",{turretElevation:"Turret elevation: raised by 1 foot.",bodyPriced:true,guardNeedsConfiguration:true}),
   "ruleset setup: first launch":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-first",{first:true,target:"deluxe-1985"})},
   "ruleset setup: change with impact":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-change",{current:"classic-2014",target:"deluxe-1985",impact:RULESET_IMPACT,error:`The rules edition was not changed: ${LONG}`})},
   "ruleset setup: encounter running":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-locked",{running:"deluxe-1985",legacy:true})},
