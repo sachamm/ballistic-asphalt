@@ -122,7 +122,8 @@ function conflictNotes(diagnostic) {
     c.vehicleUuids.join(", "),...c.collisionStatus.map(pair=>pair.status??pair.admission)].filter(Boolean).join(" · ")}));
 }
 
-function launcherInput(scene,actors,ui) {
+/** What the encounter launcher checks before a start, for the Tactical Bar and the practice window. actors: a Map by id. */
+export function launcherInput(scene,actors,ui={}) {
   const proposed=scene?list(scene.tokens).map(t=>t.actor).filter(a=>a?.type==="vehicle"||
     a?.type==="driver"&&a.system.onFoot!==false):[...actors.values()].filter(a=>a.type==="vehicle");
   const participants=[...new Map(proposed.filter(a=>!a.system.destroyed).map(a=>[a.uuid,a])).values()];

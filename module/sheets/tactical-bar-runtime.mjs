@@ -478,8 +478,9 @@ export function createTacticalBarAutoOpen({
       ["ballisticAsphaltEncounterChanged",handleEncounterChanged]
     ];
     for(const [event,handler] of entries) {
-      const id=hooksRef.on(event,handler);
-      registrations.push({event,token:id!==undefined?id:handler});
+      // Foundry asks canvasReady's listeners in turn and stops at a false answer, so none is given.
+      const listener=(...args)=>{handler(...args);},id=hooksRef.on(event,listener);
+      registrations.push({event,token:id!==undefined?id:listener});
     }
   }
 

@@ -28,7 +28,7 @@ export function applyPracticeRequestState(root,state) {
   const status=root.querySelector("[data-practice-status]"),error=root.querySelector("[data-practice-error]");
   const locked=state.pending||state.sent;
   if(busy){if(state.pending)busy.setAttribute("aria-busy","true");else busy.removeAttribute("aria-busy");}
-  for(const selector of ['[data-input="practiceFirst"]','[data-input="practiceSecond"]']) {
+  for(const selector of ['[data-input="practiceFirst"]','[data-input="practiceSecond"]','[data-input="practiceFirstOwner"]','[data-input="practiceSecondOwner"]']) {
     const select=root.querySelector(selector);
     if(select)select.disabled=locked;
   }
@@ -63,14 +63,15 @@ const mounted=app=>app.rendered!==false&&Boolean(app.element)&&app.element.isCon
 // Once a request was sent, a later close failure must not reopen the button:
 // retrying would post a second practice command. A failure that arrives after
 // the dialog closed goes to notify, since no alert remains to show it.
-export async function runPracticeRequest(app,request,{notify}={}) {
+export async function runPracticeRequest(app,request,{notify,keepOpen=false}={}) {
   const state=practiceRequestState(app);
   if(state.pending||state.sent)return false;
   if(inFlight){Object.assign(state,{status:ELSEWHERE,error:""});applyPracticeRequestState(app.element,state);return false;}
   inFlight=true;
   Object.assign(state,{pending:true,status:SENDING,error:""});
   applyPracticeRequestState(app.element,state);
-  try{await request();}
+  let answer;
+  try{answer=await request();}
   catch(error){
     inFlight=false;
     const message=typeof error?.message==="string"&&error.message.trim()?error.message.trim():FALLBACK;
@@ -81,6 +82,14 @@ export async function runPracticeRequest(app,request,{notify}={}) {
     return false;
   }
   inFlight=false;
+  // A window that stays open shows the answer and may send its next request.
+  if(keepOpen){
+    if(!mounted(app)){states.delete(app);return true;}
+    Object.assign(state,{pending:false,status:String(answer??""),error:""});
+    applyPracticeRequestState(app.element,state);
+    focusRetry(app.element);
+    return true;
+  }
   Object.assign(state,{pending:false,sent:true,status:SENT,error:""});
   applyPracticeRequestState(app.element,state);
   if(!mounted(app)){states.delete(app);return true;}

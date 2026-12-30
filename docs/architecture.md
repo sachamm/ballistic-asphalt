@@ -792,6 +792,10 @@ route and its one queue, between encounters only.
   shared sheet refresh skips it. When edit rights are taken away it drops what
   was typed and the parts marked `data-hub-private` without saving; when the
   Driver can no longer be seen it closes.
+- `module/services/practice.mjs` makes the practice duel. Its records and arena
+  carry the request's id: a repeated request finds the duel already made, and a
+  failed one removes what it had made. `module/sheets/practice-setup.mjs` takes
+  its start readiness from the Tactical Bar's launcher.
 - `module/sheets/equipment-catalogue.mjs` is the one Equipment Catalogue window.
   `view-models/catalogue-vm.mjs` works out everything it shows from plain data;
   the window adds the Driver, focus, the load preview and the redraws, and sends
