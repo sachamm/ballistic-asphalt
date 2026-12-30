@@ -513,6 +513,24 @@ test("Nine moves, attached skid, forfeiture and oversized pivot",()=>{
 	equal(bus.tray.move.canCommit,true);
 });
 
+test("the Fire tray's arc control is a native toggle with its readout, for the vehicle's owner or the GM only (#955)",()=>{
+	const car=carOf("v1","Laser Car",{speed:0,crew:[seat()]});
+	const weapons=[{id:"w1",name:"Prow laser",mount:"front"},{id:"w2",name:"Tail laser",mount:"rear"}];
+	const fire=opts=>bar({state:phase1(),user:player,isVehicleOwner:true,actor:car,participants:[car],weapons,trayOpen:true,...opts}).tray.fire;
+	const firingArc={weaponId:"w2",ready:true,text:"Preview only. Tail laser, rear.",overlay:{}};
+	equal(fire().weapons.map(w=>[w.canShowArc,w.arcPressed,w.arcText].join()).join("|"),"true,false,|true,false,");
+	for(const viewer of [{},{user:gm,isVehicleOwner:false}])
+		equal(fire({firingArc,...viewer}).weapons.map(w=>[w.arcPressed,w.arcText].join()).join("|"),"false,|true,Preview only. Tail laser, rear.");
+	const refused=fire({isVehicleOwner:false,firingArc});
+	equal(refused.concealmentNotice,"Only this vehicle's owner and the GM can see its exact weapons.");
+	ok(!/Prow|Tail|"w1"|"w2"/.test(JSON.stringify(refused)));
+	const button=HBS.match(/<button[^>]*data-action="barToggleFiringArc"[\s\S]*?<\/button>/)[0];
+	for(const part of ['type="button"','data-keyboard-focus="true"','aria-pressed="{{#if arcPressed}}true{{else}}false{{/if}}"',"{{localize 'BA.TacticalBar.FiringArc'}}"])ok(button.includes(part),part);
+	const {FiringArc,FiringArcFor}=JSON.parse(readFileSync(new URL("../lang/en.json",import.meta.url),"utf8")).BA.TacticalBar;
+	ok(FiringArcFor.startsWith(FiringArc),"the spoken name begins with the visible one");
+	ok(HBS.includes("data-firing-arc-readout>{{arcText}}</p>"));
+});
+
 test("Fire cards, salvo and override revalidation",()=>{
 	const d1=driverOf("d1","Gunner",{seatedVehicle:"Actor.v1"});
 	const car=carOf("v1","Rocket Car",{speed:30,spent:1,crew:[seat()]});
@@ -526,7 +544,7 @@ test("Fire cards, salvo and override revalidation",()=>{
 
 	const fire=opts=>bar({
 		state:phase1(),
-		user:player,actor:car,items,actors:[d1,car],participants:[car],
+		user:player,isVehicleOwner:true,actor:car,items,actors:[d1,car],participants:[car],
 		targetSnapshot:{uuid:"Actor.t1",name:"Bandit",range:6.5,inArc:true,facing:"front"},
 		activeTraySection:"fire",trayOpen:true,...opts
 	});

@@ -21,6 +21,7 @@ import {isOversizedBody} from "../rules/oversized.mjs";
 import {helicopterClimbDeduction} from "../rules/helicopters.mjs";
 import {aimInputs,collisionInputs,currentErrors,grenadeInputs,moveInputs,paceInputs,previewReadout,rammerTicked,salvoRows,weaponModifier} from "./tactical-bar-inputs.mjs";
 import {phaseTurnState} from "../rules/movement-readiness.mjs";
+import {WEAPON_CONCEALMENT_NOTICE} from "./weapon-concealment.mjs";
 
 const EPS=1e-8;
 export const TACTICAL_BAR_APP_ID="ba-tactical-bar";
@@ -395,7 +396,10 @@ function normalizeOverrideContext(overrideLedger,overrideState) {
   return {hasOverrides:overrides.length>0,dirtyRevalidationRequired:dirty,notice:dirty?(snap.notice||MAP_CHANGED_REVALIDATING_NOTICE):"",overrides,staleFields};
 }
 
-function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false,fireDraft={},targets=[],errors={}}) {
+function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot=null,descriptors=[],salvoComposer=null,salvo=null,overrideLedger=null,overrideState=null,movementComplete=false,fireDraft={},targets=[],errors={},firingArc=null,inspector=true}) {
+  // Only the vehicle's owner or the GM sees its weapons, their mounts or an arc. Others get the notice alone.
+  const concealed=actor?.type==="vehicle"&&(!inspector||firingArc?.concealed===true);
+  if(concealed){items=[];weaponsInput=[];firingArc=null;}
   const attackDesc=descriptors.find(d=>d.id==="attack"||d.id==="personalAttack")??null;
   const sourceWeapons=Array.isArray(weaponsInput)?weaponsInput:items.filter(item=>item?.type==="weapon").map((item,idx)=>{
     const sys=item.system??{};
@@ -417,9 +421,11 @@ function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot
     const reason=w.disabledReason||(personal&&!targetSnapshot&&"Choose one visible scene target.")||((w.inArc??targetSnapshot?.inArc)===false&&"Target outside firing arc.")||overrides.notice||
       (w.isSalvoCapable&&(!volley.valid||volley.needsAimReview)&&"Review salvo targets.")||(outOfAmmo?"Out of ammunition.":(!attackDesc?.available?attackDesc?.availability?.reason??"":""));
     const available=Boolean(!reason&&movementComplete&&(attackDesc?.available??true));
+    const arc=firingArc&&firingArc.weaponId===w.id?firingArc:null;
     return {
       ...w,available,disabled:!available,disabledReason:reason,showReason:Boolean(reason),
       modifier:weaponModifier({weaponId:w.id,personal,ledger:overrideLedger,errors}),
+      canShowArc:actor?.type==="vehicle",arcPressed:arc!==null,arcText:String(arc?.text??""),
       ammoLabel:Number.isFinite(w.maxAmmo)&&w.maxAmmo>0?`${w.ammo}/${w.maxAmmo}`:"—",
       mapChips:[
         ...(targetSnapshot?.range!==undefined?[`Range ${formatInches(targetSnapshot.range)} (Read from map)`]:[]),
@@ -433,7 +439,7 @@ function buildFireSection({actor,state,items=[],weaponsInput=null,targetSnapshot
     disabledReason:attackDesc?.availability?.reason??(!movementComplete?"Complete all movement for this phase before firing.":""),
     aim,targetLabel:aim.isGround?"Ground square":String(targetSnapshot?.name??"")||"No target. Target a counter on the map, or choose one in Order.",
     targetName:String(targetSnapshot?.name??""),targetUuid:String(targetSnapshot?.uuid??""),
-    weapons,hasWeapons:weapons.length>0,salvo:volley,overrides
+    weapons,hasWeapons:weapons.length>0,salvo:volley,overrides,concealed,concealmentNotice:concealed?WEAPON_CONCEALMENT_NOTICE:""
   };
 }
 
@@ -640,7 +646,7 @@ export function buildTacticalBarContext(input={}) {
     forcedState=null,pendingPush=null,collision=null,salvoComposer=null,salvo=null,pointPicker=null,
     overrideLedger=null,overrideState=null,speedDraft={},moveDraft={},weapons=null,jumpInfo=null,returnVehicle=null,
     launcher={},gmQueue={},candidates=[],globalWaitingNotice="",actingChoices=[],
-    preview=null,paceDraft=null,fireDraft=null,exitDraft=null,grenadeDraft=null,rammerConfirmed=false,canPushPlant=false,rammerContact:rammerFor="",invalidFields=null,fieldErrors=null,targets=[]
+    preview=null,paceDraft=null,fireDraft=null,exitDraft=null,grenadeDraft=null,rammerConfirmed=false,canPushPlant=false,rammerContact:rammerFor="",invalidFields=null,fieldErrors=null,targets=[],firingArc=null
   }=input;
 
   const isGM=Boolean(user?.isGM),active=Boolean(state?.active),boundScene=Boolean(state?.scene);
@@ -774,7 +780,7 @@ export function buildTacticalBarContext(input={}) {
       isOnFoot:section==="on-foot",isCollision:section==="collision",isGmQueue:section==="gm-queue",isForced:section==="forced",
       speed:buildSpeedSection({actor,items,state,speedDraft,canPushPlant,descriptors:summary.actions,errors}),
       move:buildMoveSection({road:overrideLedger?.scope?.command==="move"?overrideLedger.getOverride("road")?.usedValue:undefined,errors,preview,align,actor,state,obligations,moveDraft,descriptors:summary.actions,phaseEndWaiting:Boolean(queueVM.showConfirmPhaseEnd||queueVM.showDiscardAndRerun),viewerIsGM:isGM,hiddenBlocking}),
-      fire:buildFireSection({actor,state,items,weaponsInput:weapons,targetSnapshot,descriptors:summary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(summary.movementComplete),fireDraft,targets,errors}),
+      fire:buildFireSection({actor,state,items,weaponsInput:weapons,targetSnapshot,descriptors:summary.actions,salvoComposer,salvo,overrideLedger,overrideState,movementComplete:Boolean(summary.movementComplete),fireDraft,targets,errors,firingArc,inspector:Boolean(isGM||isVehicleOwner)}),
       onFoot,
       collision:buildCollisionSection({collision,pendingPush,pointPicker,viewerIsGM:isGM,overrideLedger,rammerConfirmed,rammerFor}),
       gmQueue:queueVM,

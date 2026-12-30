@@ -41,6 +41,10 @@ saved-data and vault boundaries.
    driver with the better reflex roll moves first, or uses **Let others go
    first** in the bar's **Move** tray. If hard braking causes a crash, use
    **Resolve forced state** as that phase's movement.
+   **Firing arc** beside a weapon in the **Fire** tray shows where that weapon may
+   fire, on your map only, and describes it in words. Only the vehicle's owner and
+   the GM can see it. It is a preview: the attack itself checks arc and range. It
+   goes away when you close the tray or change weapon, counter, scene or phase step.
 5. Select an owned token and open **Move**. Choose a maneuver and distance, then
    use **Preview on map** and commit the move. Rotation zero faces the top of the map;
    positive turn/drift values go right. Fractional movement remains straight,
