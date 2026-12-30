@@ -175,9 +175,15 @@ export class BlueprintDraft {
     const board=this.#edits[section]??{};
     this.#commit({...this.#edits,[section]:{...board,[face]:{...board[face],...patch}}});
   }
+  // Preview and Stage use exactly the same projection. Preview never changes the undo history.
+  previewPreset(request){
+    const system=this.system,items=this.virtualItems,context={...this.#context,installed:this.#items};
+    const next=stageVehiclePreset(system,items,request,draftItemId(this.#edits.installs.length),
+      {context,publications:this.#publications});
+    return {before:construction(proposedOptions(system,items,context)),after:construction(proposedOptions(system,next,context))};
+  }
   stage(request){
-    stageVehiclePreset(this.system,this.virtualItems,request,draftItemId(this.#edits.installs.length),
-      {context:{...this.#context,installed:this.#items},publications:this.#publications});
+    this.previewPreset(request);
     this.#commit({...this.#edits,installs:[...this.#edits.installs,request]});
   }
   proposeBody(body,patch={}) {

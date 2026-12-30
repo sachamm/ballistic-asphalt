@@ -214,7 +214,14 @@ function assertPointerParity(file, source) {
   if (file === "sheets/equipment-catalogue.mjs") {
     assert.match(source, /on\("focusin",event=>this\.#preview\(event.target\)\)/);
     expected.push(["on", "", "pointerover", "event=>this.#preview(event.target)"],
-      ["on", "", "pointerleave", "()=>this.#hidePreview()"]);
+      ["on", "", "pointerleave", "()=>{if(!this.#vehicle)this.#hidePreview();}"],
+      ["on", "", "dragstart", "event=>this.#startDrag(event)"],
+      ["on", "", "dragend", "()=>this.coordinator.endDrag()"]);
+    assert.match(source,/this\.coordinator\.addVehicle\(this\.#uuid,request,this\.#shownDraft\)/);
+  } else if(file==="sheets/workshop-coordinator.mjs"){
+    // The catalogue's destination selector and Add button use the same command as a drop.
+    assert.match(source,/return this\.addVehicle\(uuid,vehicleRequest/);
+    expected.push(["addEventListener","root","dragover","inline"],["addEventListener","root","drop","inline"]);
   } else if (file === "sheets/participant-drawer.mjs") {
     // Native data-action buttons generate click for keyboard activation too.
     // The context menu listener only suppresses the browser menu.

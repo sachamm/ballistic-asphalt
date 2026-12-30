@@ -5,6 +5,7 @@
 // rule is evaluated and nothing is evidence of game behavior.
 import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
+import {INSTALLABLE_PRESETS} from "../../module/data/equipment.mjs";
 import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
 import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-hub-vm.mjs";
@@ -140,6 +141,10 @@ const t=(key,data={})=>key.split(".").reduce((value,part)=>value?.[part],STRINGS
 const CATALOGUE_PRESETS=Object.fromEntries(Object.entries(PERSONAL_PRESETS).filter(([,preset],index)=>index%16===0||preset.system.kind==="personalGrenade").slice(0,18));
 const catalogue=input=>()=>catalogueView({t,sheetId:id(input.name),presets:CATALOGUE_PRESETS,publications:new Set(Object.keys(PUBLICATIONS)),delay:2,radioAllowed:true,target:{state:"ready",name:"Synthetic driver with a fairly long name"},...input});
 const GRENADE=Object.keys(CATALOGUE_PRESETS).find(key=>takesFuse(PERSONAL_PRESETS[key]));
+const vehicleCatalogue=(name,target)=>catalogue({name,target,targetType:"vehicle",
+  presets:Object.fromEntries(["gun","gunTraining","heavyCannon","safetySeat","secondPlantCar1","cargoPlantCar1"].map(key=>[key,INSTALLABLE_PRESETS[key]])),
+  expanded:new Set(["gun"]),selected:"gunTraining",pinned:["gun","gunTraining"],destinationId:"facing:rear",
+  bays:[{value:"facing:rear",label:"Rear"},{value:"cargo",label:"Cargo"}]});
 const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue-${name}.hbs`),partsClasses:"ba-catalogue",classes:"ballistic-asphalt",form:false,hostSized:true,title:"Equipment Catalogue"};
 const queued=(label,status,text="")=>({operationId:label,label,status,text});
 
@@ -184,6 +189,9 @@ export const WINDOWS={
   "equipment catalogue":{...CATALOGUE,width:620,context:catalogue({name:"catalogue",selected:GRENADE,fuse:"timer",expanded:new Set(Object.keys(CATALOGUE_PRESETS)),pinned:Object.keys(CATALOGUE_PRESETS).slice(0,3),queue:{busy:true,entries:[queued("Synthetic radio","sending"),queued("Synthetic goggles","queued")]}})},
   "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},
+  "vehicle catalogue: immediate":{...CATALOGUE,width:620,context:vehicleCatalogue("vehicle-catalogue",{state:"ready",name:"Synthetic coupe"})},
+  "vehicle catalogue: staging, narrow":{...CATALOGUE,width:420,context:vehicleCatalogue("vehicle-stage",{state:"draft",staging:true,name:"Synthetic van"})},
+  "vehicle catalogue: browse only":{...CATALOGUE,width:620,context:vehicleCatalogue("vehicle-browse",{state:"observer"})},
   "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
   "tactical bar: fire tray with a firing arc":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:fireTray},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},

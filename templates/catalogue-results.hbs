@@ -1,6 +1,31 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
+{{#*inline "vehicleMount"}}
+  {{#if mountLabel}}
+    {{#if draggable}}<span class="ba-cat-grip" aria-hidden="true">⋮⋮</span>{{/if}}
+    <span class="ba-catalogue-glyph">
+      <svg class="ba-cat-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        {{#if arc}}
+          <path class="ba-cat-glyph__hull" d="M8 12h8v9H8z"/>
+          <path class="ba-cat-glyph__arc" d="M12 14 3 5Q12 -1 21 5Z"/>
+        {{else}}
+          <path class="ba-cat-glyph__hull" d="M3 9h18v11H3zM8 9V5h8v4M7 14h10"/>
+        {{/if}}
+      </svg>{{mountLabel}}
+    </span>
+    {{#if dedicated}}<span class="ba-cat-badge" data-dedicated-command="{{dedicated}}">{{localize 'BA.Catalogue.Dedicated'}}</span>{{/if}}
+  {{/if}}
+{{/inline}}
 <section id="{{panelId}}" role="tabpanel" aria-labelledby="{{sheetId}}-tab-{{tab}}" class="ba-catalogue-results" data-keyboard-focus="true"{{#if empty}} tabindex="0"{{/if}}>
   {{#if target.message}}<p class="ba-catalogue-state" data-target-state="{{target.state}}">{{target.message}}</p>{{/if}}
+  {{#if bays}}<div class="ba-catalogue-row" data-target-private>
+    <label for="{{sheetId}}-bay">{{localize 'BA.Catalogue.Bay'}}</label>
+    <select class="ba-field" id="{{sheetId}}-bay" data-catalogue-option="destinationId">
+      <option value="">{{localize 'BA.Catalogue.DefaultBay'}}</option>
+      {{#each bays}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}
+    </select>
+  </div>{{/if}}
+  {{#if unavailable}}<p class="ba-catalogue-state" data-target-private>{{unavailable}}</p>{{/if}}
+  {{#if fuelTank}}<p class="ba-catalogue-state" data-dedicated-command="fuelTank">{{localize 'BA.Catalogue.FuelTank'}}</p>{{/if}}
   {{#with target.block}}<section class="ba-catalogue-block" data-target-private aria-labelledby="{{../sheetId}}-block"><h3 id="{{../sheetId}}-block">{{localize 'BA.Catalogue.Block.Heading'}}</h3><p>{{text}}</p>
     <div class="ba-catalogue-row">
       <button type="button" class="ba-btn" id="{{../sheetId}}-block-check" data-action="reconcile" data-mode="check" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Catalogue.Block.Check'}}</button>
@@ -16,8 +41,8 @@
   <p class="ba-catalogue-count" data-catalogue-count>{{count}}{{#if hidden}}. {{hidden}}{{/if}}</p>
   {{#if empty}}<p class="ba-catalogue-state" data-catalogue-empty>{{empty}}</p>{{/if}}
   <ul class="ba-catalogue-list">
-    {{#each cards}}<li class="ba-catalogue-card" data-card-key="{{key}}"{{#if selected}} data-selected="true"{{/if}}>
-      <div class="ba-catalogue-title"><span class="ba-catalogue-glyph">{{{glyph}}}</span><h3 id="{{headingId}}">{{name}}</h3>{{#if category}}<span class="ba-cat-badge">{{category}}</span>{{/if}}{{#if military}}<span class="ba-cat-military">{{localize 'BA.Catalogue.Military'}}</span>{{/if}}</div>
+    {{#each cards}}<li class="ba-catalogue-card" data-card-key="{{key}}"{{#if draggable}} draggable="true" data-catalogue-staged="{{staging}}" data-keyboard-focus="true"{{/if}}{{#if selected}} data-selected="true"{{/if}}>
+      <div class="ba-catalogue-title">{{#if glyph}}<span class="ba-catalogue-glyph">{{{glyph}}}</span>{{/if}}{{> vehicleMount}}<h3 id="{{headingId}}">{{name}}</h3>{{#if category}}<span class="ba-cat-badge">{{category}}</span>{{/if}}{{#if military}}<span class="ba-cat-military">{{localize 'BA.Catalogue.Military'}}</span>{{/if}}</div>
       <ul class="ba-catalogue-stats">{{#each stats}}<li>{{text}}</li>{{/each}}</ul>
       {{#if source}}<p class="ba-catalogue-source">{{source}}</p>{{/if}}
       <div class="ba-catalogue-row">
@@ -28,8 +53,10 @@
       {{#with fuse}}<fieldset class="ba-catalogue-options"><legend>{{legend}}</legend>
         <label for="{{fuseId}}">{{localize 'BA.Catalogue.FuseLabel'}}</label><select class="ba-field" id="{{fuseId}}" data-catalogue-option="fuse">{{#each choices}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
         {{#if timed}}<label for="{{delayId}}">{{localize 'BA.Catalogue.DelayLabel'}}</label><select class="ba-field" id="{{delayId}}" data-catalogue-option="delay">{{#each delays}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>{{/if}}</fieldset>{{/with}}
-      {{#if variantsLabel}}<ul class="ba-catalogue-variants" id="{{variantsId}}"{{#unless open}} hidden{{/unless}}>{{#each variants}}<li data-card-key="{{key}}"{{#if selected}} data-selected="true"{{/if}}>
+      {{#if variantsLabel}}<ul class="ba-catalogue-variants" id="{{variantsId}}"{{#unless open}} hidden{{/unless}}>{{#each variants}}<li data-card-key="{{key}}"{{#if draggable}} draggable="true" data-catalogue-staged="{{staging}}" data-keyboard-focus="true"{{/if}}{{#if selected}} data-selected="true"{{/if}}>
+        {{> vehicleMount}}
         <strong id="{{chooseId}}-name">{{name}}</strong>{{#if military}} <span class="ba-cat-military">{{localize 'BA.Catalogue.Military'}}</span>{{/if}}
+        {{#if mountLabel}}<p class="ba-catalogue-source">{{source}}</p>{{/if}}
         <ul class="ba-catalogue-stats">{{#each stats}}<li>{{text}}</li>{{/each}}</ul>
         <div class="ba-catalogue-row"><button type="button" class="ba-btn" id="{{chooseId}}" data-action="choosePreset" data-preset-key="{{key}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" aria-describedby="{{chooseId}}-name">{{chooseLabel}}</button>
         <button type="button" class="ba-btn" id="{{pinId}}" data-action="togglePin" data-preset-key="{{key}}" data-keyboard-focus="true" aria-pressed="{{#if pinned}}true{{else}}false{{/if}}" aria-describedby="{{chooseId}}-name"{{#if pinDisabled}} disabled{{/if}}>{{pinLabel}}</button></div>
