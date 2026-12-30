@@ -69,9 +69,11 @@ export async function deployOwnedToken(actor,payload,state,user) {
     if(!Number.isFinite(payload[axis]))throw new Error("Choose a point on the scene.");
     return payload[axis];
   };
+  const x=Math.round(at("x")),y=Math.round(at("y")),{width=scene.width,height=scene.height}=scene.dimensions??{};
+  if(x<0||y<0||x>width||y>height)throw new Error("Choose a point on the scene.");
   const rotation=payload.rotation??0;
   if(!Number.isFinite(rotation))throw new Error("Choose a heading in degrees.");
-  const data=(await actor.getTokenDocument({x:Math.round(at("x")),y:Math.round(at("y")),rotation,actorLink:true})).toObject();
+  const data=(await actor.getTokenDocument({x,y,rotation,actorLink:true})).toObject();
   const [token]=await scene.createEmbeddedDocuments("Token",[data])??[];
   if(!token)throw new Error(`${actor.name}'s counter was refused; nothing was placed.`);
   return {status:"complete",text:`${actor.name} placed on ${scene.name??"the scene"}.`,tokenUuid:token.uuid,sceneId:scene.id};

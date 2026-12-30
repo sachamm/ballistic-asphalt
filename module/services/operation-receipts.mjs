@@ -206,6 +206,6 @@ export async function reconcileOperation(actor,{operationId,mode="check"},user,{
   for(const step of receipt.steps)if(!stepApplied(step,actor)&&!stepUntouched(step,actor)&&step.kind==="update")throw new Error(`${actor.name}: ${step.label} can no longer be finished, because the record has changed since. The GM accepts it as it is.`);
   await revalidate(receipt);
   const stopped=await applySteps(actor,receipt);
-  if(stopped)return {...partialResult(actor,receipt,stopped.failure?"the GM has the reason":"an update was refused"),outcome:"recovery-required",failure:stopped.failure};
+  if(stopped)return {...partialResult(actor,receipt,stopped.failure?"the GM has the reason":"an update was refused"),outcome:"recovery-required",failure:stopped.failure,failedStep:stopped.step.id};
   return {...await finish(actor,receipt,"complete",done(actor,receipt.text)),outcome:"complete"};
 }

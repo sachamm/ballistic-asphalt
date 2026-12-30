@@ -66,6 +66,10 @@ test("a place in several vehicles is kept and noted; being aboard two, two seats
   await a.createEmbeddedDocuments("Item",[{name:"Shared kit",type:"component",system:{}}]);b.items.push(a.items[0]);
   assert.throws(()=>checkSeatPlan(b,{crew:[seat(p)],passengerId:""},gm),/share the equipment record Shared kit/);
   await assert.rejects(as(owner,"swapSeats",a,{person:p.id,other:p.id}),/two people/);
+  // Someone else's older double seat, or a fault between two other vehicles, does not stop an unrelated change.
+  const twice=person("Twice"),next=person("Next"),c=car("C",[seat(twice),seat(twice,"gunner")]);
+  assert.match(await as(owner,"crew",c,{person:next.id,role:"passenger"}),/assigned as passenger/);
+  assert.throws(()=>checkSeatPlan(c,{crew:[seat(next),seat(next,"gunner")],passengerId:""},gm),/one seat/);
 });
 
 test("direct seat updates, imports and new copies follow the same rule",()=>{
@@ -159,7 +163,7 @@ test("a player places one counter for a record they own on a scene they can view
   await assert.rejects(query(owner,"deployOwnedToken",theirs,{}),/edit access to Their car/);
   await assert.rejects(query(owner,"deployOwnedToken",p,{sceneId:"hidden"}),/scene you can view/);
   p.system.onFoot=false;p.system.seatedVehicle=v.uuid;await assert.rejects(query(owner,"deployOwnedToken",p,{}),/aboard Car/);
-  p.system.onFoot=true;await assert.rejects(query(owner,"deployOwnedToken",p,{x:"left"}),/point on the scene/);
+  p.system.onFoot=true;await assert.rejects(query(owner,"deployOwnedToken",p,{x:"left"}),/point on the scene/);await assert.rejects(query(owner,"deployOwnedToken",p,{x:5000,y:10}),/point on the scene/);
   await command("build",v);canvas.scene=scene;await command("start");
   await assert.rejects(query(owner,"deployOwnedToken",p,{}),/between encounters/);
 });

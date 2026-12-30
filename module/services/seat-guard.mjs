@@ -32,7 +32,7 @@ function seatsAfter(current,changes,wholeSystem) {
   return {crew,passengerId};
 }
 // Drivers whose place differs between two seat plans.
-function affected(before,after) {
+export function affected(before,after) {
   const list=seats=>[...seats.crew,...(seats.passengerId?[`${seats.passengerId}:sidecarPassenger`]:[])];
   const [a,b]=[list(before),list(after)];
   return [...new Set([...a.filter(row=>!b.includes(row)),...b.filter(row=>!a.includes(row))].map(row=>row.slice(0,row.lastIndexOf(":"))))];

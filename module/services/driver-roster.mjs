@@ -5,7 +5,7 @@
 import {pointerFieldFor,pointerUpdateRefusal,validatePointerTarget} from "./driver-pointers.mjs";
 import {analyzeParticipantConflicts,reservationNoteText} from "./occupancy-reconciliation.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
-import {seatRefusal,seatsOf,SEATS_LOCKED} from "./seat-guard.mjs";
+import {affected,seatRefusal,seatsOf,SEATS_LOCKED} from "./seat-guard.mjs";
 import {proposalDigest} from "./operation-receipts.mjs";
 
 const ID="ballistic-asphalt";
@@ -34,20 +34,22 @@ const seatedIn=actors=>vehicle=>{
 /**
  * Checks a proposed seat plan for `vehicle`: {crew:[{actorId, role}], passengerId}. Throws when the requester may not
  * change someone's seat, or the plan would put one person in two seats, or physically in two vehicles, or share an
- * equipment record. A place reserved in several vehicles is allowed; returns the notes that say so.
+ * equipment record. A place reserved in several vehicles is allowed; returns the notes that say so. Faults the plan
+ * neither makes nor touches (an older double seat of someone else) are left to Repair Roster.
  */
 export function checkSeatPlan(vehicle,plan,user,{actors=game.actors}={}) {
   const before=seatsOf(vehicle.system),after=seatsOf({crew:plan.crew,sidecar:{passengerId:plan.passengerId}});
   const refusal=seatRefusal(before,after,user,{actors});
   if(refusal)throw new Error(refusal);
+  const moved=affected(before,after);
   const ids=[...plan.crew.map(member=>member.actorId),...(plan.passengerId?[plan.passengerId]:[])].filter(Boolean);
-  if(new Set(ids).size!==ids.length)throw new Error("One person takes one seat in a vehicle.");
+  if(moved.some(id=>ids.filter(other=>other===id).length>1))throw new Error("One person takes one seat in a vehicle.");
   const others=list(actors).filter(other=>other.type==="vehicle"&&other.uuid!==vehicle.uuid).filter(other=>{
     const seats=seatsOf(other.system);return ids.some(id=>seats.passengerId===id||seats.crew.some(row=>row.startsWith(`${id}:`)));
   });
   const proposed={id:vehicle.id,uuid:vehicle.uuid,name:vehicle.name,type:"vehicle",items:vehicle.items,system:{design:vehicle.system.design,destroyed:vehicle.system.destroyed,crew:plan.crew,sidecar:{...vehicle.system.sidecar,passengerId:plan.passengerId}}};
   const found=analyzeParticipantConflicts({participants:[proposed,...others],state:null,occupantsOf:seatedIn(actors),actors});
-  const [first]=found.conflicts;
+  const first=found.conflicts.find(row=>row.vehicleUuids.includes(vehicle.uuid)&&(row.kind!=="double-occupancy"||moved.includes(row.personId)));
   if(first)throw new Error(first.kind==="double-occupancy"?`${first.personName} would be aboard ${first.vehicleNames.join(" and ")} at once.`:`${first.vehicleNames.join(" and ")} would share the equipment record ${first.itemName}.`);
   return others.flatMap(other=>ids.filter(id=>{const seats=seatsOf(other.system);return seats.passengerId===id||seats.crew.some(row=>row.startsWith(`${id}:`));}).map(id=>reservationNoteText(actors.get(id)?.name??id,other.name)));
 }
