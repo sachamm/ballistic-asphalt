@@ -898,8 +898,8 @@ a stale phase and a non-boolean choice, which the checkbox cannot send.
 `tests/encounter-readiness.test.mjs` sends the real `start`, `next` and `end`
 commands through the gameplay fixture for each explained state. It asserts
 that the refusal message equals the explanation's reason and that the refused
-command changes neither the encounter nor any actor. It also checks the check order, destroyed participants, that the phase
-advance clears pending damage and a waiver clears owed movement, and that
+command changes neither the encounter nor any actor. It also checks the check
+order, destroyed participants, that the phase advance clears pending damage and a waiver clears owed movement, and that
 malformed participant, crew, timed-character and grenade-flight records are
 refused by the service for their own reasons. No live Foundry
 render, screen-reader announcement or human/AT check was done.

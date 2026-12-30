@@ -126,6 +126,14 @@ const tacticalBar=()=>({
   },
 });
 
+// The Fire tray with one weapon's firing arc switched on and its readout beside the control.
+const fireTray=()=>{
+  const weapon=(key,name,extra={})=>({id:key,name,ammoLabel:"12/20",mapChips:['Range 6.5" (Read from map)',"Mount: turret"],modifier:{field:"modifier",label:`Exact modifier for ${name}`,value:0,step:1,weaponId:key},canShowArc:true,...extra});
+  return {...tacticalBar(),mode:"fire",tray:{heading:"Red car",isFire:true,fire:{available:true,targetLabel:"Blue car with a fairly long name",aim:{parts:options("Body","Tire"),fields:[]},hasWeapons:true,salvo:{},overrides:{},weapons:[
+    weapon("gun","Synthetic turret gun with a fairly long name",{arcPressed:true,arcText:`Preview only: the attack itself checks arc, range and line of fire. Synthetic turret gun, turret: at 12 in. the arc covers 270° (45° to 315° clockwise from the nose). ${LONG}`}),
+    weapon("oil","Synthetic oil jet",{disabled:true,showReason:true,disabledReason:"Out of ammunition."})]}}};
+};
+
 // The Equipment Catalogue draws its own view model over a short list of the system's presets.
 const STRINGS=JSON.parse(readFileSync(new URL("../../lang/en.json",import.meta.url),"utf8"));
 const t=(key,data={})=>key.split(".").reduce((value,part)=>value?.[part],STRINGS).replace(/\{(\w+)\}/g,(match,name)=>data[name]??match);
@@ -177,6 +185,7 @@ export const WINDOWS={
   "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},
   "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
+  "tactical bar: fire tray with a firing arc":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:fireTray},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},

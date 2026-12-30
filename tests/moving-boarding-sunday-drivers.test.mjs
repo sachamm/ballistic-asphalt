@@ -15,7 +15,7 @@ import {
 } from "../module/rules/sunday-drivers-gm.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
-import {driverTemplates} from "./support/driver-templates.mjs";
+import {actorTemplateFiles,driverTemplates} from "./support/driver-templates.mjs";
 
 const COMP="compendium-2e-1990";
 const SD=SUNDAY_DRIVERS_PUBLICATION;
@@ -444,18 +444,20 @@ test("Sunday Drivers GM tools: hidden movement on foot (p. 12) and fast-forward 
   await assert.rejects(command("fastForwardOutOfContact",pickup,{maxTurns:3}),/already have line of sight.*HostPickup.*RoofFoe/);
 });
 
-test("the Driver Hub keeps balanced Handlebars blocks and exposes moving-boarding and Sunday Drivers GM panels",()=>{
+test("the actor windows keep balanced Handlebars blocks and the Driver Hub exposes moving-boarding and Sunday Drivers GM panels",()=>{
   const src=driverTemplates();
   assert.match(src,/data-moving-boarding/);
   assert.match(src,/data-sunday-drivers-gm/);
-  const stack=[];
-  for(const match of src.matchAll(/\{\{(#|\/)(if|unless|each|with)\b/g)) {
-    const [,kind,tag]=match;
-    if(kind==="#")stack.push(tag);
-    else assert.equal(stack.pop(),tag,`balanced {{/${tag}}}`);
+  for(const [name,text] of actorTemplateFiles()) {
+    const stack=[];
+    for(const match of text.matchAll(/\{\{(#|\/)(if|unless|each|with)\b/g)) {
+      const [,kind,tag]=match;
+      if(kind==="#")stack.push(tag);
+      else assert.equal(stack.pop(),tag,`${name}: balanced {{/${tag}}}`);
+    }
+    assert.deepEqual(stack,[],`all Handlebars blocks balanced in ${name}`);
+    const openSections=(text.match(/<section\b/g)??[]).length;
+    const closeSections=(text.match(/<\/section>/g)??[]).length;
+    assert.equal(openSections,closeSections,`balanced <section> tags in ${name}`);
   }
-  assert.deepEqual(stack,[],"all Handlebars blocks balanced in the Driver Hub");
-  const openSections=(src.match(/<section\b/g)??[]).length;
-  const closeSections=(src.match(/<\/section>/g)??[]).length;
-  assert.equal(openSections,closeSections,"balanced <section> tags in the Driver Hub");
 });

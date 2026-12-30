@@ -248,6 +248,7 @@
 							{{#each tray.fire.aim.fields}}{{> numberField}}{{/each}}
 							{{#if tray.fire.aim.isGround}}<button type="button" class="ba-btn ba-btn--compact" data-action="barPointOpen" data-mode="ground" data-keyboard-focus="true">Pick the point</button>{{/if}}
 						</div>
+						{{#if tray.fire.concealed}}<p class="ba-tray-note" data-weapon-concealment>{{tray.fire.concealmentNotice}}</p>{{/if}}
 						{{#if tray.fire.hasWeapons}}
 							<ul class="ba-weapon-list" data-weapon-list>
 								{{#each tray.fire.weapons}}
@@ -263,7 +264,11 @@
 												{{#with modifier}}{{> numberField}}{{/with}}
 											</details>
 										</div>
-										<button type="button" class="ba-btn ba-btn--compact" data-action="barFireWeapon" data-weapon-id="{{id}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>Fire</button>
+										<div class="ba-weapon-card__actions">
+											{{#if canShowArc}}<button type="button" class="ba-btn ba-btn--compact{{#if arcPressed}} is-selected{{/if}}" data-action="barToggleFiringArc" data-weapon-id="{{id}}" data-keyboard-focus="true" aria-pressed="{{#if arcPressed}}true{{else}}false{{/if}}" aria-label="{{localize 'BA.TacticalBar.FiringArcFor' name=name}}"{{#if arcPressed}} aria-describedby="{{@root.sheetId}}-firing-arc"{{/if}}>{{localize 'BA.TacticalBar.FiringArc'}}</button>{{/if}}
+											<button type="button" class="ba-btn ba-btn--compact" data-action="barFireWeapon" data-weapon-id="{{id}}" data-keyboard-focus="true"{{#if disabled}} disabled title="{{disabledReason}}"{{/if}}>Fire</button>
+										</div>
+										{{#if arcPressed}}<p class="ba-tray-note ba-weapon-card__arc" id="{{@root.sheetId}}-firing-arc" data-firing-arc-readout>{{arcText}}</p>{{/if}}
 									</li>
 								{{/each}}
 							</ul>
