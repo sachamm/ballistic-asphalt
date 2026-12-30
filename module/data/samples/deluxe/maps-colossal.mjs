@@ -203,6 +203,7 @@ polyRegion(badlands, "North spur loop", [
   [1900, 2200], [2900, 960], [5100, 920], [5600, 1950],
   [5200, 2150], [4850, 1340], [3150, 1380], [2300, 2380]
 ], {kind: "gravel"}, "#a8a29e");
+// The seasonal creek stays 1 ft deep across both gravel routes. Neither crossing is a bridge.
 polyRegion(badlands, "Dry creek bed", [
   [3600, 0], [4200, 0], [4400, 1900], [3900, 3600], [4300, 6400],
   [3800, 6400], [3400, 3600], [3900, 1900]

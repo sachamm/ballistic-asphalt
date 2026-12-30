@@ -69,7 +69,11 @@ const ramp = {kind: "ramp", angle: 20};
 
 // 1. Harborfront Avenue (city, 8000×4000)
 const harbor = base("m-city-harborfront-ave", "Harborfront Avenue", "city", "road");
-rectRegion(harbor, "Harbor basin deep water", 0, 3260, W, 740, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(harbor, "West harbor cove", 0, 3260, 1200, 540, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(harbor, "West-center harbor basin", 2200, 3260, 1300, 540, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(harbor, "East-center harbor basin", 4500, 3260, 1300, 540, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(harbor, "East harbor cove", 6800, 3260, 1200, 540, {kind: "water", depthFeet: 12}, "#163f63");
+rectRegion(harbor, "South harbor channel", 0, 3800, W, 200, {kind: "water", depthFeet: 12}, "#163f63");
 rectRegion(harbor, "Quayside shoulder apron", 0, 3040, W, 220, {kind: "shoulder"}, "#64748b");
 // Three concrete dock aprons extend out over the basin; gaps are 2" pier drops.
 edgeWall(harbor, 0, 3260, 1200, 3260, 1, 2);
@@ -215,9 +219,11 @@ redrock.scenario = {
 const viaduct = base("m-road-twin-viaduct", "Twin-Span Viaduct", "road", "offroad");
 rectRegion(viaduct, "North deck span", 0, 780, W, 940, {kind: "paved"}, "#334155");
 rectRegion(viaduct, "South deck span", 0, 2280, W, 940, {kind: "paved"}, "#334155");
-rectRegion(viaduct, "West crossover deck", 1300, 1720, 900, 560, {kind: "paved"}, "#475569");
-rectRegion(viaduct, "Center crossover deck", 3550, 1720, 900, 560, {kind: "paved"}, "#475569");
-rectRegion(viaduct, "East crossover deck", 5800, 1720, 900, 560, {kind: "paved"}, "#475569");
+for (const [label, x] of [["West", 1300], ["Center", 3550], ["East", 5800]]) {
+  rectRegion(viaduct, `${label} crossover deck`, x, 1720, 900, 560, {kind: "paved"}, "#475569");
+  edgeWall(viaduct, x, 1720, x, 2280, 1, 2);
+  edgeWall(viaduct, x + 900, 1720, x + 900, 2280, 2, 2);
+}
 rectRegion(viaduct, "North outer shoulder", 0, 680, W, 100, {kind: "shoulder"}, "#475569");
 rectRegion(viaduct, "South outer shoulder", 0, 3220, W, 100, {kind: "shoulder"}, "#475569");
 // Outer drop-off edges (2" drop = 30 ft) and gap drop-offs between the twin spans.

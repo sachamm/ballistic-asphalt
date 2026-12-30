@@ -191,12 +191,19 @@ polyRegion(pinewood, "South spur track", [
   [1600, 2200], [2600, 3200], [4200, 3300], [5400, 2500], [6000, 2250],
   [6000, 2600], [5500, 2850], [4300, 3650], [2450, 3550], [1250, 2320]
 ], {kind: "gravel"}, "#a8a29e");
-polyRegion(pinewood, "Pinewood creek deep channel", [
-  [2600, 0], [3150, 0], [3300, 800], [3600, 1800], [3200, 3000], [2950, 4400],
-  [2550, 4400], [2780, 3000], [3180, 1800], [2850, 800]
+// Each shallow ford spans the full gravel crossing, including the angled road edges.
+polyRegion(pinewood, "Upper Pinewood creek deep channel", [
+  [2600, 0], [3150, 0], [3300, 800], [3384, 1080], [2942, 1080], [2850, 800]
 ], {kind: "water", depthFeet: 4}, "#1e3a5f");
-rectRegion(pinewood, "North shallow ford", 2950, 1080, 560, 440, {kind: "water", depthFeet: 1}, "#38bdf8");
-rectRegion(pinewood, "South shallow ford", 2520, 3150, 580, 420, {kind: "water", depthFeet: 1}, "#38bdf8");
+polyRegion(pinewood, "Mid Pinewood creek deep channel", [
+  [3147, 1700], [3570, 1700], [3600, 1800], [3200, 3000],
+  [3173, 3150], [2755, 3150], [2780, 3000], [3180, 1800]
+], {kind: "water", depthFeet: 4}, "#1e3a5f");
+polyRegion(pinewood, "Lower Pinewood creek deep channel", [
+  [2681, 3600], [3093, 3600], [2950, 4400], [2550, 4400]
+], {kind: "water", depthFeet: 4}, "#1e3a5f");
+rectRegion(pinewood, "North shallow ford", 2900, 1080, 700, 620, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(pinewood, "South shallow ford", 2520, 3150, 680, 450, {kind: "water", depthFeet: 1}, "#38bdf8");
 solidRect(pinewood, "West sawmill shed", 620, 760, 780, 420, {...heavy, dp: 40, heightFeet: 16}, "#785a3a", 20);
 solidRect(pinewood, "East ranger outpost", 4700, 620, 680, 420, {...heavy, dp: 40, heightFeet: 16}, "#785a3a", 20);
 rectRegion(pinewood, "North logpile rubble", 1800, 680, 600, 380, {kind: "rubble"}, "#92400e");
