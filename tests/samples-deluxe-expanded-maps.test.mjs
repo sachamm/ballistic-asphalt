@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync, statSync} from "node:fs";
 import {DELUXE_EXPANDED_MAPS, DELUXE_MAPS, DELUXE_MAP_BY_KEY} from "../module/data/samples/deluxe/maps.mjs";
 import {DELUXE_MAP_ROSTER, MAP_SIZE_ORDER, MAP_SIZE_TIERS} from "../module/data/samples/deluxe/catalog-roster.mjs";
 import {edgeFromWall} from "../module/rules/edges.mjs";
@@ -33,6 +34,21 @@ test("expanded map catalog defines 20 maps across 4 strictly larger tiers (<= 80
       assert.ok(typeof map.scenario?.brief === "string" && map.scenario.brief.length > 40, map.key);
       assert.ok(Array.isArray(map.scenario?.objectives) && map.scenario.objectives.length >= 1, map.key);
       assert.ok(Array.isArray(map.scenario?.tacticalNotes) && map.scenario.tacticalNotes.length >= 1, map.key);
+      const rel = `../assets/samples/deluxe/maps/${map.key}.jpg`;
+      const imgUrl = new URL(rel, import.meta.url);
+      const bytes = statSync(imgUrl).size;
+      assert.ok(bytes < 2_600_000, `${map.key} JPEG exceeds 2.6 MB cap (${bytes} bytes)`);
+      const data = readFileSync(imgUrl);
+      assert.equal(data.readUInt16BE(0), 0xffd8, map.key);
+      let frame = 2;
+      while (frame < data.length && ![0xffc0, 0xffc2].includes(data.readUInt16BE(frame))) {
+        frame += 2 + data.readUInt16BE(frame + 2);
+      }
+      assert.ok(frame < data.length, map.key);
+      const imgH = data.readUInt16BE(frame + 5);
+      const imgW = data.readUInt16BE(frame + 7);
+      assert.ok(imgW <= 4000 && imgH <= 4000, `${map.key} exceeds 4000 px side cap (${imgW}x${imgH})`);
+      assert.equal(imgW * map.height, imgH * map.width, `${map.key} exact aspect ratio mismatch (${imgW}x${imgH} vs ${map.width}x${map.height})`);
       const roster = DELUXE_MAP_ROSTER.find(entry => entry.key === map.key);
       assert.ok(roster && roster.sizeTier === tier && roster.wave === "R1-4", `${map.key} roster entry`);
     }
