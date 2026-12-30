@@ -311,7 +311,8 @@ export class CanvasGizmo {
     display.eventMode="static";
     display.cursor="pointer";
     display.on("pointerdown",event=>this.#begin(display,handle,event));
-    display.on("globalpointermove",event=>this.#move(event));
+    // PIXI sends every move to every handle; only the held one answers.
+    display.on("globalpointermove",event=>this.#move(display,event));
     display.on("pointerup",event=>this.#end(event));
     display.on("pointerupoutside",event=>this.#end(event));
     this.root.addChild(display);
@@ -376,14 +377,16 @@ export class CanvasGizmo {
     // PIXI does not pass on a pointer the browser takes back.
     scope.on(win,"pointercancel",({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();});
     scope.on(win,"blur",()=>this.cancel());
+    // Escape gives up the drag, before Foundry or the bar can act on the same key.
+    scope.on(win,"keydown",key=>{if(key.key!=="Escape")return;key.preventDefault();key.stopImmediatePropagation();this.cancel();},true);
     display.hitArea=EVERYWHERE;
     this.root.addChild(display);
     canvas.controls.addChild(this.root);
   }
 
-  #move(event) {
+  #move(display,event) {
     const {gesture}=this;
-    if(!gesture||event.pointerId!==gesture.pointerId||gesture.handle.verb==="skid")return;
+    if(gesture?.display!==display||event.pointerId!==gesture.pointerId||gesture.handle.verb==="skid")return;
     const {x,y}=event.getLocalPosition(canvas.controls),zoom=zoomNow();
     if(!gesture.draft&&Math.hypot(x-gesture.start.x,y-gesture.start.y)*zoom<DRAG_THRESHOLD)return;
     gesture.draft=gizmoDraft(this.plan,gesture.handle,gesture.start,{x,y});

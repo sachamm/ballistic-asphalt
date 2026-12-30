@@ -576,6 +576,24 @@ test("the map's handles know the other counters this viewer sees and the line to
   assert.deepEqual(alone,{others:[],sightline:null});
 });
 
+test("the handles and the side view are given the acting counter's own place and record (#980)",async()=>{
+  const {get,car,driver,place,canvas,source,scene}=setup();
+  car.system.turnState={heli:{airborne:true,altitude:3}};
+  const riding=await get();
+  assert.equal(riding.scene.id,scene.id);
+  assert.equal(riding.actingToken.uuid,source.document.uuid);
+  const {pose,scale,length,width}=riding.actingToken;
+  assert.deepEqual([pose.x,pose.y,pose.rotation,scale,length,width],[3.25,5.5,0,100,1,.5]);
+  assert.deepEqual([riding.elevation.counter,riding.elevation.flight,riding.elevation.climbing],[source.document.uuid,{kind:"heli",feet:45},null]);
+  driver.system.onFoot=true;
+  driver.system.pedestrian={pace:"walk",climb:{encounter:"e",height:7.5,top:15}};
+  const foot=place(driver,800);
+  canvas.tokens.controlled=[foot];
+  const climbing=await get();
+  assert.equal(climbing.actingToken.uuid,foot.document.uuid);
+  assert.deepEqual([climbing.elevation.counter,climbing.elevation.flight,climbing.elevation.climbing],[foot.document.uuid,null,{height:7.5,top:15}]);
+});
+
 test("a push shows where each choice of pivot would leave the struck vehicle (#980)",async()=>{
   const {get,state,car,enemy,source,target}=setup();
   // The enemy, heading down the map, has struck this car's front end.

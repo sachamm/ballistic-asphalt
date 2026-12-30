@@ -51,8 +51,9 @@ saved-data and vault boundaries.
    except for a pivot at 5 mph.
    While **Move** is open, handles around your counter do the same on the map:
    drag **Straight** or a **Bend**, or press **Skid** to step through its lengths.
-   They only set the bar's fields and preview; you still commit in the bar. Zoomed
-   out, or beside another counter, they shrink to one chevron and then to a label.
+   They only set the bar's fields and preview; you still commit in the bar. Escape
+   gives up a drag. Zoomed out, or beside another counter, they shrink to one chevron
+   and then to a label.
    To do without them, turn off **Movement handles on the map** in the system's settings.
    Near a ramp, slope, ditch, water, climb, ceiling or drop, and while the counter
    is off the ground, the bar shows a small **Side view** with the same facts in

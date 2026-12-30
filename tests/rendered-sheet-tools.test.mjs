@@ -238,7 +238,7 @@ function assertPointerParity(file, source) {
     assert.match(tray, /tray\.move\.inputs\.fields/);
     assert.doesNotMatch(source, /requestAction|\.update\(\{/);
     expected.push(["on", "display", "pointerdown", "event=>this.#begin(display,handle,event)"],
-      ["on", "display", "globalpointermove", "event=>this.#move(event)"],
+      ["on", "display", "globalpointermove", "event=>this.#move(display,event)"],
       ["on", "display", "pointerup", "event=>this.#end(event)"],
       ["on", "display", "pointerupoutside", "event=>this.#end(event)"],
       ["on", "win", "pointercancel", "({pointerId})=>{if(pointerId===this.gesture?.pointerId)this.cancel();}"]);

@@ -159,6 +159,8 @@ test("a held handle keeps press and release from the doors and the stage, and gi
   assert.equal(gizmo.gesture.draft,null);
   straight.fire("globalpointermove",pointer(500,398));
   assert.equal(gizmo.gesture.draft,null,"a shaky press is not a drag");
+  handle(gizmo,"bend-left").fire("globalpointermove",pointer(500,300));
+  assert.equal(gizmo.gesture.draft,null,"the other handles hear the move too, and leave it alone");
   straight.fire("globalpointermove",pointer(500,350));
   assert.deepEqual(gizmo.gesture.draft,{verb:"straight",value:1.5});
   assert.ok(gizmo.drag.calls.length>0);
@@ -174,7 +176,7 @@ test("a held handle keeps press and release from the doors and the stage, and gi
   gizmo.clear();
 });
 
-test("a pointer the browser takes back, a lost window and a torn-down canvas end a drag without a draft",()=>{
+test("a pointer the browser takes back, a lost window, Escape and a torn-down canvas end a drag without a draft",()=>{
   const gizmo=layer(),drafts=[];
   const start=()=>{
     gizmo.show(plan(),{onChange:draft=>drafts.push(draft)});
@@ -192,6 +194,15 @@ test("a pointer the browser takes back, a lost window and a torn-down canvas end
   start();
   win.dispatchEvent(new Event("blur"));
   assert.equal(gizmo.gesture,null);
+  const press=key=>{const event=Object.assign(new Event("keydown",{cancelable:true}),{key});win.dispatchEvent(event);return event.defaultPrevented;};
+  start();
+  let heard=0;
+  win.addEventListener("keydown",()=>heard++);
+  assert.equal(press("a"),false);
+  assert.ok(gizmo.gesture,"another key");
+  assert.equal(press("Escape"),true);
+  assert.deepEqual([gizmo.gesture,heard],[null,1],"nothing else acts on that Escape");
+  assert.equal(press("Escape"),false,"without a drag, Escape is left alone");
   start();
   const {root}=gizmo,parts=[...root.children];
   hooks.call("canvasTearDown");
