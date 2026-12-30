@@ -29,6 +29,7 @@ import {DELUXE_RULESET, resolveRuleset, rulesetLabel} from "../rules/ruleset.mjs
 import {builtTires} from "../rules/tire-change.mjs";
 import {wheelPositions} from "../rules/vehicles.mjs";
 import {SYSTEM_VEHICLE_ART} from "./counters.mjs";
+import {DEFAULT_SCENE_GRID_APPEARANCE, QUARTER_INCH_GRID_STYLE} from "./quarter-inch-grid.mjs";
 import {rigTowInit} from "./rig-tow.mjs";
 import {worldRuleset} from "./ruleset.mjs";
 import {buildDriverActorData, buildSceneData, buildVehicleActorData} from "./sample-library.mjs";
@@ -400,6 +401,19 @@ function buildActorRestorePatch(createdDoc, desiredData, {recoveryOnly = false} 
   const tokenIsDefault = !currentToken || DEFAULT_ACTOR_ART.has(currentToken);
   if (desiredToken && currentToken !== desiredToken && (!recoveryOnly || tokenIsDefault)) {
     patch["prototypeToken.texture.src"] = desiredToken;
+    patch["prototypeToken.texture.fit"] = desiredData.prototypeToken?.texture?.fit ?? "contain";
+    changed = true;
+  }
+  const desiredWidth = desiredData.prototypeToken?.width;
+  const desiredHeight = desiredData.prototypeToken?.height;
+  const currentWidth = createdDoc.prototypeToken?.width;
+  const currentHeight = createdDoc.prototypeToken?.height;
+  if (Number.isFinite(desiredWidth) && (!Number.isFinite(currentWidth) || Math.abs(currentWidth - desiredWidth) > 1e-4)) {
+    patch["prototypeToken.width"] = desiredWidth;
+    changed = true;
+  }
+  if (Number.isFinite(desiredHeight) && (!Number.isFinite(currentHeight) || Math.abs(currentHeight - desiredHeight) > 1e-4)) {
+    patch["prototypeToken.height"] = desiredHeight;
     changed = true;
   }
   if (desiredData.type === "driver") {
@@ -571,8 +585,11 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     desiredByIdentity.set(entry.id, entry.data);
   }
 
-  // During recovery of an interrupted fresh or manual seed, repair any already-committed actors stuck on default art or blank wornArmor.
-  if (!already || already === SKIPPED_EXISTING_MARKER || already !== resolvedRuleset) {
+  // During recovery or manual refresh, repair/upgrade seeded actors still on default art, blank wornArmor, or mismatched token dimensions,
+  // and upgrade seeded sample scenes still using Foundry's default solidLines grid style.
+  let actorsUpgraded = 0;
+  let scenesUpgraded = 0;
+  if (force || !already || already === SKIPPED_EXISTING_MARKER || already !== resolvedRuleset) {
     const recoveryDocs = [];
     const recoveryPatches = [];
     for (const [id, existingDoc] of existingActorsByIdentity.entries()) {
@@ -585,6 +602,45 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
       }
     }
     await applyActorPatches(recoveryDocs, recoveryPatches);
+    actorsUpgraded = recoveryPatches.length;
+
+    const catalogSceneIds = new Set(catalog.maps.map(sample => `${sample.ruleset ?? resolvedRuleset}:${sample.key}`));
+    const sceneDocs = [];
+    const scenePatches = [];
+    for (const doc of sceneList) {
+      const id = sampleIdentity(doc, resolvedRuleset);
+      if (!id || !catalogSceneIds.has(id)) continue;
+      const g = doc?.grid ?? {};
+      if ((g.type ?? 1) !== 1) continue;
+      const isDefaultStyle = !g.style || g.style === "solidLines";
+      if (!isDefaultStyle) continue;
+      const patch = {_id: doc.id, "grid.style": QUARTER_INCH_GRID_STYLE};
+      const isDefaultColor = !g.color || String(g.color).toLowerCase() === "#000000";
+      if (isDefaultColor) patch["grid.color"] = DEFAULT_SCENE_GRID_APPEARANCE.color;
+      if (g.alpha === undefined || g.alpha === null || Number(g.alpha) === 0.2) {
+        patch["grid.alpha"] = DEFAULT_SCENE_GRID_APPEARANCE.alpha;
+      }
+      if (g.thickness === undefined || g.thickness === null || Number(g.thickness) === 1) {
+        patch["grid.thickness"] = DEFAULT_SCENE_GRID_APPEARANCE.thickness;
+      }
+      sceneDocs.push(doc);
+      scenePatches.push(patch);
+    }
+    if (scenePatches.length) {
+      if (typeof Scene.updateDocuments === "function") {
+        for (let i = 0; i < scenePatches.length; i += CREATE_BATCH_SIZE) {
+          await Scene.updateDocuments(scenePatches.slice(i, i + CREATE_BATCH_SIZE));
+        }
+      } else {
+        const byId = new Map(sceneDocs.map(doc => [doc.id, doc]));
+        for (const patch of scenePatches) {
+          const {_id, ...fields} = patch;
+          const doc = byId.get(_id);
+          if (doc && typeof doc.update === "function") await doc.update(fields);
+        }
+      }
+      scenesUpgraded = scenePatches.length;
+    }
   }
 
   const createdDrivers = missingDrivers.length
@@ -605,7 +661,9 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     driversCreated: createdDrivers.length,
     vehiclesCreated: createdVehicles.length,
     mapsCreated: createdMaps.length,
-    foldersCreated
+    foldersCreated,
+    actorsUpgraded,
+    scenesUpgraded
   };
 }
 
@@ -618,9 +676,12 @@ export async function runSampleLibraryMenu({getEncounter = null} = {}) {
     notify?.warn?.("Only the active GM can add sample folders to this world.");
   } else if (result.seeded) {
     const total = result.driversCreated + result.vehiclesCreated + result.mapsCreated;
+    const upgraded = (result.actorsUpgraded ?? 0) + (result.scenesUpgraded ?? 0);
     const label = rulesetLabel(result.ruleset);
-    if (total === 0) {
+    if (total === 0 && upgraded === 0) {
       notify?.info?.(`All sample characters, cars, and maps for ${label} are already in this world.`);
+    } else if (total === 0) {
+      notify?.info?.(`Refreshed ${result.actorsUpgraded ?? 0} sample token(s) and ${result.scenesUpgraded ?? 0} sample map grid(s) for ${label}.`);
     } else {
       notify?.info?.(`Added ${result.driversCreated} sample characters, ${result.vehiclesCreated} sample cars, and ${result.mapsCreated} sample maps for ${label}.`);
     }

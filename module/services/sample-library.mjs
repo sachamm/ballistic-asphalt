@@ -15,6 +15,7 @@ import {isHelicopterBody} from "../rules/helicopters.mjs";
 import {isWaterBody, JET_DRIVE} from "../rules/boats.mjs";
 import {isHoverBody} from "../rules/hovercraft.mjs";
 import {artwork} from "./counters.mjs";
+import {DEFAULT_SCENE_GRID_APPEARANCE, QUARTER_INCH_GRID_STYLE} from "./quarter-inch-grid.mjs";
 
 const clone = value => structuredClone(value);
 
@@ -180,7 +181,7 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
     seenSkills.add(row.key);
   }
   const portrait = sample.portrait || "systems/ballistic-asphalt/assets/pedestrian.svg";
-  const tokenArt = "systems/ballistic-asphalt/assets/pedestrian.svg";
+  const tokenArt = sample.tokenImage || "systems/ballistic-asphalt/assets/pedestrian.svg";
   const fundsRaw = Number(sample.campaign?.funds ?? sample.campaign?.fundsBase ?? 0);
   const rawArmorType = sample.bodyArmorType ?? "legacy";
   const bodyArmorType = rawArmorType === "" || rawArmorType === "none" ? "legacy" : rawArmorType;
@@ -228,7 +229,7 @@ export function buildDriverActorData(sample, { folder = null } = {}) {
       name: sample.name,
       actorLink: true,
       ...pedestrianSize(),
-      texture: { src: tokenArt }
+      texture: { src: tokenArt, fit: "contain" }
     },
     system: {
       driving: Number(sample.driving ?? -1),
@@ -322,7 +323,7 @@ export function buildVehicleActorData(sample, { items = [], stats = null, crew =
       name: sample.name,
       actorLink: true,
       ...counterSize(body),
-      texture: { src: tokenArt }
+      texture: { src: tokenArt, fit: "contain" }
     },
     system: {
       initialized,
@@ -427,7 +428,16 @@ export function buildSceneData(sample, { folder = null } = {}) {
       name: sample.levelName ?? "Ground",
       background
     }],
-    grid: { type: Number(sample.grid?.type ?? 1), size, distance, units: sample.grid?.units ?? "ft" },
+    grid: {
+      type: Number(sample.grid?.type ?? 1),
+      size,
+      distance,
+      units: sample.grid?.units ?? "ft",
+      style: sample.grid?.style ?? QUARTER_INCH_GRID_STYLE,
+      color: sample.grid?.color ?? DEFAULT_SCENE_GRID_APPEARANCE.color,
+      alpha: Number(sample.grid?.alpha ?? DEFAULT_SCENE_GRID_APPEARANCE.alpha),
+      thickness: Number(sample.grid?.thickness ?? DEFAULT_SCENE_GRID_APPEARANCE.thickness)
+    },
     tokenVision: Boolean(sample.tokenVision ?? false),
     ...(folder ? { folder } : {}),
     flags: {

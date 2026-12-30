@@ -18,6 +18,7 @@ import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
 import {registerSampleWorldSettings,runSampleLibraryMenu,seedWorldSamples} from "./module/services/world-samples.mjs";
+import {applyDefaultSceneGrid,registerQuarterInchGridStyle} from "./module/services/quarter-inch-grid.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 let tacticalBar;
@@ -25,6 +26,7 @@ let tacticalBar;
 Hooks.once("init", () => {
   registerGameplay();
   registerSampleWorldSettings();
+  registerQuarterInchGridStyle();
   tacticalBar=registerTacticalBar();
   // Before any window registers its own hooks, so a window that redraws on a change reads a fresh index (#965).
   registerDriverIndexHooks();
@@ -91,6 +93,7 @@ Hooks.on("preCreateItem",checkItemPresence);
 Hooks.on("preDeleteItem",checkItemPresence);
 // Road surfaces (#245): the unmarked-ground setting on the Scene form.
 Hooks.on("renderSceneConfig",addUnmarkedGroundField);
+Hooks.on("preCreateScene",applyDefaultSceneGrid);
 Hooks.on("preCreateToken",normalizeCounter);
 Hooks.on("updateActor",(actor,changes)=>{if(inspectionRightsChanged.actor(actor,changes))closeConcealedRecords();});
 Hooks.on("updateUser",(user,changes)=>{if(inspectionRightsChanged.user(user,changes))closeConcealedRecords();if(changes&&"role" in changes)refreshRefitNotice();});

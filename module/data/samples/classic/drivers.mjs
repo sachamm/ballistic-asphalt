@@ -12,7 +12,11 @@ function deepFreeze(value) {
 }
 
 export const CLASSIC_DRIVERS_BY_TIER = deepFreeze({
-  rookie: ROOKIE, regular: REGULAR, pro: PRO, veteran: VETERAN, ace: ACE
+  rookie: ROOKIE.map(d => ({...d, tokenImage: `systems/ballistic-asphalt/assets/samples/classic/tokens/drivers/${d.key}.png`})),
+  regular: REGULAR.map(d => ({...d, tokenImage: `systems/ballistic-asphalt/assets/samples/classic/tokens/drivers/${d.key}.png`})),
+  pro: PRO.map(d => ({...d, tokenImage: `systems/ballistic-asphalt/assets/samples/classic/tokens/drivers/${d.key}.png`})),
+  veteran: VETERAN.map(d => ({...d, tokenImage: `systems/ballistic-asphalt/assets/samples/classic/tokens/drivers/${d.key}.png`})),
+  ace: ACE.map(d => ({...d, tokenImage: `systems/ballistic-asphalt/assets/samples/classic/tokens/drivers/${d.key}.png`}))
 });
 export const CLASSIC_DRIVERS = Object.freeze(Object.values(CLASSIC_DRIVERS_BY_TIER).flat());
 export const CLASSIC_DRIVER_BY_KEY = Object.freeze(

@@ -19,7 +19,10 @@ function freezeCatalog(value) {
 
 export const DELUXE_HEAVY_VEHICLES = freezeCatalog([
   ...HEAVY_ROAD, ...HEAVY_TRAILERS, ...HEAVY_RIGS, ...HEAVY_AIR
-]);
+].map(vehicle => ({
+  ...vehicle,
+  tokenImage: `systems/ballistic-asphalt/assets/samples/deluxe/tokens/vehicles/${vehicle.key}.png`
+})));
 export const DELUXE_HEAVY_VEHICLE_BY_KEY = Object.freeze(
   Object.fromEntries(DELUXE_HEAVY_VEHICLES.map(vehicle => [vehicle.key, vehicle]))
 );

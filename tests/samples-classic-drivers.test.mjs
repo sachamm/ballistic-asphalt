@@ -121,7 +121,7 @@ test("Classic portraits have unique JPEGs and matching provenance", () => {
     assert.equal(bytes.readUInt16BE(bytes.length - 2), 0xffd9);
     const hash = createHash("sha256").update(bytes).digest("hex");
     hashes.add(hash);
-    const rows = sources.filter(line => line.includes(path));
+    const rows = sources.filter(line => line.trim().startsWith("| `" + path + "` |"));
     assert.equal(rows.length, 1, path);
     assert.equal(rows[0].split("|").at(-2).trim(), "`" + hash + "`", path);
   }
