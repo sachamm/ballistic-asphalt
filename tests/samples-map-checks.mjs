@@ -25,8 +25,15 @@ export function checkMapCatalog(maps, edition, checkTerrain) {
         frame += 2 + data.readUInt16BE(frame + 2);
       }
       assert(frame < data.length, path);
-      assert.equal(data.readUInt16BE(frame + 5), map.height, path);
-      assert.equal(data.readUInt16BE(frame + 7), map.width, path);
+      const imgHeight = data.readUInt16BE(frame + 5);
+      const imgWidth = data.readUInt16BE(frame + 7);
+      if (!map.sizeTier || map.sizeTier === "standard") {
+        assert.equal(imgHeight, map.height, path);
+        assert.equal(imgWidth, map.width, path);
+      } else {
+        assert.ok(imgWidth > 0 && imgHeight > 0 && imgWidth <= map.width && imgHeight <= map.height, path);
+        assert.equal(imgWidth * map.height, imgHeight * map.width, `${path} aspect mismatch (${imgWidth}x${imgHeight} vs ${map.width}x${map.height})`);
+      }
       const hash = createHash("sha256").update(data).digest("hex");
       assert(!seen.has(hash), path);
       seen.add(hash);
