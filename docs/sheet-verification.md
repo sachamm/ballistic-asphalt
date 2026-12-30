@@ -901,7 +901,7 @@ that the refusal message equals the explanation's reason and that the refused
 command changes neither the encounter nor any actor. It also checks the check
 order, destroyed participants, that the phase advance clears pending damage and a waiver clears owed movement, and that
 malformed participant, crew, timed-character and grenade-flight records are
-refused by the service for their own reasons. No live Foundry
+refused by the service for some other reason than the explained one. No live Foundry
 render, screen-reader announcement or human/AT check was done.
 
 ## Fire linked group explanations
