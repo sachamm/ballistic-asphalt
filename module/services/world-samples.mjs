@@ -576,10 +576,22 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     }
   }
 
-  // Size-tier sub-folders under Sample Maps in ascending map-size order.
-  const presentMapSizes = new Set(catalog.maps.map(map => map.sizeTier ?? "standard"));
+  // Deduplicate against existing world Actors and Scenes before creating size sub-folders,
+  // so refreshing an existing world does not create empty folders for already-seeded tiers.
+  const existingActorsByIdentity = new Map();
+  for (const doc of actorList) {
+    const id = sampleIdentity(doc, resolvedRuleset);
+    if (id) existingActorsByIdentity.set(id, doc);
+  }
+  const existingSceneIds = new Set(sceneList.map(doc => sampleIdentity(doc, resolvedRuleset)).filter(Boolean));
+  const missingMapEntries = catalog.maps
+    .map((sample, idx) => ({sample, idx}))
+    .filter(({sample}) => !existingSceneIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`));
+
+  // Size-tier sub-folders under Sample Maps in ascending map-size order (only for tiers with scenes to add).
+  const missingMapSizesSet = new Set(missingMapEntries.map(({sample}) => sample.sizeTier ?? "standard"));
   const mapSizeSpecs = MAP_SIZE_ORDER
-    .filter(tier => presentMapSizes.has(tier))
+    .filter(tier => missingMapSizesSet.has(tier))
     .map((tier, idx) => ({tier, type: "Scene", name: mapSizeFolderName(tier), folder: mapsFolder.id, sorting: "a", sort: (idx + 1) * SORT_STEP}));
   const mapSizeFolders = new Map();
   const missingMapSizes = [];
@@ -598,14 +610,6 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
     }
   }
 
-  // Deduplicate against existing world Actors and Scenes.
-  const existingActorsByIdentity = new Map();
-  for (const doc of actorList) {
-    const id = sampleIdentity(doc, resolvedRuleset);
-    if (id) existingActorsByIdentity.set(id, doc);
-  }
-  const existingSceneIds = new Set(sceneList.map(doc => sampleIdentity(doc, resolvedRuleset)).filter(Boolean));
-
   const allDriverPayloads = catalog.drivers.map((sample, idx) => ({
     id: `${sample.ruleset ?? resolvedRuleset}:${sample.key}`,
     data: buildSeededDriverData(sample, {folder: charactersFolder.id, sort: (idx + 1) * SORT_STEP})
@@ -622,13 +626,10 @@ async function runSeedWorldSamples({ruleset, force = false, getEncounter = null}
 
   const missingDrivers = allDriverPayloads.filter(entry => !existingActorsByIdentity.has(entry.id)).map(entry => entry.data);
   const missingVehicles = allVehiclePayloads.filter(entry => !existingActorsByIdentity.has(entry.id)).map(entry => entry.data);
-  const missingMaps = catalog.maps
-    .map((sample, idx) => ({sample, idx}))
-    .filter(({sample}) => !existingSceneIds.has(`${sample.ruleset ?? resolvedRuleset}:${sample.key}`))
-    .map(({sample, idx}) => buildSeededMapData(sample, {
-      folder: mapSizeFolders.get(sample.sizeTier ?? "standard")?.id ?? mapsFolder.id,
-      sort: (idx + 1) * SORT_STEP
-    }));
+  const missingMaps = missingMapEntries.map(({sample, idx}) => buildSeededMapData(sample, {
+    folder: mapSizeFolders.get(sample.sizeTier ?? "standard")?.id ?? mapsFolder.id,
+    sort: (idx + 1) * SORT_STEP
+  }));
 
   const desiredByIdentity = new Map();
   for (const entry of [...allDriverPayloads, ...allVehiclePayloads]) {

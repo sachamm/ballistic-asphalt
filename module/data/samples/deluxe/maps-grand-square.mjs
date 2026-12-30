@@ -175,12 +175,12 @@ polyRegion(delta, "East deep slough", [
   [6400, 1200], [4600, 1750], [4300, 3200], [4900, 4650], [6400, 5000],
   [6400, 4300], [5350, 4050], [4900, 3200], [5100, 2250], [6400, 1900]
 ], {kind: "water", depthFeet: 4}, "#163f63");
-// Braided gravel causeways crossing north, center, and south
+// Braided gravel causeways crossing north, center, and south without overlapping the deep sloughs
 rectRegion(delta, "North gravel causeway", 0, 700, W, 420, {kind: "gravel"}, "#a8a29e");
-rectRegion(delta, "Center gravel causeway", 1600, 2980, 3200, 440, {kind: "gravel"}, "#a8a29e");
+rectRegion(delta, "Center gravel causeway", 2160, 2980, 2080, 440, {kind: "gravel"}, "#a8a29e");
 rectRegion(delta, "South gravel causeway", 0, 5280, W, 420, {kind: "gravel"}, "#a8a29e");
-rectRegion(delta, "Center island shallow ford W", 1000, 2960, 620, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
-rectRegion(delta, "Center island shallow ford E", 4780, 2960, 620, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(delta, "Center island shallow ford W", 1400, 2960, 760, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(delta, "Center island shallow ford E", 4240, 2960, 760, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
 rectRegion(delta, "NW dry rubble spit", 2300, 1650, 640, 460, {kind: "rubble"}, "#78716c");
 rectRegion(delta, "SE dry rubble spit", 3460, 4290, 640, 460, {kind: "rubble"}, "#78716c");
 solidRect(delta, "High-ground pump house", 2920, 2320, 560, 360, {...heavy, dp: 45, heightFeet: 18}, "#5c6066", 20);
@@ -195,7 +195,7 @@ delta.summary = "Twin dark sloughs bracket a raised marsh island crossed by grav
 delta.scenario = {
   brief: "Hovercraft and off-road scouts converge on two dry concrete stations perched in the middle of the delta. Start at 35 mph along the north and south gravel dikes.",
   objectives: [
-    "Control the central island causeway (x 2200–4200, y 2800–3600) uncontested at turns 10, 12, and 14, or knock out the rival team."
+    "Control the central island causeway (x 2160–4240, y 2980–3420) uncontested at turns 10, 12, and 14, or knock out the rival team."
   ],
   tacticalNotes: [
     "Conventional cars should stick to the gravel dikes and shallow cyan fords. Amphibious and hover units can flank straight across the deep blue sloughs."

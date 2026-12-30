@@ -667,7 +667,8 @@ test("refreshing an existing world creates size sub-folders for new expanded map
     assert.equal(mock.scenes.length, 36);
     assert.ok(mock.scenes.slice(0, 16).every(s => s.folder === mapsFolder.id), "existing standard scenes must not be moved");
     const subFolders = mock.folders.filter(f => f.type === "Scene" && f.folder?.id === mapsFolder.id);
-    assert.equal(subFolders.length, 5);
+    assert.equal(subFolders.length, 4, "must not create an empty Standard sub-folder when all standard scenes already exist");
+    assert.equal(subFolders.some(f => f.name === mapSizeFolderName("standard")), false);
     assert.ok(mock.scenes.slice(16).every(s => subFolders.some(f => f.id === s.folder)), "new expanded scenes must land in size sub-folders");
   } finally {
     globalThis.ui = prevUi;

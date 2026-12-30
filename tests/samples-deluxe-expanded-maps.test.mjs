@@ -3,6 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DELUXE_EXPANDED_MAPS, DELUXE_MAPS, DELUXE_MAP_BY_KEY} from "../module/data/samples/deluxe/maps.mjs";
 import {DELUXE_MAP_ROSTER, MAP_SIZE_ORDER, MAP_SIZE_TIERS} from "../module/data/samples/deluxe/catalog-roster.mjs";
+import {edgeFromWall} from "../module/rules/edges.mjs";
+import {pointInPolygon} from "../module/rules/terrain.mjs";
 
 const EXPANDED_TIERS = ["large", "panoramic", "grandSquare", "colossal"];
 
@@ -63,5 +65,50 @@ test("expanded maps cover 6 themes with off-road grounds, edge drops, collapsibl
       map.walls.some(w => (w.flags?.["ballistic-asphalt"]?.edge ?? 0) > 0),
       `${edgeKey} must include edge drop walls`
     );
+  }
+});
+
+test("every edge wall drop normal points away from the drivable paved surface", () => {
+  const harbor = DELUXE_MAP_BY_KEY["m-city-harborfront-ave"];
+  const piers = harbor.regions
+    .filter(r => /loading pier/i.test(r.name))
+    .map(r => {
+      const {x, y, width, height} = r.shapes[0];
+      return [{x: x / 100, y: y / 100}, {x: (x + width) / 100, y: y / 100}, {x: (x + width) / 100, y: (y + height) / 100}, {x: x / 100, y: (y + height) / 100}];
+    });
+  for (const [idx, wall] of harbor.walls.entries()) {
+    const flag = wall.flags?.["ballistic-asphalt"]?.edge;
+    if (!flag) continue;
+    const edge = edgeFromWall({...wall, id: String(idx), flag}, 100);
+    const mid = {x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2};
+    const dropSide = {x: mid.x + edge.normal.x * 0.25, y: mid.y + edge.normal.y * 0.25};
+    assert.ok(dropSide.y > 32.6, `harbor edge ${idx} drop side must lie over harbor water (y=${dropSide.y})`);
+    assert.equal(piers.some(poly => pointInPolygon(dropSide, poly)), false, `harbor edge ${idx} drop side must not point onto a pier`);
+  }
+
+  const viaduct = DELUXE_MAP_BY_KEY["m-road-twin-viaduct"];
+  const decks = viaduct.regions
+    .filter(r => r.flags?.["ballistic-asphalt"]?.terrain?.kind === "paved")
+    .map(r => {
+      const {x, y, width, height} = r.shapes[0];
+      return [{x: x / 100, y: y / 100}, {x: (x + width) / 100, y: y / 100}, {x: (x + width) / 100, y: (y + height) / 100}, {x: x / 100, y: (y + height) / 100}];
+    });
+  for (const [idx, wall] of viaduct.walls.entries()) {
+    const flag = wall.flags?.["ballistic-asphalt"]?.edge;
+    if (!flag) continue;
+    const edge = edgeFromWall({...wall, id: String(idx), flag}, 100);
+    const mid = {x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2};
+    const dropSide = {x: mid.x + edge.normal.x * 0.25, y: mid.y + edge.normal.y * 0.25};
+    assert.equal(decks.some(poly => pointInPolygon(dropSide, poly)), false, `viaduct edge ${idx} drop side must not point onto a deck`);
+  }
+
+  const badlands = DELUXE_MAP_BY_KEY["m-off-badlands-valley"];
+  for (const [idx, wall] of badlands.walls.entries()) {
+    const flag = wall.flags?.["ballistic-asphalt"]?.edge;
+    if (!flag) continue;
+    const edge = edgeFromWall({...wall, id: String(idx), flag}, 100);
+    const mid = {x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2};
+    const dropSide = {x: mid.x + edge.normal.x * 0.25, y: mid.y + edge.normal.y * 0.25};
+    assert.ok(dropSide.y < 4.8 || dropSide.y > 59.2, `badlands edge ${idx} drop side must face away from valley floor (y=${dropSide.y})`);
   }
 });

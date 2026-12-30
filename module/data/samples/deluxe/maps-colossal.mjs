@@ -111,7 +111,7 @@ midtown.scenario = {
   brief: "Two three-vehicle task forces collide across a blacked-out midtown grid to secure the central transit terminal before dawn. Start at 30 mph facing inward on the outer avenues.",
   objectives: [
     "Escort a designated command car into the central transit hub apron (x 3120–4880, y 2580–3820) and exit out any street opposite its entry side.",
-    "All twenty-four surrounding commercial blocks are collapsible; mark openings in Region data after breaches."
+    "All twenty-four buildings across the eight surrounding commercial blocks are collapsible; mark openings in Region data after breaches."
   ],
   tacticalNotes: [
     "Every avenue measures at least 840 px wide — enough for twin big rigs side by side. Use curb-cut alleys inside each block to dodge long-range fire down the main corridors."

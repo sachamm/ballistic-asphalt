@@ -79,8 +79,8 @@ edgeWall(harbor, 6800, 3260, 8000, 3260, 1, 2);
 for (const [label, x] of [["West", 1200], ["Center", 3500], ["East", 5800]]) {
   rectRegion(harbor, `${label} loading pier`, x, 3260, 1000, 540, {kind: "paved"}, "#64748b");
   edgeWall(harbor, x, 3800, x + 1000, 3800, 1, 2);
-  edgeWall(harbor, x, 3260, x, 3800, 2, 2);
-  edgeWall(harbor, x + 1000, 3260, x + 1000, 3800, 1, 2);
+  edgeWall(harbor, x, 3260, x, 3800, 1, 2);
+  edgeWall(harbor, x + 1000, 3260, x + 1000, 3800, 2, 2);
 }
 for (const [label, x] of [["Block 1", 320], ["Block 2", 2160], ["Block 3", 4000], ["Block 4", 5840]]) {
   shop(harbor, `${label} freight house`, x, 260, 820, 620, 4);

@@ -126,8 +126,8 @@ rectRegion(twinRing, "West launch ramp facing east", 2520, 1420, 300, 200, ramp,
 rectRegion(twinRing, "East launch ramp facing west", 3180, 2780, 300, 200, ramp, "#38bdd3");
 twinRing.spawns = [
   {id: "nw", x: 1400, y: 600, rotation: 90},
-  {id: "ne", x: 4600, y: 600, rotation: 180},
-  {id: "sw", x: 1400, y: 3800, rotation: 0},
+  {id: "ne", x: 4600, y: 600, rotation: 90},
+  {id: "sw", x: 1400, y: 3800, rotation: 270},
   {id: "se", x: 4600, y: 3800, rotation: 270}
 ];
 twinRing.summary = "Two steel hub islands carve a wide foundry floor into a figure-eight circuit around a central slag crossover. Curved steel rails leave shots open while punishing late braking.";
