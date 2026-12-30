@@ -73,8 +73,9 @@ are separate from this assessment.
 All 24 designs passed on a2e382680b89ac01bccbebabcd06285367da081c.
 After Neon reached its quota, three independent Astra 6.3 High reviewers
 applied the same thresholds. Rules count for 40%, gameplay and marketing
-for 30%, and artwork and technical fit for 30%. The weighted mean was 9.9734
-and the lowest score was 9.955. Every vehicle met the 9.90 floor,
+for 30%, and artwork and technical fit for 30%. After the Rampart Trike re-audit,
+the weighted mean is 9.9730 and the lowest score is 9.946.
+Every vehicle met the 9.90 floor,
 earned 10.00 for rules and scored at least 9.85 on each other seat.
 
 | Key | Vehicle | Rules | Gameplay | Art and import | Weighted |
@@ -102,7 +103,7 @@ earned 10.00 for rules and scored at least 9.85 on each other seat.
 | v-trk-med-d10 | Mesa Dune Dart | 10.00 | 9.95 | 10.00 | 9.985 |
 | v-trk-rev-d15 | Cairn Wedge R | 10.00 | 9.98 | 9.95 | 9.979 |
 | v-trk-hvy-d20 | Sentinel Three-Point | 10.00 | 9.95 | 9.95 | 9.970 |
-| v-trk-xl-d25 | Foundry Rampart Trike | 10.00 | 9.95 | 9.90 | 9.955 |
+| v-trk-xl-d25 | Foundry Rampart Trike | 10.00 | 9.95 | 9.87 | 9.946 |
 
 ### Review and verification
 
@@ -116,6 +117,15 @@ earned 10.00 for rules and scored at least 9.85 on each other seat.
 - The visual reviewer inspected all 24 images at 34d5a4b3 after revisions to
   the Wedge, Anvil and Breakwall. The final review confirmed identical artwork
   and provenance, 30 configured wheelguards and 15 driver targeting assignments.
+- PR #977 (`eb2bae077016a5f32a883edfb0c2c61e363b9299`) fixed two-paragraph dealer
+  brochure rendering in `module/services/sample-library.mjs`. After Seat 4 rated
+  the Rampart Trike `9.60` **HOLD** at `1db135ba6f`, the PR replaced
+  `assets/samples/deluxe/vehicles/v-trk-xl-d25.jpg` with newly generated artwork
+  showing the reversed trike on a proving ground. Claude Opus 5.6 conducted an independent
+  read-only Seat 4 re-audit at `29821b18f84390363e908252932bfa14b7b23877`
+  (JPEG SHA-256 `7a594ca64de015715a79a3e589005c3132be70119dbe6b1278f7511c50482701`).
+  The replacement scored **`9.87 / 10.00` PASS**, above the `9.85` threshold.
+  Live Foundry acceptance remains open on #865.
 - All 15 sample tests passed. Foundry v14.371 schemas accepted 24 vehicles and
   145 items. All 24 built in a gameplay fixture with the settings below.
   Document creation was simulated. No live Foundry world was tested.
