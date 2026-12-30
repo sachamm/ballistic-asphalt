@@ -1,0 +1,110 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+<section class="record-body">
+  <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="ba-danger" data-sheet-alert data-record-save-status role="alert" aria-live="assertive" aria-atomic="true"></p>
+  <div class="ba-danger" data-record-conflicts></div>
+  <div class="ba-save-errors" data-record-save-errors></div>
+  <header>
+    <p class="ba-profile">{{localize profileLabel}}</p>
+    {{#if parentLabel}}<button type="button" data-keyboard-focus="true" data-action="openParent">{{parentLabel}}</button>{{/if}}
+    {{#if rulesReference}}<p>{{localize "BA.Item.Reference"}} · {{rulesReference}}</p>{{/if}}
+  </header>
+  {{#if host}}
+    <div class="ba-controls">
+      {{#unless hostLocked}}
+        <label>{{localize "BA.Item.Host"}}
+          <select class="ba-field" id="{{sheetId}}-host" data-host-item-id data-input="hostItemId">
+            {{#each host.options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        </label>
+        {{#if host.command}}
+          {{#if host.needsCrew}}<p>{{localize "BA.Item.SelectCrew"}}</p>
+          {{else}}<button type="button" data-keyboard-focus="true" data-action="assignHost">{{localize "BA.Item.Assign"}}</button>{{/if}}
+        {{/if}}
+      {{/unless}}
+      {{#if hostLocked}}
+        {{#if host.name}}<button type="button" data-keyboard-focus="true" data-action="openHost">{{localize "BA.Item.OpenHost"}} · {{host.name}}</button>{{/if}}
+      {{else if host.options.length}}
+        <button type="button" data-keyboard-focus="true" data-action="openHost" {{#unless host.hostItemId}}disabled{{/unless}}>{{localize "BA.Item.OpenHost"}}</button>
+      {{/if}}
+    </div>
+  {{/if}}
+  {{#if encounterActive}}<p>{{localize "BA.Item.Encounter"}}</p>{{/if}}
+  {{#if partStatsLocked}}<p>{{localize "BA.Item.Built"}}</p>{{/if}}
+  {{#if hardwareStatus}}<p><strong>{{hardwareStatus}}</strong> · {{localize "BA.Item.Hardware"}}</p>{{/if}}
+  {{#if turretElevation}}<p>{{turretElevation}}</p>{{/if}}
+  {{#if fakeTurret}}<p>{{localize "BA.Item.FakeTurret"}}</p>{{/if}}
+  {{#if wornArmorItem}}<p>{{localize "BA.Item.Worn"}}</p>{{/if}}
+  {{#if personalFullLoad}}<p>{{localize "BA.Item.FullLoad"}}</p>{{/if}}
+  {{#if burstReference}}<p>{{localize "BA.Item.Burst"}} · {{burstReference}}</p>{{/if}}
+  {{#if magazines.length}}<ul>
+    {{#each magazines}}<li>{{localize "BA.Item.Feed"}} {{number}} · {{value}} / {{max}}{{#if selected}} · {{localize "BA.Item.Selected"}}{{/if}}</li>{{/each}}
+  </ul>{{/if}}
+  {{#if bodyPriced}}<p>
+    {{#if guardNeedsConfiguration}}{{localize "BA.Item.Guard"}}
+    {{else if bodyPrice}}{{localize "BA.Item.Price"}} · ${{bodyPrice.cost}} · {{bodyPrice.weight}} lb
+    {{else}}{{localize "BA.Item.NeedVehicle"}}{{/if}}
+  </p>{{/if}}
+
+  {{#if editable}}
+    <fieldset data-item-editor>
+      <label class="record-name">{{localize "BA.Name"}}<input class="ba-field" type="text" name="name" value="{{name}}" required></label>
+      <div class="record-groups">
+        {{#each groups}}
+          <fieldset><legend>{{label}}</legend>
+            {{#each fields}}
+              {{#if options}}
+                <label><span>{{label}}</span>
+                  <select class="ba-field" name="{{name}}" {{#if locked}}disabled{{/if}}>
+                    {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+                  </select>
+                </label>
+              {{else}}
+                <label class="record-field"><span>{{label}}</span>
+                  <input class="ba-field" type="{{type}}" name="{{name}}" value="{{value}}" min="{{min}}" step="{{step}}" {{#if locked}}disabled{{/if}}>
+                </label>
+              {{/if}}
+            {{/each}}
+          </fieldset>
+        {{/each}}
+        {{#if aerodynamicItem}}
+          <fieldset {{#if encounterActive}}disabled{{else if partStatsLocked}}disabled{{/if}}>
+            <legend>{{localize "BA.Item.Aero"}}</legend>
+            <label>{{localize "BA.Item.Material"}}<select class="ba-field" name="system.armorType">
+              {{#each aeroMaterials}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select></label>
+            <label><input type="checkbox" name="system.aeroMetal" {{#if aeroMetal}}checked{{/if}}> {{localize "BA.Item.Metal"}}</label>
+            <p>{{localize "BA.Item.Body"}}</p>
+          </fieldset>
+        {{/if}}
+      </div>
+      {{#if fakePorts}}
+        <label>{{localize "BA.Item.Field.portClass"}}<select class="ba-field" name="system.portClass" {{#if resourcesLocked}}disabled{{/if}}>
+          {{#each fakePorts}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+        </select></label>
+        <p>{{localize "BA.Item.FakePort"}}</p>
+      {{/if}}
+      <div class="ba-options">
+        {{#each itemFlags}}<label><input type="checkbox" name="system.{{name}}" {{#if ../resourcesLocked}}disabled{{/if}} {{#if checked}}checked{{/if}}> {{label}}</label>{{/each}}
+      </div>
+      <label class="record-notes">{{localize "BA.Notes"}}<textarea class="ba-field" name="system.notes" rows="4">{{notes}}</textarea></label>
+    </fieldset>
+  {{else}}
+    <section class="ba-panel" tabindex="0" data-keyboard-focus="true" data-focus-key="read-only-details" aria-label="{{localize 'BA.ReadOnly.Label'}}">
+      <h2>{{name}}</h2>
+      {{#each groups}}
+        <h3>{{label}}</h3>
+        <dl class="ba-readonly-values">{{#each fields}}<dt>{{label}}</dt><dd>{{display}}</dd>{{/each}}</dl>
+      {{/each}}
+      <dl class="ba-readonly-values">
+        {{#each itemFlags}}<dt>{{label}}</dt><dd>{{#if checked}}{{localize "BA.Item.Yes"}}{{else}}{{localize "BA.Item.No"}}{{/if}}</dd>{{/each}}
+        {{#if aerodynamicItem}}
+          <dt>{{localize "BA.Item.Material"}}</dt><dd>{{#each aeroMaterials}}{{#if selected}}{{label}}{{/if}}{{/each}}</dd>
+          <dt>{{localize "BA.Item.Metal"}}</dt><dd>{{#if aeroMetal}}{{localize "BA.Item.Yes"}}{{else}}{{localize "BA.Item.No"}}{{/if}}</dd>
+        {{/if}}
+        {{#if fakePorts}}<dt>{{localize "BA.Item.Field.portClass"}}</dt><dd>{{#each fakePorts}}{{#if selected}}{{label}}{{/if}}{{/each}}</dd>{{/if}}
+      </dl>
+      <h3>{{localize "BA.Notes"}}</h3><div class="ba-readonly-notes">{{notes}}</div>
+    </section>
+  {{/if}}
+</section>
