@@ -133,8 +133,8 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
   #closeTarget(uuid) {
     this.#closedTarget=true;this.#uuid="";this.coordinator.forget(uuid);this.#hidePreview();
     const root=this.element;if(!root)return;
-    for(const node of root.querySelectorAll(".ba-catalogue-block,.ba-catalogue-queue"))node.remove();
-    for(const node of root.querySelectorAll(`#${CSS.escape(this.id)}-heading,[data-target-state],[data-sheet-announcer],[data-sheet-alert]`))node.textContent="";
+    for(const node of root.querySelectorAll("[data-target-private]"))node.remove();
+    for(const node of root.querySelectorAll(`#${this.id}-heading,[data-target-state],[data-sheet-announcer],[data-sheet-alert]`))node.textContent="";
   }
   _onDisposeLifecycle() {
     clearTimeout(this.#searchTimer);
@@ -160,9 +160,10 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     void this.#redraw();
   }
   #keydown(event) {
-    if(event.key==="Escape"&&!this.#previewNode()?.hidden) {
+    const shown=this.#previewNode();
+    if(event.key==="Escape"&&shown&&!shown.hidden) {
       event.preventDefault();event.stopPropagation();
-      this.#dismissed=this.#previewNode().dataset.presetKey;this.#hidePreview();
+      this.#dismissed=shown.dataset.presetKey;this.#hidePreview();
       return;
     }
     if(event.target.matches('[role="tab"]')&&["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key))navigateTabs(event,event.target);
@@ -212,9 +213,10 @@ export class EquipmentCatalogueApp extends SheetLifecycleMixin(HandlebarsApplica
     const uuid=this.#uuid,key=this.#selected,preset=PERSONAL_PRESETS[key];
     if(!uuid||!preset||!enabled(target))return;
     const {destination,fuse,delay}=this.#options,view=catalogueView({t,sheetId:this.id,presets:PERSONAL_PRESETS,publications:worldPublications(),selected:key,destination,fuse,delay,radioAllowed:this.#radioAllowed(),target:this.#target()});
-    const chosenFuse=view.cards.find(card=>card.fuse)?.fuse?.choices.find(choice=>choice.selected)?.value;
-    const options=chosenFuse?{...(chosenFuse==="timer"?{grenadeDelay:delay}:{grenadeFuse:chosenFuse})}:{};
-    this.#alert("");
+    const options=!view.fuse?{}:view.fuse==="timer"?{grenadeDelay:delay}:{grenadeFuse:view.fuse};
+    // The page may be a moment older than the record.
+    this.#alert(view.footer.disabled?view.footer.reason:"");
+    if(view.footer.disabled)return;
     try{this.coordinator.install(uuid,{presetKey:key,destinationId:view.destination,options,label:preset.name});}
     catch(error){this.#alert(error.message);}
   }

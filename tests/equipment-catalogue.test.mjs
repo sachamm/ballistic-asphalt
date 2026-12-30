@@ -58,6 +58,14 @@ test("fuse choices belong to the chosen grenade, and radio only with its books",
   const plain=Object.keys(PERSONAL_PRESETS).find(key=>!takesFuse(PERSONAL_PRESETS[key]));assert.equal(view({selected:plain}).cards.some(card=>card.fuse),false);
 });
 
+test("a grenade folded under another entry gets its fuse choices too",()=>{
+  const base=PERSONAL_PRESETS[GRENADE],presets={first:{...base,name:"First (one)"},second:{...base,name:"First (two)"}};
+  const {cards}=view({presets,selected:"second",fuse:"impact"});
+  const rows=cards.flatMap(card=>[card,...card.variants]);
+  assert.deepEqual(rows.map(row=>[row.key,Boolean(row.fuse)]).sort(),[["first",false],["second",true]]);
+  assert.equal(view({presets,selected:"second",fuse:"impact"}).fuse,"impact");
+});
+
 test("pins are limited, and focus moves to the row that took the place of a lost one",()=>{
   const keys=view().cards.slice(0,COMPARE_LIMIT+1).map(card=>card.key),full=view({pinned:keys});
   assert.equal(full.compare.length,COMPARE_LIMIT);assert.equal(full.cards[COMPARE_LIMIT].pinDisabled,true);assert.equal(full.cards[0].pinDisabled,false);
@@ -117,4 +125,21 @@ test("a viewer browses without adding, a stranger gets no name, and an encounter
   ({app}=await openOn(actor,observer));assert.equal(app.context.target.state,"none");assert.ok(!JSON.stringify(app.context.target).includes("Pat"));await app.close();
   delete actor.testUserPermission;game.user=gm;const car=vehicle("Car",actor);game.actors.push(car);await command("build",car);token(car,0,0,0);canvas.scene=scene;await command("start");
   ({app}=await openOn(actor,gm));assert.equal(app.context.target.state,"locked");assert.equal(app.context.footer.disabled,true);await app.close();
+});
+
+test("a Driver who is deleted, or no longer visible, leaves nothing on screen or in the queue at once",async()=>{
+  for(const lose of [actor=>{documents.delete(actor.uuid);return "deleteActor";},actor=>{actor.testUserPermission=user=>user.isGM;return "updateActor";}]) {
+    const listeners=new Map(),keep=globalThis.Hooks;
+    globalThis.Hooks={on:(name,callback)=>{listeners.set(name,callback);return ++hookId;},off(){}};
+    const actor=driver("Pat"),{app}=await openOn(actor,observer),forgotten=[];
+    const removed=[],nodes=[{textContent:"Pat"}];
+    app.element=Object.assign(new EventTarget(),{dataset:{},contains:()=>false,querySelector:()=>null,querySelectorAll:selector=>selector==="[data-target-private]"?[{remove:()=>removed.push(1)}]:selector.includes("data-sheet-announcer")?nodes:[]});
+    app.element.ownerDocument={activeElement:null,defaultView:{}};
+    await app._onRender({},{});
+    app.coordinator.forget=uuid=>forgotten.push(uuid);
+    listeners.get(lose(actor))(actor);
+    assert.deepEqual(forgotten,[actor.uuid]);assert.equal(removed.length,1);assert.equal(nodes[0].textContent,"");
+    assert.equal((await app._prepareContext({})).target.state,"closed");
+    delete app.coordinator.forget;app.element=null;await app.close();globalThis.Hooks=keep;
+  }
 });

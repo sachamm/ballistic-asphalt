@@ -1,13 +1,13 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 <section id="{{panelId}}" role="tabpanel" aria-labelledby="{{sheetId}}-tab-{{tab}}" class="ba-catalogue-results" data-keyboard-focus="true"{{#if empty}} tabindex="0"{{/if}}>
   {{#if target.message}}<p class="ba-catalogue-state" data-target-state="{{target.state}}">{{target.message}}</p>{{/if}}
-  {{#with target.block}}<section class="ba-catalogue-block" aria-labelledby="{{../sheetId}}-block"><h3 id="{{../sheetId}}-block">{{localize 'BA.Catalogue.Block.Heading'}}</h3><p>{{text}}</p>
+  {{#with target.block}}<section class="ba-catalogue-block" data-target-private aria-labelledby="{{../sheetId}}-block"><h3 id="{{../sheetId}}-block">{{localize 'BA.Catalogue.Block.Heading'}}</h3><p>{{text}}</p>
     <div class="ba-catalogue-row">
       <button type="button" class="ba-btn" id="{{../sheetId}}-block-check" data-action="reconcile" data-mode="check" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Catalogue.Block.Check'}}</button>
       <button type="button" class="ba-btn" id="{{../sheetId}}-block-finish" data-action="reconcile" data-mode="finish" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Catalogue.Block.Finish'}}</button>
       {{#if canAccept}}<button type="button" class="ba-btn" id="{{../sheetId}}-block-accept" data-action="reconcile" data-mode="accept" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Catalogue.Block.Accept'}}</button>{{/if}}
     </div></section>{{/with}}
-  {{#if target.entries}}<section aria-labelledby="{{sheetId}}-queue"><h3 id="{{sheetId}}-queue">{{localize 'BA.Catalogue.Queue.Heading'}}</h3>
+  {{#if target.entries}}<section data-target-private aria-labelledby="{{sheetId}}-queue"><h3 id="{{sheetId}}-queue">{{localize 'BA.Catalogue.Queue.Heading'}}</h3>
     <ol class="ba-catalogue-queue">{{#each target.entries}}<li>{{label}}: <strong>{{status}}</strong>{{#if text}}. {{text}}{{/if}}</li>{{/each}}</ol></section>{{/if}}
   {{#if compare}}<section aria-labelledby="{{sheetId}}-compare"><h3 id="{{sheetId}}-compare">{{localize 'BA.Catalogue.Compare'}}</h3>
     <ul class="ba-catalogue-compare">{{#each compare}}<li><strong id="{{removeId}}-name">{{name}}</strong>
@@ -32,7 +32,10 @@
         <strong id="{{chooseId}}-name">{{name}}</strong>{{#if military}} <span class="ba-cat-military">{{localize 'BA.Catalogue.Military'}}</span>{{/if}}
         <ul class="ba-catalogue-stats">{{#each stats}}<li>{{text}}</li>{{/each}}</ul>
         <div class="ba-catalogue-row"><button type="button" class="ba-btn" id="{{chooseId}}" data-action="choosePreset" data-preset-key="{{key}}" data-keyboard-focus="true" aria-pressed="{{#if selected}}true{{else}}false{{/if}}" aria-describedby="{{chooseId}}-name">{{chooseLabel}}</button>
-        <button type="button" class="ba-btn" id="{{pinId}}" data-action="togglePin" data-preset-key="{{key}}" data-keyboard-focus="true" aria-pressed="{{#if pinned}}true{{else}}false{{/if}}" aria-describedby="{{chooseId}}-name"{{#if pinDisabled}} disabled{{/if}}>{{pinLabel}}</button></div></li>{{/each}}</ul>{{/if}}
+        <button type="button" class="ba-btn" id="{{pinId}}" data-action="togglePin" data-preset-key="{{key}}" data-keyboard-focus="true" aria-pressed="{{#if pinned}}true{{else}}false{{/if}}" aria-describedby="{{chooseId}}-name"{{#if pinDisabled}} disabled{{/if}}>{{pinLabel}}</button></div>
+      {{#with fuse}}<fieldset class="ba-catalogue-options"><legend>{{legend}}</legend>
+        <label for="{{fuseId}}">{{localize 'BA.Catalogue.FuseLabel'}}</label><select class="ba-field" id="{{fuseId}}" data-catalogue-option="fuse">{{#each choices}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
+        {{#if timed}}<label for="{{delayId}}">{{localize 'BA.Catalogue.DelayLabel'}}</label><select class="ba-field" id="{{delayId}}" data-catalogue-option="delay">{{#each delays}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>{{/if}}</fieldset>{{/with}}</li>{{/each}}</ul>{{/if}}
     </li>{{/each}}
   </ul>
 </section>

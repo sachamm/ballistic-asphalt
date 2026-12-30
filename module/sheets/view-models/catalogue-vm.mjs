@@ -28,9 +28,9 @@ export function presetStats(preset,t) {
   return rows;
 }
 
-function entryView(key,preset,{t,sheetId,selected,pinned}) {
+function entryView(key,preset,{t,sheetId,selected,pinned,fuseView}) {
   const id=domKey(key);
-  return {key,name:preset.name,chooseId:`${sheetId}-choose-${id}`,pinId:`${sheetId}-pin-${id}`,selected:selected===key,pinned:pinned.includes(key),
+  return {key,name:preset.name,fuse:selected===key?fuseView:null,chooseId:`${sheetId}-choose-${id}`,pinId:`${sheetId}-pin-${id}`,selected:selected===key,pinned:pinned.includes(key),
     chooseLabel:t(`${L}${selected===key?"Chosen":"Choose"}`),pinLabel:t(`${L}${pinned.includes(key)?"Unpin":"Pin"}`),pinDisabled:!pinned.includes(key)&&pinned.length>=COMPARE_LIMIT,
     military:militaryOf(preset),source:sourceOf(preset)?sourceLabel(sourceOf(preset)):"",stats:presetStats(preset,t)};
 }
@@ -60,8 +60,7 @@ export function catalogueView(input) {
   const offered=Object.entries(presets).filter(([,preset])=>presetAllowed(preset,publications));
   const allowed=new Set(offered.map(([key])=>key));
   const selected=allowed.has(input.selected)?input.selected:"",pinned=(input.pinned??[]).filter(key=>allowed.has(key)).slice(0,COMPARE_LIMIT);
-  const shared={t,sheetId,selected,pinned};
-  const matching=entries=>buyListSearch(entries,query,termsOf);
+    const matching=entries=>buyListSearch(entries,query,termsOf);
   const found=new Set(matching(offered).map(([key])=>key));
   const groups=new Map(groupCatalogPresets(offered,{targetType}).map(group=>[group.primaryKey,group]));
   const rows=buyListOrder([...groups.values()].map(group=>[group.primaryKey,group.entries[0].preset]))
@@ -70,11 +69,12 @@ export function catalogueView(input) {
   const fuseView=fuse?{legend:t(`${L}Options`,{name:chosen.name}),fuseId:`${sheetId}-fuse`,delayId:`${sheetId}-delay`,timed:fuse.value==="timer",
     choices:["timer","impact",...(input.radioAllowed?["radio"]:[])].map(value=>({value,label:t(`${L}Fuse.${value}`),selected:value===fuse.value})),
     delays:[1,2,3,4,5].map(value=>({value,label:count(t,"Delay",value),selected:value===fuse.delay}))}:null;
+  const shared={t,sheetId,selected,pinned,fuseView};
   const cards=rows.map(group=>{
     // A search that only a variant answers shows the card with that variant in view.
     const [first,...rest]=group.entries,searched=query.trim()&&!found.has(first.key);
     const open=rest.length>0&&(expanded.has(first.key)||searched||rest.some(entry=>entry.key===selected)),id=domKey(first.key);
-    return {...entryView(first.key,first.preset,shared),category:tab==="all"?t(`${L}Tabs.${group.tabId}`):"",glyph:icon(GLYPHS[group.tabId]??"info",{size:24}),fuse:selected===first.key?fuseView:null,
+    return {...entryView(first.key,first.preset,shared),category:tab==="all"?t(`${L}Tabs.${group.tabId}`):"",glyph:icon(GLYPHS[group.tabId]??"info",{size:24}),
       headingId:`${sheetId}-card-${id}`,variantsId:`${sheetId}-variants-${id}`,variantsToggleId:`${sheetId}-more-${id}`,open,
       variantsLabel:rest.length?count(t,"Variants",rest.length):"",variants:open?rest.map(entry=>entryView(entry.key,entry.preset,shared)):[]};
   });
@@ -94,7 +94,7 @@ export function catalogueView(input) {
     selection:chosen?{key:selected,name:chosen.name,wearable,destination,destinations:["carried",...(wearable?["worn"]:[])].map(value=>({value,label:t(`${L}Destination.${value}`),selected:value===destination}))}:null,
     footer:{summary:chosen?chosen.name:t(`${L}NothingChosen`),add:t(`${L}Add`,{place}),disabled:!ready||!chosen,
       reason:!chosen?t(`${L}ChooseFirst`):ready?"":view.message||queue.block?.text||""},
-    selected,pinned,destination
+    selected,pinned,destination,fuse:fuse?.value??""
   };
 }
 /** Where focus goes when the focused card is gone: the row now in its place, else the last row, else the search box. */
