@@ -136,6 +136,8 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-launcher-checklist,
 .ballistic-asphalt .ba-exact-overrides { min-width: 0; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; padding: 0.25rem 0.5rem; }
 .ballistic-asphalt :is(.ba-tactical-bar-part,.ba-drawer-part) summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; color: var(--ba-text-primary); font-weight: bold; scroll-margin-block: 8px; }
+/* The dock panel is mounted beside the part, so the bar's own fields and summaries are matched from its root. */
+.ballistic-asphalt.ba-tactical-bar :is(input,select,summary):focus-visible,
 .ballistic-asphalt :is(.ba-tactical-bar-part,.ba-drawer-part) summary:focus-visible,
 .ballistic-asphalt .ba-dock-panel-heading:focus-visible { outline: 3px solid var(--ba-border-strong); outline-offset: 3px; }
 .ballistic-asphalt .ba-launcher-refusals,
@@ -176,6 +178,7 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-tray-field { display: grid; gap: 0.15rem; min-width: 0; max-width: 100%; color: var(--ba-text-primary); font-size: 0.85rem; }
 .ballistic-asphalt .ba-tray-field input[type="number"] { width: 7rem; max-width: 100%; }
 .ballistic-asphalt .ba-tray-field select { max-width: 100%; }
+.ballistic-asphalt .ba-tray-field :is(select,input[type="number"]) { min-height: 2rem; }
 .ballistic-asphalt .ba-counter-picker { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; font-weight: bold; }
 .ballistic-asphalt .ba-counter-picker select { max-width: 14rem; }
 .ballistic-asphalt .ba-counter-picker--chosen select { max-width: 8.5rem; }
@@ -196,6 +199,8 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-salvo-group,
 .ballistic-asphalt .ba-gm-queue-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; padding: 0.35rem 0.45rem; background: var(--ba-surface-base); border: 1px solid var(--ba-border-subtle); border-radius: 4px; min-width: 0; }
 .ballistic-asphalt .ba-weapon-card__info { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-weapon-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-weapon-card__arc { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; font-size: 0.85rem; }
 .ballistic-asphalt .ba-weapon-card__name { font-weight: bold; color: var(--ba-text-primary); }
 .ballistic-asphalt .ba-btn.is-selected { background: var(--ba-tab-active-bg); color: var(--ba-tab-active-text); border: 2px solid var(--ba-tab-active-indicator); font-weight: bold; }
 .ballistic-asphalt .ba-drawer-slot { min-width: 0; }

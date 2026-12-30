@@ -67,6 +67,26 @@ test("live counter, station, persisted geometry, targeting and snapshots refresh
   assert.equal((await get()).targetSnapshot,null);
 });
 
+test("a firing arc is planned only when switched on, and only for someone who may inspect the vehicle (#955)",async()=>{
+  const {get,car}=setup();
+  car.items.contents=[{id:"w",uuid:"Actor.a.Item.w",type:"weapon",name:"Hidden laser",parent:car,system:{kind:"laser",mount:"rear",location:"equipment",maxRange:1000,durability:{value:3,max:3}}}];
+  assert.equal((await get()).firingArc,null);
+  const shown=(await get({ui:{arcWeaponId:"w"}})).firingArc;
+  assert.equal(shown.ready,true);
+  assert.equal(shown.concealed,false);
+  assert.equal(shown.overlay.sceneId,"s");
+  assert.match(shown.text,/Hidden laser, rear/);
+  // Ownership is lost once the counter is chosen, as its equipment is first read.
+  const rows=car.items.contents;
+  let owned=true;
+  car.testUserPermission=()=>owned;
+  Object.defineProperty(car.items,"contents",{get(){owned=false;return rows;}});
+  const refused=await get({ui:{arcWeaponId:"w"}});
+  assert.equal(refused.actor.uuid,car.uuid);
+  assert.deepEqual(refused.firingArc,{weaponId:"w",concealed:true,ready:false,text:"Only this vehicle's owner and the GM can see its exact weapons.",overlay:null});
+  assert.equal(bar(refused).tray.fire.weapons.length,0);
+});
+
 test("hidden movers block fire without exposing names, count, references, queues or inventory",async()=>{
   const {get,car,target,state,actor,place}=setup();
   target.document.hidden=true;

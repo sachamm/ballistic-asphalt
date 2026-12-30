@@ -42,23 +42,6 @@ export function showCollisionOverlay(overlay,{origin}={}) {
   return Boolean(overlay&&shown)&&shown.origin===origin;
 }
 
-/**
- * Whether a sheet's collision preview belongs on the canvas: its GM tab is the active one, the preview's section is
- * not hidden, and its disclosure is open. A token or target hook that reaches a sheet showing another tab draws nothing.
- */
-export const collisionOverlayWanted=({activeTab,hidden=false,open=false}={})=>activeTab==="gm"&&hidden!==true&&open===true;
-
-/**
- * Show `overlay` for `origin` while its sheet wants it (collisionOverlayWanted), and withdraw the sheet's request
- * otherwise: on switching away from the GM tab, hiding the section or closing the disclosure. Returns whether
- * `origin`'s overlay is the one shown.
- */
-export function syncCollisionOverlay(overlay,{origin,activeTab,hidden,open}={}) {
-  if(collisionOverlayWanted({activeTab,hidden,open}))return showCollisionOverlay(overlay,{origin});
-  clearCollisionOverlay({origin});
-  return false;
-}
-
 /** A canvas teardown: the graphic goes, and the sheets' requests are kept for the next canvas. Returns whether one was removed. */
 export function teardownCollisionOverlay() {
   const had=Boolean(shown);

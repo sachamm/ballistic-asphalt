@@ -57,7 +57,7 @@ other windows:
 - an item's sheet three ways: a weapon as GM, an aerodynamic part locked during an
   encounter, and worn armor as a read-only observer;
 - campaign record review, with a full record and with nothing to show;
-- the Tactical Bar and the participant drawer, without a window frame, as Foundry shows them;
+- the Tactical Bar (its Move tray, and its Fire tray with a firing arc shown) and the participant drawer, without a window frame, as Foundry shows them;
 - the practice window, idle and busy;
 - the terrain form for a Region, idle and saving;
 - the three kinds of chat card the system posts (a report, a refusal and a pending
