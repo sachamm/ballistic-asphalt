@@ -23,6 +23,10 @@
     "Blueprint": {
       "Title": "Vehicle Blueprint",
       "Builder": {
+        "Resume": "Resume build recovery",
+        "PauseRecovery": "Close with an unresolved request? This client will keep the draft and request until you resume recovery, reload or lose access. Closing cannot cancel changes already sent.",
+        "ClosePending": "Close and resume later",
+        "FinishReview": "Accept or cancel the proposed body change before saving.",
         "Edit": "Edit build",
         "Return": "Return to Edit",
         "View": "Back to Blueprint",

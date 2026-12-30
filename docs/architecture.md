@@ -807,7 +807,9 @@ route and its one queue, between encounters only.
   time. Inspectors see the saved schematic in `view`. Entering `edit` attaches
   one local BlueprintDraft to the Catalogue. Saving sends the proposal and its
   base version to the GM. A lost reply retains the operation id and payload,
-  and an interrupted save must be reconciled. Relocking keeps the draft
+  and an interrupted save must be reconciled. Closing during recovery leaves
+  the frozen proposal with the client coordinator until resumed, access is
+  revoked or the client reloads. Relocking keeps the draft
   read-only while the user can inspect equipment. Other viewers get only
   `public`, which is given
   `buildPublicVehicleVM`'s result and nothing beside it. `blueprint-svg.mjs`

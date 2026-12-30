@@ -128,7 +128,8 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       crewName:id=>game.actors.get(id)?.name??t(`${L}Crate.Nobody`),access,workshopOpen:open,gm:game.user.isGM,encounterActive:active,initialized:system.initialized===true,
       paid:{stock:system.service?.armorStock??[],log:system.service?.log??[],...this._paidChoice(),refusal:this._paidRefusal(active)},clear:this._clear,deploy:{refusal:this._deployRefusal(active,vm)},
       busy:this._busy,status:this._status,failed:this._failed});
-    if(access.allowed&&this.isEditable)view.editLabel=t(B+(this._return?"Return":"Edit"));
+    if(workshopCoordinator.buildRecovery(actor.uuid))view.editLabel=t(B+"Resume");
+    else if(access.allowed&&this.isEditable)view.editLabel=t(B+(this._return?"Return":"Edit"));
     return view;
   }
   // A selected Item or facing that is no longer there is let go.
@@ -160,6 +161,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   }
   _deployRefusal(active,vm) {
     const {document:actor}=this,{user}=game;
+    if(workshopCoordinator.buildRecovery(actor.uuid))return t(B+"Waiting");
     return actor.isToken||!this.isEditable?t(`${L}Deploy.WorldOnly`):!actor.system.initialized||!vm.totals.valid?t(`${L}Deploy.NotBuilt`):!mayCreate(user,"TOKEN_CREATE")?t(`${L}Deploy.Off`)
       :active&&!user.isGM?t(`${L}Deploy.Encounter`):this._gmConnected?"":t(`${L}NoGm`);
   }
@@ -236,12 +238,16 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     if(!this._live()||closing)return;
     if(gone)void this.close({animate:false});else void this.render();
   }
-  _cancelBuilder(){
+  _cancelBuilder(preserve=false){
     const prompt=this._prompt;this._prompt=null;
     if(prompt?.dialog)void prompt.dialog.close({animate:false});
-    this._detach();this._return=false;this._preview=null;this._dragPaint=null;
+    this._detach(false,preserve?this._pending:null);this._return=false;this._preview=null;this._dragPaint=null;
   }
-  _onDisposeLifecycle(){this._epoch++;this._busy=false;this._cancelBuilder();this._watched=null;this._selected=null;this._clear=null;this._status="";this._failed=false;}
+  _onDisposeLifecycle(){
+    this._epoch++;this._busy=false;
+    this._cancelBuilder(Boolean(this._pending&&this._audience()==="edit"&&!this._isDocumentDeleted()));
+    this._watched=null;this._selected=null;this._clear=null;this._status="";this._failed=false;
+  }
 
   // --- Local construction -------------------------------------------------------------------------------------------------
   _draft=null;_step=1;_proposedBody=null;_pending=null;_return=false;_prompt=null;_preview=null;_dragPaint=null;
@@ -252,16 +258,18 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   }
   async _enterEdit(){
     const actor=this.document;
-    if(!this._private()||this._busy||!this.isEditable||!vehicleAccess(actor).allowed)return;
-    const draft=new BlueprintDraft({vehicle:actor.toObject(),items:actor.items.contents.map(item=>item.toObject()),
+    if(!this._private()||this._busy||!this.isEditable)return;
+    const recovery=workshopCoordinator.buildRecovery(actor.uuid);
+    if(!vehicleAccess(actor).allowed&&!recovery)return;
+    const draft=recovery?.draft??new BlueprintDraft({vehicle:actor.toObject(),items:actor.items.contents.map(item=>item.toObject()),
       baseActorVersion:actorVersion(actor),context:{ruleset:worldRuleset(),lowTech:lowTechCampaignOn()},publications:worldPublications()});
-    this._draft=draft;this._step=1;this._clear=null;this._status="";this._failed=false;
+    this._draft=draft;this._pending=recovery?.pending??null;this._step=recovery?6:1;this._clear=null;this._status="";this._failed=false;
     try{
       workshopCoordinator.attachDraft(actor.uuid,this,draft,()=>{this._step=5;this._status="";});
-    }catch(error){this._draft=null;this._alert(error.message);return;}
-    await this._go(1);
+    }catch(error){this._draft=null;this._pending=null;this._alert(error.message);return;}
+    await this._go(this._step);
   }
-  _detach(discard=false){
+  _detach(discard=false,pending=null){
     if(!this._draft)return;
     const {uuid}=this.document;
     if(discard){
@@ -269,7 +277,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       workshopCoordinator.discardDraft(uuid,this);
     }
     this._draft=null;this._proposedBody=null;this._pending=null;this._preview=null;this._dragPaint=null;
-    workshopCoordinator.detachDraft(uuid,this);
+    workshopCoordinator.detachDraft(uuid,this,pending);
   }
   _fieldInput(){
     return {system:this._draft.system,access:vehicleAccess(this.document),t,publications:worldPublications(),ruleset:worldRuleset()};
@@ -382,6 +390,9 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     if(!preset)this._dragPaint=null;
     else if(this._dragPaint?.candidate!==candidate){
       const projection=this._draft?this._projections():{vehicle:this.document,items:this.document.items.contents.map(plain)};
+      if(!this._draft){
+        try{projection.constructionResult=designFor(this.document);}catch{/* The schematic handles an incomplete design. */}
+      }
       const vm=buildVehicleSchematicVM({...projection,mode:"edit",activeDrag:session?{preset}:null,hoveredPreset:session?null:preset});
       this._dragPaint={candidate,pools:new Map(vm.pools.map(pool=>[pool.destinationId,pool]))};
     }
@@ -452,7 +463,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     const resolved=status==="complete",saved=resolved&&!["not-found","refused"].includes(result?.outcome);
     if(saved){
       this._return=true;this._detach();
-    }else if(status==="partial"||status==="unconfirmed"||mode&&!resolved){
+    }else if(request.partial||status==="partial"||status==="unconfirmed"||mode&&!resolved){
       // A refused recovery request cannot turn an interrupted write into a clean failure.
       this._pending={action,payload,partial:status==="partial"||Boolean(request.partial),text};
     }else this._pending=null;
@@ -466,11 +477,13 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     if((this._draft||this._shown==="view")&&["public","none"].includes(this._audience()))this._purge(true,false,true);
     if(this._editing()&&this.isEditable&&!this._isDocumentDeleted()){
       if(this._busy||this._prompt)return this;
-      if(this._pending){this._alert(this._pending.text);return this;}
-      if(this._writable()&&(this._draft.dirty||this._draft.review)){
+      if(this._pending){
+        if(await this._decision("PauseRecovery",["ClosePending","Stay"])!=="ClosePending")return this;
+      }else if(this._writable()&&(this._draft.dirty||this._draft.review)){
         const answer=await this._decision("Dirty",["SaveClose","Discard","Stay"]);
         if(!this._editing()||!this._writable())return this;
         if(answer==="SaveClose"){
+          if(this._draft.review){await this._go(1,"review");this._alert(t(B+"FinishReview"));return this;}
           if(!await this._saveBuild(false,true))return this;
         }else if(answer!=="Discard")return this;
       }

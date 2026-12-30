@@ -80,17 +80,23 @@ export class WorkshopCoordinator extends EventTarget {
   discardDraft(uuid,holder){const state=this.#state(uuid);if(!state.drafts.delete(holder))return;state.draftRevision++;this.#changed(uuid);}
 
   // Attach on entering Edit, even before the first edit. Only one editor may receive catalogue work.
+  buildRecovery(uuid){return this.#targets.get(uuid)?.buildRecovery??null;}
   attachDraft(uuid,holder,draft,onStage) {
     const actor=this.#deps.resolve(uuid),state=this.#state(uuid);
     if(actor?.type!=="vehicle"||!canInspectEquipment(actor,game.user)||!holder||!draft?.stage||
-      state.editor&&state.editor.holder!==holder||[...state.drafts].some(other=>other!==holder))throw new Error(DRAFT_HELD);
+      state.editor&&state.editor.holder!==holder||state.buildRecovery&&state.buildRecovery.draft!==draft||
+      [...state.drafts].some(other=>other!==holder))throw new Error(DRAFT_HELD);
+    delete state.buildRecovery;
     state.editor={holder,draft,onStage};
     if(this.#cancelQueued(state,DRAFT_HELD))this.#notice(uuid,DRAFT_HELD,"stopped");
     this.#changed(uuid);
   }
-  detachDraft(uuid,holder) {
+  detachDraft(uuid,holder,pending=null) {
     const state=this.#targets.get(uuid);
     if(!state?.editor||state.editor.holder!==holder)return;
+    // Closing a disconnected editor releases the window. Keep its frozen proposal
+    // on this client until the next editor resumes it or forget() revokes access.
+    if(pending)state.buildRecovery={draft:state.editor.draft,pending};
     delete state.editor;state.drafts.delete(holder);this.#changed(uuid);
   }
   activeDraft(uuid){return this.#targets.get(uuid)?.editor?.draft??null;}
@@ -219,6 +225,8 @@ export class WorkshopCoordinator extends EventTarget {
   // request, or one that the record itself shows.
   blockOf(uuid) {
     const state=this.#targets.get(uuid);
+    const pending=state?.buildRecovery?.pending;
+    if(pending)return {operationId:pending.payload.operationId,status:pending.partial?"partial":"unconfirmed",text:pending.text};
     const known=state?.block??state?.reconciling;
     if(known)return {...known};
     if(state?.running)return null;
@@ -314,7 +322,10 @@ export class WorkshopCoordinator extends EventTarget {
     try{
       const {status,result}=await this.#deps.send("reconcileInstall",uuid,{operationId:block.operationId,mode});
       if(this.#targets.get(uuid)!==state)return null;
-      if(status==="complete"){state.block=null;state.chain=null;}
+      if(status==="complete"){
+        if(!state.buildRecovery?.pending.partial||!["refused","not-found"].includes(result?.outcome))delete state.buildRecovery;
+        state.block=null;state.chain=null;
+      }
       else if(status==="partial")state.block={...block,status:"partial",text:text(result?.text,block.text)};
       this.#notice(uuid,text(result?.text,block.text),status==="complete"?"done":"stopped");
       return result;

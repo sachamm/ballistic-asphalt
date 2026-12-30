@@ -269,6 +269,18 @@ test("armor sub-boards follow the frame and bed and undo restores removed maxima
   assert.equal(draft.system.bedBoxArmor.rear.max,8);
 });
 
+test("removing a staged weapon cannot silently move its hardware to another gun",async()=>{
+  await edit();
+  const draft=app._draft;
+  draft.stage({presetKey:"gun"});draft.stage({presetKey:"gun",destinationId:"facing:rear"});
+  draft.stage({presetKey:"magazine",hostItemId:"draft-1"});
+  const original=draft.changes;
+  assert.throws(()=>draft.removeInstall(1),/retained host/);assert.deepEqual(draft.changes,original);
+  draft.removeInstall(0);
+  assert.equal(draft.changes.installs[1].hostItemId,"draft-0");
+  assert.equal(draft.virtualItems[0].system.mount,"rear");assert.equal(draft.virtualItems[0].system.magazines.length,1);
+});
+
 test("a staged install and a structural change commit together through the GM and deploy from View",async()=>{
   await edit();await change("budget",15000);await act("builderStep",{step:5});
   drag()("drop");coordinator.endDrag();await settle();
@@ -307,8 +319,42 @@ test("partial requires reconciliation and refuses a new save, including after fa
   reply=()=>{throw new Error("Refused");};await act("recoverBuild",{mode:"finish"});
   assert.equal(requests[1].action,"reconcileInstall");assert.equal(requests[1].payload.operationId,requests[0].payload.operationId);
   assert.ok(view().recovery.finish);
+  for(const outcome of ["refused","not-found"]){
+    reply=()=>({status:"complete",outcome,text:"Unresolved."});
+    await act("recoverBuild",{mode:"check"});
+    assert.ok(view().recovery.finish);assert.equal(view().readOnly,true);
+    assert.equal(app._pending.payload.operationId,requests[0].payload.operationId);
+  }
   reply=()=>({status:"complete",outcome:"complete",text:"Finished."});
   await act("recoverBuild",{mode:"finish"});assert.equal(page(),"view");
+});
+
+test("a disconnected owner can close, then resume the exact frozen save even after a relock",async()=>{
+  await edit();await change("budget",15000);
+  answers.push("Build","Stay","ClosePending");
+  reply=()=>{throw new Error("Operation has timed out");};
+  await act("saveBuild");const active=game.users.activeGM;game.users.activeGM=null;
+  await app.close();assert.ok(app.rendered);
+  await app.close();assert.equal(app.rendered,false);assert.equal(coordinator.activeDraft(actor.uuid),null);
+  assert.equal(coordinator.blockOf(actor.uuid).operationId,requests[0].payload.operationId);
+  assert.throws(()=>coordinator.install(actor.uuid,{presetKey:"gun"}));
+  policy="campaign-locked";actor.system.initialized=true;
+  app=new VehicleBlueprintSheet();app.document=actor;await app.render();
+  assert.equal(view().editLabel,"Resume build recovery");
+  await edit();assert.equal(view().step,6);assert.equal(view().readOnly,true);
+  assert.equal(app._draft.system.design.budget,15000);assert.deepEqual(app._pending.payload,requests[0].payload);
+  game.users.activeGM=active;reply=()=>({status:"complete",outcome:"complete",text:"Built."});
+  await act("recoverBuild",{mode:"check"});assert.equal(page(),"view");
+  assert.equal(coordinator.buildRecovery(actor.uuid),null);assert.equal(coordinator.blockOf(actor.uuid),null);
+});
+
+test("privilege loss purges recovery even when the editor has closed",async()=>{
+  await edit();answers.push("Build","ClosePending");
+  reply=()=>({status:"partial",text:"Unfinished."});
+  await act("saveBuild");await app.close();
+  assert.ok(coordinator.buildRecovery(actor.uuid));
+  level=2;coordinator.forget(actor.uuid);
+  assert.equal(coordinator.buildRecovery(actor.uuid),null);assert.equal(coordinator.blockOf(actor.uuid),null);
 });
 
 test("paid inventory consumes capacity and a validation error jumps back to armor",async()=>{
