@@ -232,8 +232,6 @@ transient.updateSource({"turnState.crash":new foundry.data.operators.ForcedRepla
 assert.deepEqual(transient.turnState.crash,{kind:"skid"});
 const require=createRequire(pathToFileURL(resolve(app,"package.json")));
 const handlebars=require("handlebars");
-const template=await readFile(fileURLToPath(new URL("../templates/record-sheet.hbs",import.meta.url)),"utf8");
-handlebars.precompile(template);
 const itemTemplate=await readFile(fileURLToPath(new URL("../templates/item-sheet.hbs",import.meta.url)),"utf8");
 handlebars.precompile(itemTemplate);
 const hubParts=await Promise.all(["head","team","gear","health","notes"].map(part=>readFile(fileURLToPath(new URL(`../templates/driver-hub-${part}.hbs`,import.meta.url)),"utf8")));
@@ -244,14 +242,12 @@ handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practic
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/ruleset-setup.hbs",import.meta.url)),"utf8"));
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/fight-awards.hbs",import.meta.url)),"utf8"));
 handlebars.registerHelper("localize",key=>key);
-const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[]});
-assert(html.includes("disabled"));assert(html.includes("&lt;unsafe&gt;"));assert(!html.includes('value="<unsafe>"'));
 const itemHtml=handlebars.compile(itemTemplate)({editable:false,name:"<unsafe>",notes:"<unsafe>"});
 assert(itemHtml.includes("&lt;unsafe&gt;")&&!itemHtml.includes("<unsafe>"));
 const head=handlebars.compile(hubParts[0])({name:"<unsafe>",hub:{summary:"<unsafe>"}});
 assert(head.includes("&lt;unsafe&gt;")&&!head.includes("<unsafe>"));
 for(const part of blueprintParts){const page=handlebars.compile(part)({view:{name:"<unsafe>",summary:"<unsafe>",workshop:{},deploy:{}}});assert(page.includes("&lt;unsafe&gt;")&&!page.includes("<unsafe>"));}
-console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; the record sheet, item sheets, Driver Hub, Vehicle Blueprint, practice, ruleset and fight award templates compile and user text is escaped.");
+console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; item sheet, Driver Hub, Vehicle Blueprint, practice setup, ruleset setup and fight awards templates compile. Item, Hub header and Blueprint samples escape user text.");
 console.log("This check does not replace a licensed, multiplayer browser smoke test.");
 // Check the serialized projection against installed public scalar cleaning,
 // without constructing or mutating Token documents.

@@ -46,9 +46,8 @@ The pages are in `scripts/rendered-sheet/window-fixtures.mjs`, each with as many
 template branches switched on as it can hold, including refusal explanations, field
 errors, disabled controls and long text. The Driver Hub's are drawn from the three
 Driver contexts in `scripts/rendered-sheet/fixtures.mjs`: on foot in an encounter as
-GM and as player, and between encounters as GM. No page uses the legacy vehicle and
-item template, `record-sheet.hbs`, so that sheet is not measured while it still ships
-(#978). They cover:
+GM and as player, and between encounters as GM. The fixture test checks that these
+pages use every Handlebars template under `templates/`. The pages cover:
 
 - the Vehicle Blueprint: its view, in and out of an encounter; each step of the Builder,
   with a body change to review, a save to recover and a draft closed to changes; and the
