@@ -2,6 +2,8 @@
 import {construction} from "../module/rules/construction.mjs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {CLASSIC_LIGHT_VEHICLE_BY_KEY} from "../module/data/samples/classic/vehicles-light.mjs";
+import {DELUXE_LIGHT_VEHICLE_BY_KEY} from "../module/data/samples/deluxe/vehicles-light.mjs";
 import {
   DELUXE_DRIVER_KEYS,
   DELUXE_DRIVER_ROSTER,
@@ -707,6 +709,24 @@ test("deluxe-1985-verifier enforces 10 core skills, canonical skills, bodyArmorT
   assert(badEdgeMap.errors.some(e => e.includes("must not block")));
   assert(badEdgeMap.errors.some(e => e.includes("banked")));
   assert(badEdgeMap.errors.some(e => e.includes("climb")));
+});
+
+test("Deluxe and Classic brochure journals preserve the two catalog paragraphs", () => {
+  for (const vehicle of [DELUXE_LIGHT_VEHICLE_BY_KEY["v-trk-xl-d25"], CLASSIC_LIGHT_VEHICLE_BY_KEY["cv-spool"]]) {
+    const [first, second] = vehicle.marketing.brochureCopy.split("\n\n");
+    const html = buildBrochureJournalData(vehicle).pages[0].text.content;
+    assert.ok(html.includes(`<p>${first}</p>\n<p>${second}</p>`), vehicle.key);
+  }
+});
+
+test("brochure journals escape each paragraph and ignore empty blocks while preserving single newlines", () => {
+  const render = brochureCopy => buildBrochureJournalData({
+    key: "test", name: "Test", marketing: { brochureCopy }
+  }).pages[0].text.content;
+  assert.equal(render("  \n\n <b>First</b> \r\n \t\r\n\r\n Second & last \n\n "),
+    "<p>&lt;b&gt;First&lt;/b&gt;</p>\n<p>Second &amp; last</p>");
+  assert.equal(render("One\nline break"), "<p>One\nline break</p>");
+  assert.equal(render(" \r\n\r\n "), "");
 });
 
 test("sample-library payload builders normalize Foundry v14 schemas, restore artwork, preserve journal-before-activate ordering, and roll back incomplete/failed imports", async () => {
