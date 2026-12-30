@@ -139,6 +139,77 @@ async function spendFiringActionAndSaveBoat(actor, person, turnKey, nextBoat, ex
   }
 }
 
+// Keep the naval inputs with the control check so queued hits can replay their dice.
+export function boatCrashFacts(actor, state, designFor) {
+  const body = sailingBody(actor.system);
+  if (!isWaterBody(body)) return {};
+  const stats = isBoatHull(body) ? designFor?.(actor) : null;
+  return {naval: {
+    body, boat: boatStateOf(actor), currentSpeed: actor.system.speed ?? 0,
+    destroyed: Boolean(actor.system.destroyed),
+    firePenalty: actor.system.turnState?.firePenalty === undefined ? 0 : actor.system.turnState.firePenalty,
+    // Match the turn-end stationary check and the speed command (turn is one-based).
+    stopStamp: state.turn * phasesPerTurn(activeRuleset(state)) + state.phase - 1,
+    seaState: effectiveSea(actor.system, state.seaState),
+    spoiler: hasWorkingSpoiler(actor), weightedKeel: Boolean(actor.system.design.weightedKeel),
+    totalSpaces: Math.max(1, (stats?.spaces ?? 1) + (stats?.cargoSpaces ?? 0))
+  }};
+}
+
+// Compendium p. 12 uses 2d6 even when the encounter uses Deluxe control checks.
+// Return a patch so a control loss and its consequences share the caller's write.
+export async function boatCrashOutcome(facts, roll, {difficulty, skill, modifier = 0, speed: rollSpeed = facts.currentSpeed, brakingSpeed = null}) {
+  const {boat, body, seaState, currentSpeed, totalSpaces, spoiler, weightedKeel} = facts;
+  const crashRoll = await roll("2d6");
+  const result = boatCrashResult({
+    dice: crashRoll.total, speed: Math.abs(rollSpeed), difficulty, skill, seaState, body, spoiler, weightedKeel, modifier
+  });
+  const next = {...boat};
+  const movingSpeed = brakingSpeed ?? currentSpeed;
+  let speed = Math.abs(movingSpeed);
+  let addedWater = 0;
+  let destroyed = facts.destroyed;
+  if (result.kind === "minorSwamping" || result.kind === "minorSwampingFishtail") {
+    addedWater = isWatercraftFrame(body) || boat.foilsRaised ? 0 : 1;
+    speed = Math.max(0, speed - result.speedLoss);
+    if ((await roll("1d6")).total === 1) next.engineRestartTurns = result.restartTurns;
+  } else if (result.kind === "majorSwamping" || result.kind === "majorSwampingFishtail") {
+    const rolledWater = (await roll("1d6")).total;
+    addedWater = isWatercraftFrame(body) || boat.foilsRaised ? 0 : rolledWater;
+    speed = Math.max(0, speed - rolledWater * result.speedLossPerSpace);
+    next.engineStoppedSwamped = true;
+  } else if (result.kind === "capsized") {
+    next.capsized = true;
+    if (result.selfRightsTurn) next.keelRightingTurns = WEIGHTED_KEEL_SPEC.rightingTurn - 1;
+  } else if (result.kind === "disaster") {
+    next.sunk = true;
+    next.disaster = true;
+    destroyed = true;
+  }
+  next.waterSpaces = (next.waterSpaces ?? 0) + addedWater;
+  if (isBoatHull(body) && addedWater > 0) {
+    const flood = boatFloodingState({waterSpaces: next.waterSpaces, totalSpaces});
+    next.floodStage = flood.stage;
+    if (flood.sunk) {
+      next.sunk = true;
+      destroyed = true;
+    }
+  }
+  const signedSpeed = speed === 0 ? 0 : Math.sign(movingSpeed) * speed;
+  // A later, milder crash cannot restore aimed fire during the same turn.
+  const firePenalty = facts.firePenalty === null || result.firePenalty === null
+    ? null : Math.min(facts.firePenalty, result.firePenalty);
+  const update = {
+    "system.turnState.boat": replace(next), "system.turnState.crash": null,
+    "system.turnState.firePenalty": firePenalty,
+    ...(currentSpeed !== 0 && signedSpeed === 0
+      ? {"system.turnState.stopStamp": facts.stopStamp, "system.turnState.stoppedTurn": false} : {}),
+    "system.speed": signedSpeed, ...(destroyed ? {"system.destroyed": true} : {})
+  };
+  const summary = `Crash Table 5 roll 2d6=${crashRoll.total} (total ${result.total}, ${SEA_STATES[seaState].label}, D${difficulty}, skill ${skill}) -> ${result.kind}${addedWater ? ` (+${addedWater} water space${addedWater === 1 ? "" : "s"}, stage: ${next.floodStage ?? "dry"})` : ""}${next.sunk ? "; boat sinks!" : ""}, speed ${speed} mph.`;
+  return {update, boat: next, destroyed, crashRoll, crash: result, saved: null, summary};
+}
+
 export async function boatAction(actor, action, payload, state, user, deps) {
   requireWaterVehicle(actor);
   const body = sailingBody(actor.system);
@@ -295,62 +366,21 @@ export async function boatAction(actor, action, payload, state, user, deps) {
 
   if (action === "boatCrash") {
     deps.requireGM(user);
-    const dice = (await deps.roll("2d6")).total;
-    const difficulty = finite(payload.difficulty ?? 3, "Difficulty", {min: 0, integer: true});
-    const skill = finite(payload.skill ?? 0, "Skill", {integer: true});
-    const modifier = finite(payload.modifier ?? 0, "Modifier", {integer: true});
-    const seaState = effectiveSea(actor.system,state.seaState);
-    const result = boatCrashResult({
-      dice,
-      speed: Math.abs(actor.system.speed ?? 0),
-      difficulty,
-      skill,
-      seaState,
-      body,
-      spoiler: hasWorkingSpoiler(actor),
-      weightedKeel: Boolean(actor.system.design.weightedKeel),
-      modifier
+    const {naval} = boatCrashFacts(actor, state, deps.designFor);
+    const {update, boat: next, destroyed, summary} = await boatCrashOutcome(naval, deps.roll, {
+      difficulty: finite(payload.difficulty ?? 3, "Difficulty", {min: 0, integer: true}),
+      skill: finite(payload.skill ?? 0, "Skill", {integer: true}),
+      modifier: finite(payload.modifier ?? 0, "Modifier", {integer: true})
     });
-    const next = {...boat};
-    let speed = Math.abs(actor.system.speed ?? 0);
-    let addedWater = 0;
-    let destroyed = Boolean(actor.system.destroyed);
-    if (result.kind === "minorSwamping" || result.kind === "minorSwampingFishtail") {
-      addedWater = isWatercraftFrame(body) || boat.foilsRaised ? 0 : 1;
-      speed = Math.max(0, speed - result.speedLoss);
-      if ((await deps.roll("1d6")).total === 1) next.engineRestartTurns = result.restartTurns;
-    } else if (result.kind === "majorSwamping" || result.kind === "majorSwampingFishtail") {
-      const rolledWater = (await deps.roll("1d6")).total;
-      addedWater = isWatercraftFrame(body) || boat.foilsRaised ? 0 : rolledWater;
-      speed = Math.max(0, speed - rolledWater * result.speedLossPerSpace);
-      next.engineStoppedSwamped = true;
-    } else if (result.kind === "capsized") {
-      next.capsized = true;
-      if (result.selfRightsTurn) next.keelRightingTurns = WEIGHTED_KEEL_SPEC.rightingTurn - 1;
-    } else if (result.kind === "disaster") {
-      next.sunk = true;
-      next.disaster = true;
-      destroyed = true;
-    }
-    next.waterSpaces = (next.waterSpaces ?? 0) + addedWater;
-    if (isBoatHull(body) && addedWater > 0) {
-      const stats = deps.designFor ? deps.designFor(actor) : null;
-      const totalSpaces = Math.max(1, (stats?.spaces ?? 1) + (stats?.cargoSpaces ?? 0));
-      const flood = boatFloodingState({waterSpaces: next.waterSpaces, totalSpaces});
-      next.floodStage = flood.stage;
-      if (flood.sunk) {
-        next.sunk = true;
-        destroyed = true;
-      }
-    }
-    const signedSpeed = speed === 0 ? 0 : Math.sign(actor.system.speed || 1) * speed;
-    const patch = {"system.turnState.boat": replace(next), "system.speed": signedSpeed, ...(destroyed ? {"system.destroyed": true} : {})};
     const saved = await confirmedWrite(
-      () => actor.update(patch),
-      () => sameFacts(actor.system.turnState?.boat ?? null, next) && (actor.system.speed ?? 0) === signedSpeed && Boolean(actor.system.destroyed) === destroyed
+      () => actor.update(update),
+      () => sameFacts(actor.system.turnState?.boat ?? null, next) && actor.system.turnState?.crash == null
+        && actor.system.turnState.firePenalty === update["system.turnState.firePenalty"]
+        && (!Object.hasOwn(update, "system.turnState.stopStamp") || (actor.system.turnState.stopStamp === naval.stopStamp && actor.system.turnState.stoppedTurn === false))
+        && (actor.system.speed ?? 0) === update["system.speed"] && Boolean(actor.system.destroyed) === destroyed
     );
     if (!saved.saved) throw new Error(`${actor.name}: Crash Table 5 outcome was not saved.`);
-    return `${actor.name}: Crash Table 5 roll 2d6=${dice} (total ${result.total}, ${SEA_STATES[seaState].label}) -> ${result.kind}${addedWater ? ` (+${addedWater} water space${addedWater === 1 ? "" : "s"}, stage: ${next.floodStage ?? "dry"})` : ""}${next.sunk ? "; boat sinks!" : ""}, speed ${speed} mph.`;
+    return `${actor.name}: ${summary}`;
   }
 
   throw new Error(`Unsupported naval action: ${action}`);

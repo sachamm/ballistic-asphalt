@@ -1077,3 +1077,53 @@ test("legacy obstacle collision defers control loss on the Original clock",async
   assert.equal(car.system.turnState.crash?.notBefore,12);
   assert.deepEqual(saved.rules,original);
 });
+
+test("afloat control loss at a standing obstacle saves swamping and the collision stop",async()=>{
+  const {car,collide}=await setup({speed:40,dp:30});
+  car.system.amphibious={water:true};
+  car.system.handling=-6;
+  const report=await collide({type:"head-on",side:"auto",obstacleDm:"1"});
+  assert.match(report,/Final speed 0 mph/);
+  assert.equal(car.system.speed,0);
+  assert.equal(car.system.turnState.stopStamp,5);
+  assert.equal(car.system.turnState.boat.waterSpaces,1);
+  assert.equal(car.system.turnState.firePenalty,-3);
+  assert.equal(car.system.turnState.crash??null,null);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+test("a sideswipe cannot restore speed lost to Table 5 swamping",async()=>{
+  const {car,collide}=await setup({speed:40,dp:30,shape:rect(200,500,20,100)});
+  car.system.amphibious={water:true};
+  car.system.handling=-6;
+  const report=await collide({type:"sideswipe",side:"right"});
+  assert.match(report,/Final speed 30 mph/);
+  assert.equal(car.system.speed,30);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+test("the collision guard accepts destruction from flooding",async()=>{
+  const {car,collide}=await setup({dp:30});
+  car.system.amphibious={water:true};
+  car.system.turnState.boat={waterSpaces:12};
+  car.system.handling=-6;
+  await collide({type:"head-on",side:"auto",obstacleDm:"1"});
+  assert.equal(car.system.turnState.boat.sunk,true);
+  assert.equal(car.system.destroyed,true);
+  assert.equal(saved.collisionContacts[0].status,"applied");
+});
+
+test("an unrelated edit during the guarded boat crash still interrupts the collision",async()=>{
+  const {car,collide}=await setup({dp:30});
+  car.system.amphibious={water:true};
+  car.system.handling=-6;
+  const update=car.update.bind(car);
+  car.update=async data=>{
+    const result=await update(data);
+    if(data["system.turnState.boat"])car.system.speed=25;
+    return result;
+  };
+  await assert.rejects(collide({type:"head-on",side:"auto",obstacleDm:"1"}),/control roll.*interrupted/);
+  assert.equal(car.system.speed,25);
+  assert.equal(saved.collisionContacts[0].status,"applying");
+});

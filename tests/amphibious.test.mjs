@@ -183,3 +183,48 @@ test("losing active suspension leaves deployed hull handling unchanged",async()=
   assert.deepEqual([car.system.handlingClass,car.system.handling],[1,handling]);
   assert.equal(car.system.activeSuspension,false);
 });
+
+test("a deployed conversion takes a Boat Pilot check and swamps without a road crash",async()=>{
+  await fit("amphibiousConversion");
+  await command("build",car);
+  await command("start",car);
+  await command("changeHull",car);
+  await phases(5);
+  pilot.system.campaign.skills[0].level=2;
+  car.system.speed=40;
+  car.system.handling=-6;
+  const tires=structuredClone(car.system.tires);
+  const report=await command("hazard",car,{difficulty:4});
+  assert.match(report,/Crash Table 5.*total 5.*minorSwamping/);
+  assert.equal(car.system.turnState.boat.waterSpaces,1);
+  assert.equal(car.system.speed,30);
+  assert.equal(car.system.turnState.crash??null,null);
+  assert.deepEqual(car.system.tires,tires);
+});
+
+test("an amphibious vehicle on wheels still takes a road crash",async()=>{
+  await fit("amphibiousConversion");
+  await command("build",car);
+  await command("start",car);
+  car.system.speed=40;
+  car.system.handling=-6;
+  const report=await command("hazard",car,{difficulty:4});
+  assert.match(report,/next movement/);
+  assert.doesNotMatch(report,/Crash Table 5/);
+  assert.equal(car.system.turnState.crash.kind,"fishtail");
+  assert.equal(car.system.turnState.boat?.waterSpaces??0,0);
+});
+
+test("forced wheel-loss crash uses Table 5 while the hull is deployed",async()=>{
+  await fit("amphibiousConversion");
+  await command("build",car);
+  await command("start",car);
+  await command("changeHull",car);
+  await phases(5);
+  await command("wheel",car,{tire:0});
+  car.system.speed=40;
+  const report=await command("wheel",car,{tire:1});
+  assert.match(report,/Crash Table 5.*majorSwamping/);
+  assert.equal(car.system.turnState.boat.engineStoppedSwamped,true);
+  assert.equal(car.system.turnState.crash??null,null);
+});

@@ -179,7 +179,7 @@ import {SNOW_TIRE_SOURCE,snowPatchHazard} from "../rules/snow-tires.mjs";
 import {isHeavyRotary,heavyRotaryFireHazard} from "../rules/heavy-rotary.mjs";
 import {switchOverdrive,overdriveEndTurn} from "./overdrive.mjs";
 import {tipBed,tipperEndTurn,placeTipperObstacle} from "./tipping-bed.mjs";
-import {BOAT_ACTIONS,boatAction,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
+import {BOAT_ACTIONS,boatAction,boatCrashFacts,boatCrashOutcome,boatEndTurn,recordBoatMove,preserveBoatState,boatAccelerationRefusal,seaStateFireModifier,seaStateManeuverModifier} from "./boats.mjs";
 import {afloat,sailingBody,waterPerformance,waterSpeed} from "../rules/amphibious.mjs";
 import {startHullChange,finishHullChange} from "./amphibious.mjs";
 import {isWaterBody,isBoatHull,isWatercraftFrame} from "../rules/boats.mjs";
@@ -2181,6 +2181,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter(),{se
   if(towingActorOf(actor))throw new Error("A coupled trailer moves with its towing vehicle and cannot move independently.");
   if(carriedByActor(actor))throw new Error("A vehicle carried aboard a trailer cannot move until unloaded.");
   if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
+  if(["controlledSkid","controlledSwerve"].includes(payload.kind)&&isWaterBody(sailingBody(actor.system)))throw new Error("A craft on water cannot perform a controlled skid or swerve.");
   const orderState={active:true,rules:{...state.rules,...edition(state)},id:state.id,turn:state.turn,phase:state.phase,participants:[...state.participants],nightCombat:state.nightCombat===true},participantReadSet={state:orderState,user,records:[]};
   const token=await tokenFor(actor,payload.tokenUuid,user),sourceGeometry=readTokenGeometry(token),geometry=tokenPose(token,sourceGeometry),positionProjection=captureTokenPosition(token,geometry),participants=[];
   for(const uuid of orderState.participants) {
@@ -2343,7 +2344,7 @@ function counterInFlight(token) {
 
 // Field audit, inputs taken before the first roll: speed, handling, conditions, the crash it may replace, the driver (id, eligibility, skill),
 // whether a sidecar is attached (a sidecar hazard is due only then) and the effective travel heading (given, else the counter's). applyControl adds oil at the event and working brake control.
-const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),automatic=drivingByComputer(actor,state),able=automatic||driver?.system.health.value>=2;return {...(isCycleBody(actor.system.design.body)?{cycle:true}:{}),...(stealthOn(actor,state)?{stealth:true}:{}),...(coupledTrailerActor(actor)?{towing:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:automatic?"autopilot":driver?.id??null,able,skill:able&&!automatic?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
+const controlFacts=(state,heading,token)=>actor=>{const driver=vehicleDriver(actor,state),automatic=drivingByComputer(actor,state),able=automatic||driver?.system.health.value>=2;return {...boatCrashFacts(actor,state,designFor),...(isCycleBody(actor.system.design.body)?{cycle:true}:{}),...(stealthOn(actor,state)?{stealth:true}:{}),...(coupledTrailerActor(actor)?{towing:true}:{}),speed:actor.system.speed,handling:actor.system.handling,slick:wheelSpecs(actor.system.design).some(spec=>spec.slick),conditions:clone(chainedConditions(actor)),crash:clone(actor.system.turnState.crash??null),sidecar:sidecarAttached(actor),driver:automatic?"autopilot":driver?.id??null,able,skill:able&&!automatic?driverAbility(actor,driver).skill:0,heading:heading??headingOfTravel(actor,undefined,token)};};
 // Whether the field lies under the counter at the pose. A field the counter's vehicle laid and has not been clear of
 // counts only once the counter is in it, not while it lies flush against it.
 const fieldUnder=(token,geometry,zone,pose)=>layerSpared(zone.data,token.actor?.uuid)?zoneContact([pose],geometry.length,geometry.width,zone,-LAID_FLUSH_INSET):zoneContact([pose],geometry.length,geometry.width,zone);
@@ -2525,7 +2526,7 @@ const trailerFollowDeps=state=>({
   travelContacts:(trailer,trToken,path,outcome)=>travelContacts(trailer,trToken,{ground:path},state,outcome,{})
 });
 
-async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,onSpill=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
+async function applyControl(actor, difficulty, table, state, travelHeading, {impactSpeed=null,brakingSpeed=null,onSpill=null,onBoatCrash=null,crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,at=null,onLoss=null,token:counter=null,inherit=true,progress=null,step="hazard",driven=false,surface=null,flip=false,aloft=false,now=false,also=null,queued=Boolean(progress)}={}) {
   // The road under a vehicle in the air does nothing until it lands (#37): it adds nothing to the difficulty or to
   // the crash roll. `aloft` marks a hit on the move that takes it off the ground, before the fall is saved.
   if(actor.system.turnState?.falling!=null)aloft=true;
@@ -2554,7 +2555,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   const facts=target=>({...controlFacts(state,travelHeading,token)(target),...(impactSpeed===null?{}:{speed:impactSpeed}),oil:oil(),...(road&&difficulty>0?iceFact(token,state,at):{}),brakeControl:installedWorking(target.items.contents,"brakeControl"),...shockFact(target)}),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor);
   // driven: a hazard that needs an able driver, checked after the refresh's wait; one now unable skips it (recorded), unless the step already has dice, a plan or a base.
   if(driven&&!seen.able){if(progress&&["dice","plan","base"].some(kind=>stepResult(progress,`${kind}:${step}`)!==undefined))throw new Error(`${actor.name}: the control check this hit began is no longer due (its driver changed); nothing more was applied. ${RECONCILE}`);if(progress)await keepResult(progress,step,{skipped:true});return "";}
-  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{crashTable,fishtailDirection,road,braking,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,now,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
+  const outcome=await controlOutcome(seen,difficulty,table,state,dice,{crashTable,fishtailDirection,road,braking,brakingSpeed,crashModifier,forceCrash,lost,onLoss,inherit,surface,flip,aloft,now,design:actor.system.design}),update=outcome.update;difficulty=outcome.difficulty;
   const spill=aloft?null:await openBedSpill(actor,difficulty,dice,braking);
   if(spill)onSpill?.(spill);
   if(spill?.changes.length)update.items=[...(update.items??[]),...spill.changes];
@@ -2571,7 +2572,14 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   await dice.save();
   // What the same write also saves, checked again now that the dice are in.
   // Item changes of both are kept: what fell from the bed and what the caller saves.
-  if(also){const more=also(),items=[...(update.items??[]),...(more.items??[])];Object.assign(update,more,items.length?{items}:{});}
+  if(also) {
+    const more=also(),items=[...(update.items??[]),...(more.items??[])];
+    // Table 5 has already reduced the new braking speed in this same write.
+    if(braking&&outcome.boatCrash)Object.assign(update,{...more,...update});
+    else Object.assign(update,more);
+    if(items.length)update.items=items;
+  }
+  if(outcome.boatCrash)onBoatCrash?.(outcome.boatCrash);
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
   const rigSpill=!braking&&!aloft&&difficulty>=SEMI_FLATBED_SPILL_DIFFICULTY?await coupledFlatbedSpillCheck(actor,difficulty,roll,{designFor,insideCargo,cargoSpacesOf,itemChange,refreshPerformance:refreshInstalledPerformance}):"";
   const trailerNotes=outcome.crash?.trailerLoose?await applyTable3Detach(actor,outcome.crash,state,{reason:"Crash Table 3 hitch break",heading:seen.heading,now}):[];
@@ -2590,7 +2598,7 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
 // status written stays relative to the recorded surface, which the move's
 // settle then moves to the surface it ends on.
 // crashTable: the crash table a loss of control goes to when it is not the check's own (a truck's braking, below).
-async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,fishtailDirection=null,road=true,braking=false,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,now=false,design=null}={}) {
+async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,fishtailDirection=null,road=true,braking=false,brakingSpeed=null,crashModifier=0,forceCrash=false,lost=false,onLoss=null,inherit=true,surface=null,flip=false,aloft=false,now=false,design=null}={}) {
   if(table===2&&seen.externalKeel&&!lost&&!forceCrash&&!braking&&difficulty>0) {
     difficulty=keelHazard(seen.externalKeel,difficulty);
     if(!difficulty)return {update:{"system.handling":seen.handling},summary:"External keel absorbs the hazard.",difficulty:0,crash:null,held:true};
@@ -2625,10 +2633,14 @@ async function controlOutcome(seen,difficulty,table,state,dice,{crashTable=null,
   const check = lost?{handling:seen.handling,success:false,target:null}:controlCheck({...edition(state),speed: seen.speed,handling,difficulty,roll:controlRoll});
   const update = {"system.handling": lost?seen.handling:shift?Math.max(-6,seen.handling-difficulty):check.handling};
   let saved=null;
-  let summary = lost?`control lost; no control die; crash table ${table} at D${difficulty}, ${seen.speed} mph`:`handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
+  let summary = lost?`control lost; no control die; crash table ${seen.naval?5:table} at D${difficulty}, ${seen.speed} mph`:`handling ${check.handling}; ${check.target === 0 ? "no control roll required" : check.target===7?"unavoidable control loss; no control die":`1d6 ${controlRoll}, control target ${check.target}, ${check.success ? "retained" : "lost"}`}`;
   if (!check.success||forceCrash) {
     onLoss?.();
     if(forceCrash&&check.success)summary+=forceCrash==="chute"?"; the open chute forces a crash roll":"; tire loss requires a crash result";
+    if(seen.naval) {
+      const boat=await boatCrashOutcome(seen.naval,dice,{speed:seen.speed,brakingSpeed,difficulty,skill:seen.skill,modifier:crashModifier});
+      return {update:{...update,...boat.update},boatCrash:boat,summary:`${summary}${shockNote}${noise}; ${boat.summary}`,difficulty,crash:null,held:false};
+    }
     const skill=seen.skill,resolvedTable=crashTable??(seen.towing?3:table);
     let crash = crashResult({cycle:seen.cycle,...edition(state),table:resolvedTable,dice: (await dice(crashFormula(state))).total,speed: seen.speed,difficulty,skill,modifier:(aloft?0:terrainCrashModifier(conditions,edition(state)))+crashModifier});
     if (crash.followup === true) {
@@ -5078,6 +5090,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="obstacleCollision") return collideFixedObstacle(actor,payload,state,user);
   if(action==="ditchFall") return collideFixedObstacle(actor,payload,state,user,"ditch");
   if(action==="rubbleCollision") return collideFixedObstacle(actor,payload,state,user,"rubble");
+  if((action==="crash"||action==="recoverSpin")&&actor.system.turnState.crash&&isWaterBody(sailingBody(actor.system))) {
+    throw new Error("A road crash cannot be resolved afloat. Have the GM check the saved result before using Boat Crash Table 5.");
+  }
   if(action==="recoverSpin") return recoverSpin(actor,payload,state,user);
   if(action==="moveConvertible"&&!payload.down&&pintleOf(actor.items.contents)&&occupants(actor,state).some(person=>standingAtGun(actor,person,state)))
     throw new Error("Sit down before raising the top.");
@@ -5217,6 +5232,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
     const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
     const towingTrailer=coupledTrailerActor(actor);
+    const braking={braking:true,brakingSpeed:speed.speed,now:true,also};
     const decel=Math.max(0,Math.abs(before)-Math.abs(speed.speed));
     const heliFlying=isAirCapable(actor.system.design)&&(isHelicopterBody(actor.system.design.body)||Boolean(actor.system.turnState?.heli?.airborne));
     const overbraked=towingTrailer&&!deluxe(state)?towingBrakingConsequence(decel):{overbraked:false};
@@ -5227,15 +5243,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
         summary=`helicopter deceleration over 10 mph (Crash Table 4); ${await heliForcedCrash(actor,{...edition(state),speed:Math.abs(speed.speed),difficulty:3,skill:pilotSkill,extraPatch:changed,roll,designFor,faultedPerformance})}`;
       } else await actor.update(changed);
     } else if(speed.directCrash) {
-      summary=await applyControl(actor,0,speed.crashTable,state,headingOfTravel(actor,local.heading),{braking:true,now:true,also,lost:true,crashTable:speed.crashTable});
+      summary=await applyControl(actor,0,speed.crashTable,state,headingOfTravel(actor,local.heading),{...braking,lost:true,crashTable:speed.crashTable});
     } else if(overbraked.overbraked) {
-      summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}towing braking over 30 mph (Crash Table 3); ${await applyControl(actor,Math.max(1,speed.difficulty+blind+substitute),3,state,headingOfTravel(actor,local.heading),{braking:true,now:true,also,lost:true,crashTable:3})}`;
-    } else if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{braking:true,now:true,also,...(towingTrailer?{crashTable:3}:isTruckBody(actor.system.design.body)?{crashTable:TRUCK_BRAKING_CRASH_TABLE}:{})})}`;
+      summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}towing braking over 30 mph (Crash Table 3); ${await applyControl(actor,Math.max(1,speed.difficulty+blind+substitute),3,state,headingOfTravel(actor,local.heading),{...braking,lost:true,crashTable:3})}`;
+    } else if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{...braking,...(towingTrailer?{crashTable:3}:isTruckBody(actor.system.design.body)?{crashTable:TRUCK_BRAKING_CRASH_TABLE}:{})})}`;
     else await actor.update(changed);
     if(towingTrailer)await towingTrailer.update({"system.speed":speed.speed});
     await refreshHandlingEquipment(actor);
     const rigWear=overbraked.overbraked?overbraked.tireDamage:speed.directCrash&&towingTrailer?speed.tireDamage:null;
-    const wear=heliFlying?[]:rigWear
+    const wear=heliFlying||isWaterBody(sailingBody(actor.system))?[]:rigWear
       ?[...await damageTires(actor,rigWear,{now:true}),...await damageTires(towingTrailer,rigWear,{now:true})]
       :speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl")?await damageTires(actor,speed.tireDamage,{now:true}):[];
     // A crash caused by the speed change starts in this phase (p. 8); a vehicle that no longer moves in it waits for one where it does.
@@ -5422,14 +5438,15 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     catch(error){clearPreview();throw amendError(error,text=>`${actor.name}: the move is saved (movement spent and counter moved), but the encounter's record of it was not: ${text.replace(/\.$/,"")}. Do not repeat the move: the GM checks this phase and the road effects along the move first.`,"the encounter save failed (the GM has the reason)");}
     clearPreview();
     const blindNote=ownInputReadSet.expected.driverBlinded&&payload.kind!=="straight"?"blinded driver, maneuver at +D3; ":"";
+    let lostAfloat=false;
     const chuteCrash=payload.kind!=="straight"&&openChute(actor.items.contents);
-    const control=effectiveDifficulty||chuteCrash?`${blindNote}${heliAirborne?await heliResolveManeuver(actor,effectiveDifficulty,state,{driver:vehicleDriver(actor,state),roll,designFor,faultedPerformance}):await applyControl(actor,effectiveDifficulty,1,state,travelling,{road:false,forceCrash:chuteCrash?"chute":false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload,edition(state))})}`:"";
+    const control=effectiveDifficulty||chuteCrash?`${blindNote}${heliAirborne?await heliResolveManeuver(actor,effectiveDifficulty,state,{driver:vehicleDriver(actor,state),roll,designFor,faultedPerformance}):await applyControl(actor,effectiveDifficulty,1,state,travelling,{road:false,onLoss:()=>{lostAfloat=isWaterBody(sailingBody(actor.system));},forceCrash:chuteCrash?"chute":false,crashModifier:special?.crashModifier??0,surface:ground?.surface??null,flip:flipsEndOverEnd(skid?{kind:"bend",angle:Math.min(90,Math.abs(skid.angle))}:payload,edition(state))})}`:"";
     // A move that reached a fixed obstacle on the ground: the game resolves the crash (issue #22). The maneuver's own
     // control roll comes first, at the speed and heading of the maneuver. A vehicle that lost control in it, or on
     // the way, still has the crash resolved; it is only not turned along the face.
     let struck=null;
     if(!airborne&&zoneOutcome.obstacle&&!(travel&&!travel.ground)) {
-      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user,null,JSON.stringify(actor.system.turnState?.crash??null)!==crashAtMove);
+      const crash=struck=await strikeObstacle(actor,token,travel?.ground??path,zoneOutcome,state,user,null,lostAfloat||JSON.stringify(actor.system.turnState?.crash??null)!==crashAtMove);
       obstacleReport(road,actor,zoneOutcome,crash);
       // A wall stopped the original pass over the path before the drop.
       // Only a breakthrough that actually reached the lip resumes flight.
@@ -5678,10 +5695,10 @@ async function updateTires(actor,changed,state,heading,options) {
         if(stepDone(towedBy,progress,"tireCrash")!==undefined){summaries.push(`${towedBy.name}: the trailer tire-loss crash from this hit already applied`);return summaries;}
         onLoss?.();
         const facts=controlFacts(state,undefined),base=progress?stepBase(towedBy,facts):null,seen=base?.seen??facts(towedBy),dice=stepDice(progress,"tireCrash",roll);
-        const {update,crashRoll,crash,saved}=await directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit:options?.inherit!==false,now:options?.now===true});
+        const {update,crashRoll,crash,saved,summary}=await directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit:options?.inherit!==false,now:options?.now===true});
         await dice.save();
         await stepUpdate(towedBy,progress,"tireCrash",{"system.handlingClass":Math.min(towedBy.system.handlingClass,-3),"system.handling":Math.min(towedBy.system.handling,-3),...update},`${towedBy.name}: the trailer tire-loss crash`,undefined,base);
-        summaries.push(`${towedBy.name}: trailer lost all tires on one side (HC -3), Crash Table 3 ${rollReport(crashFormula(state),crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":saved?crash.kind:`${towedBy.system.turnState.crash?.kind??crash.kind} retained over ${crash.kind}`}`);
+        summaries.push(summary ? `${towedBy.name}: trailer tire loss; ${summary}` : `${towedBy.name}: trailer lost all tires on one side (HC -3), Crash Table 3 ${rollReport(crashFormula(state),crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":saved?crash.kind:`${towedBy.system.turnState.crash?.kind??crash.kind} retained over ${crash.kind}`}`);
         summaries.push(...await applyTable3Detach(towedBy,crash,state,{reason:"Crash Table 3 trailer tire loss",heading:seen.heading,now:options?.now===true}));
       } else for(const hazard of trailerEvents.hazards) {
         summaries.push(`${towedBy.name} (trailer tire loss): ${await controlOnce(towedBy,progress,`tireHazard-${hazard.corner}`,"this trailer tire-loss hazard",()=>applyControl(towedBy,hazard.difficulty,2,state,heading,{crashTable:3,at:options?.at??null,onLoss,inherit:options?.inherit!==false,now:options?.now===true,progress,step:`tireHazard-${hazard.corner}`}))}`);
@@ -5701,10 +5718,10 @@ async function updateTires(actor,changed,state,heading,options) {
   if(state.active&&state.participants.includes(actor.uuid)&&result.forcedCrash) {
     if(stepDone(actor,progress,"tireCrash")!==undefined){summaries.push(`${actor.name}: the wheel-loss crash from this hit already applied`);return summaries;}
     onLoss?.();
-    const facts=controlFacts(state,heading),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor),dice=stepDice(progress,"tireCrash",roll),{update,crashRoll,crash}=await wheelLossCrash(seen,state,dice,options?.inherit!==false,options?.now===true);
+    const facts=controlFacts(state,heading),base=progress?stepBase(actor,facts):null,seen=base?.seen??facts(actor),dice=stepDice(progress,"tireCrash",roll),{update,crashRoll,crash,summary}=await wheelLossCrash(seen,state,dice,options?.inherit!==false,options?.now===true);
     await dice.save();
     await stepUpdate(actor,progress,"tireCrash",update,`${actor.name}: the wheel-loss crash`,undefined,base);
-    summaries.push(`${actor.name}: wheel-loss crash ${rollReport(crashFormula(state),crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":actor.system.turnState.crash?.kind??crash.kind}`);
+    summaries.push(summary ? `${actor.name}: wheel loss; ${summary}` : `${actor.name}: wheel-loss crash ${rollReport(crashFormula(state),crashRoll)}, modified ${crash.total}; next movement ${crash.kind==="hitchBreak"?"hitch break":actor.system.turnState.crash?.kind??crash.kind}`);
     summaries.push(...await applyTable3Detach(actor,crash,state,{reason:"Crash Table 3 wheel loss",heading:seen.heading,now:options?.now===true}));
     return summaries;
   }
@@ -5716,8 +5733,9 @@ async function updateTires(actor,changed,state,heading,options) {
 async function wheelLossCrash(seen,state,dice,inherit=true,now=false) {
   return directCrash(seen,state,dice,{difficulty:6,skill:seen.skill,inherit,now});
 }
-// Straight to Crash Table 1 (or Table 3 while towing) without a control die, from facts and dice, without writing.
+// Straight to Crash Table 5 afloat, otherwise Table 1 (or Table 3 while towing) without a control die, from facts and dice, without writing.
 async function directCrash(seen,state,dice,{difficulty,skill,modifier=0,inherit=true,now=false}) {
+  if(seen.naval)return boatCrashOutcome(seen.naval,dice,{speed:seen.speed,difficulty,skill,modifier});
   const crashRoll=await dice(crashFormula(state)),crash=crashResult({cycle:seen.cycle,...edition(state),table:seen.towing?3:1,dice:crashRoll.total,speed:seen.speed,difficulty,skill,modifier:modifier+terrainCrashModifier(seen.conditions,edition(state))});
   if(crash.kind==="hitchBreak")return {update:{...(crash.blocksAutoFire?{"system.turnState.blocksAutoFire":true}:{}),"system.turnState.firePenalty":crash.firePenalty},crashRoll,crash,saved:null};
   if(seen.crash&&crash.total<seen.crash.total)return {update:{},crashRoll,crash,saved:null};
@@ -8256,6 +8274,8 @@ export function collisionPreview(actor,{tokenUuid,targetUuid,...selection}={}) {
 // The optional concussion roll for one vehicle's people, from how much its speed changed.
 const ramConcussionFor=async(vehicle,change,state)=>({...await rollRamConcussion({state,vehicle,people:occupants(vehicle,state),driverId:controllerId(vehicle.system),sidecarRider:sidecarRiderId(vehicle),change,phase:state.phase,roll}),state});
 const collisionFinalSpeed=(speed,result)=>(Math.sign(speed||1)*result)||0;
+// A collision may stop the craft or leave it slower than swamping alone.
+const afterSwamping=(planned,saved)=>(Math.sign(planned)*Math.min(Math.abs(planned),Math.abs(saved)))||0;
 function movementReport(a,b,mover,type,result,over,simultaneous,override=null) {
   const {finish,push}=override??impactMovement(type,result,mover,over);
   const who=mover==="A"?a:b;
@@ -8543,9 +8563,8 @@ async function collide(actor,payload,state,user) {
   const preparedA=over==="A"||shots.length?null:await prepareVehicleDamage(actor,hitA,state);
   const preparedB=over==="B"||shots.length?null:await prepareVehicleDamage(target.actor,hitB,state);
   if(!shots.length)for(const hit of shareHits)await prepareVehicleDamage(flat,hit,state);
-  // Final speeds keep each vehicle's direction sign; computed once for the
-  // update and for any recovery report.
-  const finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
+  // Keep the direction sign for both the update and any recovery report.
+  let finalSpeedA=collisionFinalSpeed(actor.system.speed,result.speedA),finalSpeedB=collisionFinalSpeed(target.actor.system.speed,result.speedB);
   // Final pre-write validation boundary for accepted boundary decisions (UX6-B3):
   // revalidate encounter, phase, ordered token identities, defender authority,
   // current boundary geometry, and revision after async rolls, immediately before
@@ -8592,8 +8611,18 @@ async function collide(actor,payload,state,user) {
     else await damageVehicle(target.actor,hitB,state,preparedB);
     await applyRamConcussion(stunA);await applyRamConcussion(stunB);
     const swipe=selected.type==="sideswipe";
-    if(!(massive.applies&&result.hazardA===0))await applyControl(actor,result.hazardA,2,state,headingA,{token:source,fishtailDirection:swipe?awayFrom(sideA):null});
-    if(!(massive.applies&&result.hazardB===0))await applyControl(target.actor,result.hazardB,2,state,headingB,{token:target,fishtailDirection:swipe?awayFrom(sideB):null});
+    const controlSpeed=async(vehicle,hazard,heading,token,side,planned)=>{
+      if(massive.applies&&hazard===0)return planned;
+      let speed=planned;
+      await applyControl(vehicle,hazard,2,state,heading,{token,fishtailDirection:swipe?awayFrom(side):null,
+        onBoatCrash:({update,summary})=>{
+          if(update["system.speed"]!==vehicle.system.speed)speed=afterSwamping(planned,update["system.speed"]);
+          flightReports.push(` ${vehicle.name}: ${summary}`);
+        }});
+      return speed;
+    };
+    finalSpeedA=await controlSpeed(actor,result.hazardA,headingA,source,sideA,finalSpeedA);
+    finalSpeedB=await controlSpeed(target.actor,result.hazardB,headingB,target,sideB,finalSpeedB);
     for(const [vehicle,speed,role,counter,shape] of [[actor,finalSpeedA,"A",source,sourceShape],[target.actor,finalSpeedB,"B",target,targetShape]]){
       const drop=collisionDrop(vehicle,counter,shape.scale,state,speed);
       // Foundry can return undefined for an empty diff as well as a
@@ -8950,7 +8979,7 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
   const hit={side:selected.side,amount:result.vehicleDamage,collision:true,cause:"ram"};
   const prepared=await prepareVehicleDamage(actor,hit,state);
   // The skid slowdown has already been saved. Keep the lower of the two speeds.
-  const finalSpeed=(Math.sign(initialSpeed)*Math.min(Math.abs(savedSpeed),result.finalSpeed))||0;
+  let finalSpeed=(Math.sign(initialSpeed)*Math.min(Math.abs(savedSpeed),result.finalSpeed))||0;
   const conflict=`${obstacle.name}, the counter's position, the vehicle's speed, armor or equipment, or the encounter changed while the collision was being resolved, so its roll (${impact}) is discarded: the damage, speed and hazard depend on what changed. No collision effects were applied; resolve the collision again.`;
   // Without the retry: used where a collision record may remain, and the
   // appended record status says whether a repeat is refused.
@@ -9119,16 +9148,32 @@ async function resolveFixedObstacle(actor,payload,state,user,watch,mode,automati
       for(const {_id} of changes)items.find(([id])=>id===_id)[1].dropped=true;
       controls.push("vehicle");exact.vehicle=canonical([system,items]);
     };
-    await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:moving.impactSpeed,onSpill,...(moving.surface?{surface:moving.surface}:{})}),exact);
+    // Authorize exactly the Table 5 speed and any sinking, alongside the
+    // planned spill. The per-write guard still verifies every named field.
+    const onBoatCrash=({update,summary})=>{
+      controls.push("speed");
+      exact.speed=canonical(update["system.speed"]);
+      if(update["system.destroyed"]) {
+        const [system,items]=JSON.parse(exact.vehicle??expected.vehicle);
+        system.destroyed=true;
+        if(!controls.includes("vehicle"))controls.push("vehicle");
+        exact.vehicle=canonical([system,items]);
+      }
+      hazardReport+=" "+summary;
+    };
+    await commit("the control roll",controls,vehicle=>applyControl(vehicle,result.hazard,2,state,travelHeading,{token:source,impactSpeed:moving.impactSpeed,onSpill,onBoatCrash,...(moving.surface?{surface:moving.surface}:{})}),exact);
+    // Neither a sideswipe nor a breakthrough restores speed lost to swamping.
+    const afterControl=JSON.parse(expected.speed);
+    finalSpeed=afterSwamping(finalSpeed,afterControl);
     // A sideswipe keeps its speed but can still knock a vehicle off an edge.
     // A stop records its time, as other stops do, so a full stationary turn is
     // recognised later; it also ends any pending T-stop or bootlegger.
     const stopFields=vehicle=>finalSpeed!==0?{}:{"system.turnState.stopStamp":state.turn*turnLength(state)+state.phase-1,"system.turnState.stoppedTurn":false,...(vehicle.system.turnState?.special?{"system.turnState.special":null,"system.turnState.specialAimBlocked":false}:{})};
     const drop=collisionDrop(actor,source,shape.scale,state,finalSpeed);
     if(drop?.report)moving.dropReport=drop.report;
-    const step=finalSpeed===savedSpeed?"the edge fall was saved":"the final speed was written";
-    if(finalSpeed!==savedSpeed||drop?.record)await commit(step,["speed","handling"],async vehicle=>{
-      const patch=finalSpeed===savedSpeed?{}:{"system.speed":finalSpeed,...stopFields(vehicle)};
+    const step=finalSpeed===afterControl?"the edge fall was saved":"the final speed was written";
+    if(finalSpeed!==afterControl||drop?.record)await commit(step,["speed","handling"],async vehicle=>{
+      const patch=finalSpeed===afterControl?{}:{"system.speed":finalSpeed,...stopFields(vehicle)};
       if(drop?.record){moving.dropReport=await saveCollisionDrop(vehicle,source,drop.record,patch);moving.dropped=true;}
       else await vehicle.update(patch);
     },{speed:canonical(finalSpeed)});

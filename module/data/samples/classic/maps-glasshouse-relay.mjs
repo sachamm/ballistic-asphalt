@@ -81,7 +81,7 @@ export const GLASSHOUSE_RELAY = [
       tacticalNotes: [
         "The cyan outline marks the ceiling over road, from (1600, 1100) to (2400, 1700) in pixels. Flank through the north or south aisle to fire down the gap between the tanks. Foliage inside the tanks adds no separate terrain.",
         "After movement, select the firing car and use this Foundry script macro with an active GM. Replace WEAPON_ID with the installed direct-fire weapon ID. The driver fires at the center by default.",
-        "const api = game.ballisticAsphalt, s = api.encounter(), t = canvas.tokens.controlled[0].document; await api.requestAction('shootCeiling', t.actor.uuid, {tokenUuid: t.uuid, itemId: 'WEAPON_ID', phase: [s.id, s.turn, s.phase].join(':'), x: 20, y: 14});",
+        "const t = canvas.tokens.controlled[0]?.document; if (!t) { ui.notifications.warn('Select the firing vehicle first.'); return; } const api = game.ballisticAsphalt, s = api.encounter(); await api.requestAction('shootCeiling', t.actor.uuid, {tokenUuid: t.uuid, itemId: 'WEAPON_ID', phase: [s.id, s.turn, s.phase].join(':'), x: 20, y: 14});",
         "Change x and y to target a different tray. Aim in tabletop inches, for example (20, 14) for the middle. The 1-inch square gets +5 to hit. A single hit for at least 5 damage queues 1d6 damage to the top armor of each car overlapping that square. Driving through alone does nothing. The trays stay targetable.",
         "The tanks are 40 DP each. " + repairs + " Adjust the matching native Wall for any breach in the 80 DP gallery wall."
       ]

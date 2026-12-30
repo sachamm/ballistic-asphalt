@@ -16141,6 +16141,10 @@ Pure rules in `module/rules/boats.mjs`, tested in `tests/boats.test.mjs`. Boat W
   deceleration, scraping and grounding checks, ungrounding rolls, salvage fees ($1,000 per 5,000 lb rounded up),
   breach flooding intake (500 lb/space, 1/4, 1/2, 3/4 and sinking thresholds, escape rolls), optional wake hazards,
   five sea states with single-step transitions, and Crash Table 5 (`boatCrashResult`).
+  With the Compendium, use the encounter edition for control checks and the
+  supplement's 2d6 Table 5 for losses on boats, personal watercraft and
+  deployed amphibious hulls (p. 87). This applies with either Classic or
+  Deluxe as the base. The GM places the counter for a fishtail.
 - **Torpedoes and blue-green lasers (pp. 78, 80).** Mini, standard and heavy torpedoes with high-velocity (2x base
   cost, 80 mph), armor-piercing (1.5x base cost, +1/die, no burst), homing (+$350, +20% weight, 24" range, 15 deg/phase)
   and wire-guided (+$200, max 50 mph launch, no air drop) options, plus +25% blue-green underwater laser tuning
