@@ -145,18 +145,14 @@ test("the sheet offers published fittings only to matching hosts",async()=>{
   assert.ok(!heli.has("seaAnchor"));
 });
 
-test("the personal equipment and tripod lists hold every item, by kind and loaded price",async()=>{
-  const p=driver("Walker");Object.assign(p.system,{pedestrian:{prone:false,speed:null},campaign:{log:[],skills:[],skillPoints:[]},...p.system});game.actors.push(p);allowAll();
-  const before=JSON.stringify([PERSONAL_PRESETS,PRESETS]),context=await sheetContext(p);
-  const personal=context.personalPresets.map(entry=>entry.value);
-  assert.deepEqual([...personal].sort(),Object.keys(PERSONAL_PRESETS).sort());
-  assertOrdered(personal,PERSONAL_PRESETS,key=>personalLoadedPrice(PERSONAL_PRESETS[key]));
-  for(const {value,label} of context.personalPresets)assert.ok(label.startsWith(PERSONAL_PRESETS[value].name)&&label.includes(` · $${personalLoadedPrice(PERSONAL_PRESETS[value])}`),label);
+test("the tripod list holds every item, by kind and loaded price",()=>{
+  allowAll();
+  const before=JSON.stringify(PRESETS);
   const tripod=tripodPurchaseContext().tripodPresets;
   assert.deepEqual(tripod.map(entry=>entry.value).sort(),eligibleTripodPresets().sort());
   const shown=Object.fromEntries(tripod.map(({value,label})=>[value,Number(label.match(/ · \$([\d.]+)/)[1])]));
   assertOrdered(tripod.map(entry=>entry.value),PRESETS,key=>shown[key]);
-  assert.equal(JSON.stringify([PERSONAL_PRESETS,PRESETS]),before);
+  assert.equal(JSON.stringify(PRESETS),before);
 });
 
 test("equal kinds and prices fall back to the name, whatever order they came in",()=>{

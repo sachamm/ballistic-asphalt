@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {execute,encounter,phaseKey} from "../module/services/gameplay.mjs";
 import {startEncounterBlocker,nextPhaseBlocker,endEncounterBlocker,participantMovementLeft,GENERIC_ENCOUNTER_REMEDY} from "../module/rules/encounter-readiness.mjs";
-import {gmEncounterControlText,gmEncounterHelpContext,GM_ENCOUNTER_CONTROLS} from "../module/sheets/gm-encounter-availability.mjs";
 import {resetGameplay,driver,vehicle,token,command,gm,owner,scene,saved,setSaved} from "./support/gameplay-fixture.mjs";
 beforeEach(resetGameplay);
 
@@ -17,14 +15,12 @@ function explain(action,user=gm) {
 }
 const send=(action,user=gm)=>execute({action,payload:{phase:phaseKey(encounter())}},user);
 const snapshot=()=>JSON.stringify({saved,actors:game.actors.map(actor=>actor.system)});
-// The explanation's reason must be the service's own refusal, the sheet text
-// must carry it, and the refused command must write nothing.
+// The explanation's reason must be the service's own refusal, and the refused
+// command must write nothing.
 async function sameRefusal(action,{user=gm,remedy=/^$/}={}) {
   const explained=explain(action,user),before=snapshot();
   assert.ok(explained,"an explanation is shown");
   assert.match(explained.remedy,remedy);
-  const text=gmEncounterControlText(action,{user,state:encounter(),...sources()});
-  assert.equal(text,`${GM_ENCOUNTER_CONTROLS[action]} unavailable now: ${[explained.reason,explained.remedy].filter(Boolean).join(" ")}`);
   await assert.rejects(send(action,user),error=>{assert.equal(error.message,explained.reason);return true;});
   assert.equal(snapshot(),before,"the refused command writes nothing");
   return explained;
@@ -35,7 +31,6 @@ async function started(setup=()=>{}) {const actor=car();setup(actor);await comma
 test("a legal start, phase advance and end have no explanation and run",async()=>{
   car();
   assert.equal(explain("start"),null);
-  assert.equal(gmEncounterControlText("start",{user:gm,state:encounter(),...sources()}),"");
   await command("start");
   assert.equal(explain("next"),null);
   assert.equal(explain("end"),null);
@@ -97,47 +92,24 @@ test("End encounter explains: pending phase damage, which the phase advance appl
 });
 test("End encounter explains: an active grenade",async()=>{await started();setSaved({...saved,grenades:[{id:"g"}]});await sameRefusal("end",{remedy:/phases advance/});});
 
-test("a malformed participant record gives no sentence; the service reports its own refusal",async()=>{
+test("a malformed participant record is refused by the service for its own reason",async()=>{
   const actor=await started(actor=>{actor.system.speed=40;});
   actor.system.rules={profile:"unknown"};setSaved({...saved,grenades:[{id:"g"}]});
   assert.ok(explain("next")&&explain("end"),"both commands would otherwise be explained");
   for(const action of ["next","end"]) {
-    assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
     await assert.rejects(send(action),error=>error.message!==explain(action).reason);
   }
 });
-test("a malformed saved encounter profile gives no sentence",async()=>{
+test("a malformed saved encounter profile is refused by the service for its own reason",async()=>{
   setSaved({...saved,rules:"broken"});
   assert.ok(explain("start"),"Start would otherwise be explained");
-  assert.equal(gmEncounterControlText("start",{user:gm,state:encounter(),...sources()}),"");
   await assert.rejects(send("start"),/Invalid saved encounter profile/);
 });
 
-test("the sheet context offers one sentence per offered control, with sheet-unique ids, to the GM only",async()=>{
-  car();
-  assert.deepEqual(gmEncounterHelpContext({sheetId:"s1",user:owner,state:encounter(),...sources()}),{});
-  const idle=gmEncounterHelpContext({sheetId:"s1",user:gm,state:encounter(),...sources()});
-  assert.deepEqual(Object.keys(idle),["start"]);
-  assert.equal(idle.start.id,"s1-gm-start-help");
-  await command("start");
-  const active=gmEncounterHelpContext({sheetId:"s2",user:gm,state:encounter(),...sources()});
-  assert.deepEqual(Object.keys(active),["next","end"]);
-  assert.deepEqual([active.next.id,active.end.id],["s2-gm-next-help","s2-gm-end-help"]);
-});
 test("the blockers do not change the records they read",async()=>{
   await started(actor=>{actor.system.speed=40;});setSaved({...saved,grenades:[{id:"g"}]});
   const before=snapshot();for(const action of ["start","next","end"])explain(action);
   assert.equal(snapshot(),before);
-});
-
-test("the character sheet's encounter panel links each GM control to its sentence",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const action of ["start","next","end"]) {
-    const wired=template.split(`data-action="${action}"{{#if gmEncounterHelp.${action}.text}} aria-describedby="{{gmEncounterHelp.${action}.id}}"{{/if}}>`).length-1;
-    assert.equal(wired,1,`${action} is wired on the character panel; a vehicle's is in the Tactical Bar`);
-  }
-  // The sentences follow the buttons, so toggling one never moves a button.
-  assert.equal(template.split(`End encounter</button>{{/unless}}</div>{{#each gmEncounterHelp}}<p id="{{id}}" class="ba-action-unavailable" data-gm-encounter-unavailable="{{@key}}"{{#unless text}} hidden{{/unless}}>{{text}}</p>{{/each}}{{/if}}`).length-1,1);
 });
 
 test("Resolve damage & next phase explains: a pedestrian with steps left, naming its own remedy",async()=>{
@@ -149,23 +121,20 @@ test("Resolve damage & next phase explains: a pedestrian with steps left, naming
   assert.equal(explained.reason,"Walker still has movement to resolve. Finish or decline its remaining steps.");
 });
 
-test("the phase advance's own admission refusals give no sentence: an unsupported timed character",async()=>{
+test("the phase advance's own admission refusals come from the service: an unsupported timed character",async()=>{
   await started(actor=>{actor.system.speed=40;});
   const person=driver("Bystander");person.system.health.value=0;person.system.rules={profile:"unknown"};game.actors.push(person);
-  assert.equal(gmEncounterControlText("next",{user:gm,state:encounter(),...sources()}),"");
   await assert.rejects(send("next"),error=>!/movement to resolve/.test(error.message));
 });
-test("the phase advance's own admission refusals give no sentence: a malformed grenade flight record",async()=>{
+test("the phase advance's own admission refusals come from the service: a malformed grenade flight record",async()=>{
   await started(actor=>{actor.system.speed=40;});setSaved({...saved,grenades:[{id:"g",flightCounters:"bad"}]});
-  assert.equal(gmEncounterControlText("next",{user:gm,state:encounter(),...sources()}),"");
   await assert.rejects(send("next"),error=>!/movement to resolve/.test(error.message));
 });
-test("an unsupported crew member of a participant gives no sentence",async()=>{
+test("an unsupported crew member of a participant is refused for its own reason",async()=>{
   const actor=await started(actor=>{actor.system.speed=40;});
   game.actors.get(actor.system.crew[0].actorId).system.rules={profile:"unknown"};setSaved({...saved,grenades:[{id:"g"}]});
   assert.ok(explain("next")&&explain("end"),"both commands would otherwise be explained");
   for(const action of ["next","end"]) {
-    assert.equal(gmEncounterControlText(action,{user:gm,state:encounter(),...sources()}),"");
     await assert.rejects(send(action),error=>error.message!==explain(action).reason);
   }
 });
@@ -179,7 +148,6 @@ test("waiving a vehicle's remaining movement clears the phase-advance explanatio
 test("Start has no explanation when only a pedestrian stands on the viewed scene, and starts",async()=>{
   canvas.scene=scene;const person=driver("Walker");game.actors.push(person);token(person,0,0,0);
   assert.equal(explain("start"),null);
-  assert.equal(gmEncounterControlText("start",{user:gm,state:encounter(),...sources()}),"");
   await command("start");
   assert.deepEqual(encounter().participants,[person.uuid]);
 });

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The search boxes above the personal equipment, tripod weapon and skill lists. Each narrows the choices its list was
+// The search boxes above the tripod weapon and skill lists. Each narrows the choices its list was
 // drawn with, by name or by the other terms the catalogue answers to, so the list itself still decides what is on offer.
 import {PRESETS} from "../data/equipment.mjs";
-import {PERSONAL_PRESETS} from "../data/personal-equipment.mjs";
-import {personalTerms,skillTerms,vehicleTerms} from "../data/also-called.mjs";
+import {skillTerms,vehicleTerms} from "../data/also-called.mjs";
 import {SKILLS} from "../rules/characters.mjs";
 import {buyListSearch} from "../rules/buy-list.mjs";
 import {bindEquipmentKeys} from "./design-totals.mjs";
@@ -11,8 +10,7 @@ import {bindEquipmentKeys} from "./design-totals.mjs";
 const SKILL_ENTRIES=Object.freeze(Object.fromEntries(Object.entries(SKILLS).map(([key,name])=>[key,Object.freeze({name,system:Object.freeze({})})])));
 
 export const BUY_LIST_SEARCHES=Object.freeze([
-  {search:"personalSearch",list:"personalPreset",actions:["setupPersonal","buyPersonal"],catalogue:PERSONAL_PRESETS,termsOf:personalTerms,noun:"equipment choice"},
-  {search:"tripodSearch",list:"tripodPreset",actions:["setupTripod","buyTripod"],catalogue:PRESETS,termsOf:vehicleTerms,noun:"equipment choice"},
+  {search:"tripodSearch",list:"tripodPreset",actions:["setupTripod"],catalogue:PRESETS,termsOf:vehicleTerms,noun:"equipment choice"},
   {search:"skillSearch",list:"characterSkill",actions:["skillCheck","improveSkill","skillContest"],catalogue:SKILL_ENTRIES,termsOf:skillTerms,noun:"skill"}
 ]);
 

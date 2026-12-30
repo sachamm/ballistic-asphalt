@@ -855,10 +855,12 @@ human/AT check was done.
 
 ## GM encounter-control explanations
 
-The vehicle sheet's copies of these buttons moved to the Tactical Bar (#951); the
-character sheet keeps its own until Slice 2 of the redesign.
+These buttons are in the Tactical Bar now. The vehicle sheet's copies went in
+#951 and the character sheet's, with `gm-encounter-availability.mjs`, in #964.
+The rest of this section records the check of those sheet controls; the rules
+module and the service comparison are still in use.
 
-For the GM, the character and vehicle sheets explain a refused **Start scene
+For the GM, the character and vehicle sheets explained a refused **Start scene
 encounter**, **Resolve damage & next phase** or **End encounter** before the
 command is sent. The sentence below the buttons gives the service's own
 refusal, and the button's `aria-describedby` points at it. Ready controls get
@@ -882,7 +884,7 @@ no extra text and the buttons stay enabled.
 
 `module/rules/encounter-readiness.mjs` runs the checks `startEncounter`,
 `advancePhase` and the end-encounter branch make before any roll or write, in
-the same order. `module/sheets/gm-encounter-availability.mjs` mirrors the
+the same order. `module/sheets/gm-encounter-availability.mjs` mirrored the
 dispatcher's record admission (the saved encounter profile, each participant's
 rules records and, for the phase advance, the supported-record and grenade
 flight checks); any refusal there produces no sentence and is left to the
@@ -895,13 +897,11 @@ a stale phase and a non-boolean choice, which the checkbox cannot send.
 
 `tests/encounter-readiness.test.mjs` sends the real `start`, `next` and `end`
 commands through the gameplay fixture for each explained state. It asserts
-that the refusal message equals the explanation's reason, that the sheet text
-carries it, and that the refused command changes neither the encounter nor any
-actor. It also checks the check order, destroyed participants, that the phase
-advance clears pending damage and a waiver clears owed movement, silence on
-malformed participant, crew, timed-character and grenade-flight records,
-GM-only context
-with sheet-unique ids, and the template wiring on both panels. No live Foundry
+that the refusal message equals the explanation's reason and that the refused
+command changes neither the encounter nor any actor. It also checks the check
+order, destroyed participants, that the phase advance clears pending damage and a waiver clears owed movement, and that
+malformed participant, crew, timed-character and grenade-flight records are
+refused by the service for some other reason than the explained one. No live Foundry
 render, screen-reader announcement or human/AT check was done.
 
 ## Fire linked group explanations
@@ -1554,20 +1554,19 @@ Automated: `tests/tripod-controls.test.mjs` compares every explanation with
 the service's own refusal for the same state, and the rendered check measures
 both rows.
 
-Between encounters a character sheet also offers, under Personal loadout:
+Between encounters the Driver Hub also offers, under Personal Gear:
 
 - **Tripod weapon** (each eligible vehicle weapon the world's publications
   allow, with its bulk and loaded price) and **Tripod gunshield armor**, with
-  **Add tripod during setup** and **Buy loaded tripod**. A tripod is added
-  carried.
-- On a tripod weapon's row, **Add magazine during setup** and **Buy loaded
-  magazine**, for weapons that take one.
+  **Add tripod during setup**. A tripod is added carried.
+- On a tripod weapon's row, **Add magazine during setup**, for weapons that
+  take one.
 
-These four send `setupTripod`, `buyTripod`, `setupTripodMagazine` and
-`buyTripodMagazine`, which had no control before. The listed price is the
-amount the service charges; a test compares them.
+These send `setupTripod` and `setupTripodMagazine`. The Hub sells nothing:
+`buyTripod` and `buyTripodMagazine` remain services with no control. The listed
+price is the amount they charge; a test compares them.
 
-A battery for a powered tripod weapon is in the **Personal equipment** list in a
+A battery for a powered tripod weapon is in the **Equipment Catalogue** in a
 world that allows the 2035 Catalog. Its row shows its charge and position and has
 **Deploy tripod battery** or **Pick up tripod battery** and, for the GM,
 **Record GM recharge**. A battery cannot be chosen by hand when firing: a

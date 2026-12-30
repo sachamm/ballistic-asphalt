@@ -211,10 +211,7 @@ function assertPointerParity(file, source) {
   const listeners = pointerListeners(source).map(({method, target, event, handler}) =>
     [method, target, event, handler?.startsWith("event=>{") ? "inline" : handler]);
   const expected = [];
-  if (file === "sheets/record-sheet.mjs") {
-    assert.match(source, /button\?\.addEventListener\("focus",refresh,options\)/);
-    expected.push(["addEventListener", "button?", "pointerenter", "refresh"]);
-  } else if (file === "sheets/equipment-catalogue.mjs") {
+  if (file === "sheets/equipment-catalogue.mjs") {
     assert.match(source, /on\("focusin",event=>this\.#preview\(event.target\)\)/);
     expected.push(["on", "", "pointerover", "event=>this.#preview(event.target)"],
       ["on", "", "pointerleave", "()=>this.#hidePreview()"]);

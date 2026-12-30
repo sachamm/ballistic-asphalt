@@ -44,9 +44,8 @@ Hooks.once("init", () => {
   Object.assign(CONFIG.Item.dataModels, { weapon: WeaponData, component: ComponentData });
 
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, BallisticActorSheet, {
-    types: ["vehicle", "driver"], makeDefault: true, label: "BA.Sheet"
+    types: ["vehicle"], makeDefault: true, label: "BA.Sheet"
   });
-  // The record sheet stays available for Drivers until the Hub has replaced it everywhere (#964).
   foundry.documents.collections.Actors.registerSheet(SYSTEM_ID, DriverHubSheet, {
     types: ["driver"], makeDefault: true, label: "BA.Hub.Title"
   });

@@ -9,6 +9,7 @@ import {confirmedKills} from "../module/rules/fight-record.mjs";
 import {fightReports,currentReport} from "../module/services/fight-awards.mjs";
 import {fightAwardsView} from "../module/sheets/fight-awards-view.mjs";
 import {execute} from "../module/services/gameplay.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 const by=(vehicle,person)=>({vehicle,person,skill:"gunnery",hand:false});
@@ -130,7 +131,7 @@ test("every field the window reads is in its template, and the sheet offers the 
   const template=readFileSync(new URL("../templates/fight-awards.hbs",import.meta.url),"utf8"),sheet=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
   for(const name of ["kind","seen","chance","fight","vehicle.{{index}}.side","vehicle.{{index}}.result","vehicle.{{index}}.by","person.{{index}}.side","person.{{index}}.fate","person.{{index}}.result","person.{{index}}.by","keep.{{../index}}.{{ref}}","judged.{{../index}}.{{key}}","table.{{index}}","adjust.{{index}}.prestige","adjust.{{index}}.general","adjust.{{index}}.specific","adjust.{{index}}.skill"])assert.ok(template.includes(`name="${name}"`),name);
   assert.match(template,/data-fight-error role="alert"/);assert.doesNotMatch(template,/style=/);
-  assert.equal(sheet.split('data-action="fightAwards"').length,3);assert.match(sheet,/<option value="kills">/);
+  assert.equal(sheet.split('data-action="fightAwards"').length,2);assert.match(driverTemplates(),/<option value="kills">/);
 });
 
 async function finishedDuel({arena=false}={}) {
