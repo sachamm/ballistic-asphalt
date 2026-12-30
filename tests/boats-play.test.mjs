@@ -348,3 +348,24 @@ test("a severe afloat hazard can destroy the craft without queuing a road crash"
   assert.equal(craft.system.destroyed, true);
   assert.equal(craft.system.turnState.crash ?? null, null);
 });
+
+test("manual Table 5 uses speed magnitude in reverse and keeps the direction after swamping", async () => {
+  const {craft} = await makeBoat();
+  await command("start", craft);
+  craft.system.speed = -20;
+  const report = await command("boatCrash", craft, {difficulty: 3});
+  assert.match(report, /Crash Table 5.*total 4,.*minorSwamping/);
+  assert.equal(craft.system.speed, -10);
+});
+
+test("swamping to a stop saves the braking phase and the new flooding together", async () => {
+  const {craft} = await makeBoat("Breakwater", {speed: 40});
+  await command("start", craft);
+  craft.system.handling = -6;
+  const report = await command("speed", craft, {speed: 10});
+  assert.match(report, /Crash Table 5.*majorSwamping/);
+  assert.equal(craft.system.speed, 0);
+  assert.equal(craft.system.turnState.boat.waterSpaces, 3);
+  assert.equal(craft.system.turnState.stopStamp, 5);
+  assert.equal(craft.system.turnState.crash ?? null, null);
+});

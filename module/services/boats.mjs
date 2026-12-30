@@ -159,7 +159,7 @@ export async function boatCrashOutcome(facts, roll, {difficulty, skill, modifier
   const {boat, body, seaState, currentSpeed, totalSpaces, spoiler, weightedKeel} = facts;
   const crashRoll = await roll("2d6");
   const result = boatCrashResult({
-    dice: crashRoll.total, speed: rollSpeed, difficulty, skill, seaState, body, spoiler, weightedKeel, modifier
+    dice: crashRoll.total, speed: Math.abs(rollSpeed), difficulty, skill, seaState, body, spoiler, weightedKeel, modifier
   });
   const next = {...boat};
   const movingSpeed = brakingSpeed ?? currentSpeed;

@@ -2575,12 +2575,12 @@ async function applyControl(actor, difficulty, table, state, travelHeading, {imp
   if(also) {
     const more=also(),items=[...(update.items??[]),...(more.items??[])];
     // Table 5 has already reduced the new braking speed in this same write.
-    const navalSpeed=braking&&seen.naval?update["system.speed"]:undefined;
-    Object.assign(update,more,items.length?{items}:{});
-    if(navalSpeed!==undefined) {
-      update["system.speed"]=navalSpeed;
-      if(navalSpeed===0)update["system.turnState.stopStamp"]=state.turn*turnLength(state)+state.phase-1;
-    }
+    const navalCrash=braking&&seen.naval&&Object.hasOwn(update,"system.turnState.boat");
+    if(navalCrash) {
+      Object.assign(update,{...more,...update});
+      if(update["system.speed"]===0)update["system.turnState.stopStamp"]=state.turn*turnLength(state)+state.phase-1;
+    } else Object.assign(update,more);
+    if(items.length)update.items=items;
   }
   await stepUpdate(actor,progress,step,update,`${actor.name}: the control check`,undefined,base);
   const rigSpill=!braking&&!aloft&&difficulty>=SEMI_FLATBED_SPILL_DIFFICULTY?await coupledFlatbedSpillCheck(actor,difficulty,roll,{designFor,insideCargo,cargoSpacesOf,itemChange,refreshPerformance:refreshInstalledPerformance}):"";
