@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
@@ -244,11 +245,12 @@ test("Dusthound has tool storage and the Wedge is the only light design with a l
   }
 });
 
-test("all 24 brochure JPEG illustrations exist on disk at exact 768x512 dimensions", () => {
+test("all 24 brochure JPEG illustrations are 768x512 and match their provenance hashes", () => {
+  const sources = fs.readFileSync(path.join(root, "assets/SOURCES.md"), "utf8").split(/\r?\n/);
   for (const vehicle of DELUXE_LIGHT_VEHICLES) {
-    const expectedPath = `systems/ballistic-asphalt/assets/samples/deluxe/vehicles/${vehicle.key}.jpg`;
-    assert.equal(vehicle.image, expectedPath, `${vehicle.key} image path mismatch`);
-    const diskPath = path.join(root, "assets/samples/deluxe/vehicles", `${vehicle.key}.jpg`);
+    const file = `assets/samples/deluxe/vehicles/${vehicle.key}.jpg`;
+    assert.equal(vehicle.image, `systems/ballistic-asphalt/${file}`, `${vehicle.key} image path mismatch`);
+    const diskPath = path.join(root, file);
     assert(fs.existsSync(diskPath), `missing vehicle illustration: ${diskPath}`);
     const bytes = fs.readFileSync(diskPath);
     assert(bytes.length >= 8000 && bytes.length <= 250000, `${vehicle.key} JPEG size ${bytes.length} out of bounds`);
@@ -256,6 +258,10 @@ test("all 24 brochure JPEG illustrations exist on disk at exact 768x512 dimensio
     assert.equal(bytes[1], 0xd8, `${vehicle.key} missing JPEG SOI byte 1`);
     const dims = readJpegDimensions(bytes);
     assert.deepEqual(dims, { width: 768, height: 512 }, `${vehicle.key} expected 768x512, got ${JSON.stringify(dims)}`);
+    const rows = sources.filter(line => line.includes(file));
+    assert.equal(rows.length, 1, file);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    assert.equal(rows[0].split("|").at(-2).trim(), "`" + hash + "`", file);
   }
 });
 
