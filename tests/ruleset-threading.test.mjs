@@ -124,6 +124,11 @@ test("damage wording is true of each edition and Classic's is unchanged",()=>{
 
 // At 35 mph the short phase falls due in phase 8; phase 2 is the first that moves.
 const ODD={phase:2};
+test("no sheet template writes a turn's phases as a fixed number",()=>{
+  for(const name of ["record-sheet","driver-hub-gear","driver-hub-health","tactical-bar"])
+    assert.doesNotMatch(readFileSync(new URL(`../templates/${name}.hbs`,import.meta.url),"utf8"),/\b(five|ten|fifteen|5|10|15)[ -]phases?\b/i,name);
+});
+
 // --- Movement ---------------------------------------------------------------------------------------------------------
 test("Deluxe names a maneuver by its set amount, and Classic keeps its free ones",()=>{
   assert.deepEqual(deluxeStep("bend",{angle:-90}),{key:"angle",kind:"tightBend",value:-90});

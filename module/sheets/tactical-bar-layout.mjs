@@ -24,7 +24,7 @@ export const DOCK_FOCUS_COLLAPSE_SELECTORS=Object.freeze([
 ]);
 
 const ROW1_FOLDABLES=Object.freeze([
-  // For the five pips of a Classic turn; the ten of a Deluxe turn take a rem more for each.
+  // For the five pips of a Classic turn; the ten of a Deluxe turn take 1.25 rem more for each.
   Object.freeze({id:"phasePips",rem:5}),
   Object.freeze({id:"wireframe",rem:5.5}),
   Object.freeze({id:"statusChip",rem:7.375})
