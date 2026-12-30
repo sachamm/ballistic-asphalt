@@ -795,6 +795,12 @@ test("a map draft stays with the counter and encounter it was made for, even mid
   assert.deepEqual(sent.slice(2), [["barSelectMoveSlot","Actor.b"]]);
 });
 
+test("a hidden bar without its first row still has a place to compare (#980)", t => {
+  const {app} = fixture(t);
+  assert.equal(app._mapPlace({}, {hidden:true}), app._mapPlace({state:null}, {hidden:true,row1:{}}));
+  assert.notEqual(app._mapPlace({}, {hidden:true}), app._mapPlace({}, {row1:{actorUuid:"Actor.a"}}));
+});
+
 test("the side view is put away from its own button and comes back when the ground changes (#980)", async t => {
   const {app,live,button,doc} = fixture(t);
   const ramp = {id:"r",kind:"ramp",from:1,to:2,angle:30};

@@ -360,7 +360,7 @@ export function createTacticalBarClass(Base) {
 
     // The counter and encounter a handle on the map was drawn for.
     _mapPlace(input, {row1}) {
-      return JSON.stringify([row1.actorUuid, row1.tokenUuid, input.state?.id]);
+      return JSON.stringify([row1?.actorUuid, row1?.tokenUuid, input.state?.id]);
     }
 
     // A handle on the map drafts through the same commands as the Move tray's own controls. It commits nothing.

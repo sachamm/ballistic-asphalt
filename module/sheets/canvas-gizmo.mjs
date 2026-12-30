@@ -8,7 +8,7 @@
 // chevron for the armed maneuver (T2), or a passive label (T3). Two thresholds per step keep it from flickering.
 import {counterCorners,normalizeAngle} from "../rules/geometry.mjs";
 import {hoverHeading,sailingBody} from "../rules/amphibious.mjs";
-import {ordinaryMoveEnd} from "../rules/move-plan.mjs";
+import {movesAfloat,ordinaryMoveEnd} from "../rules/move-plan.mjs";
 import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {projectParticipantMovement} from "../rules/movement-obligations.mjs";
 import {PIVOT_LABELS} from "../rules/vehicle-impact.mjs";
@@ -80,7 +80,7 @@ export function canvasGizmoPlan({context,input}={}) {
   const token=input?.actingToken,{tray}=context??{};
   if(!context?.active||context.hidden||!context.showTraySection||!tray||!input.scene?.id||
     ![token?.scale,token?.length,token?.width,token?.pose?.x,token?.pose?.y,token?.pose?.rotation].every(Number.isFinite))return null;
-  const {gizmo={}}=input,vehicle=input.actor?.type==="vehicle",firing=tray.isFire||tray.isOnFoot;
+  const gizmo=input.gizmo??{},vehicle=input.actor?.type==="vehicle",firing=tray.isFire||tray.isOnFoot;
   if(!(tray.isMove&&vehicle)&&!firing&&!tray.isCollision)return null;
   const {x,y,rotation}=token.pose;
   const plan={sceneId:input.scene.id,tokenUuid:token.uuid,scale:token.scale,pose:{x,y,rotation},length:token.length,width:token.width,
@@ -93,7 +93,7 @@ export function canvasGizmoPlan({context,input}={}) {
     const {system}=input.actor;
     plan.move={verb:armed?.id??move.selectedSlot,label:armed?.label??"",ready:Boolean(armed?.available),
       distance:move.distance,angle:move.angle,drift:move.drift,skid:move.skid,reverse:Number(system?.speed)<0,
-      sailing:sailingBody(system)==="dinghy"&&!system?.turnState?.heli?.airborne,vectorHeading:hoverHeading(system),
+      sailing:movesAfloat(sailingBody(system),system?.turnState?.heli),vectorHeading:hoverHeading(system),
       maxDistance:remaining>=DISTANCE_STEP?remaining:1,deluxe:isDeluxeRuleset(input.state?.rules?.ruleset),
       straight:open("straight"),bend:open("bend"),
       skids:move.allowsAttachedSkid?move.skidOptions.map(option=>option.value):[],previewed:Boolean(input.preview?.ok)};
@@ -240,7 +240,7 @@ export class CanvasGizmo {
   #remove() {
     // A canvas teardown may already have destroyed the container with its layer.
     if(!destroyed(this.root))this.root.destroy({children:true});
-    this.root=this.passive=this.drag=this.pill=null;
+    this.root=this.passive=this.drag=null;
     this.handles=[];
     this.key=null;
   }
@@ -409,8 +409,10 @@ export class CanvasGizmo {
 
   #end(event) {
     const {gesture}=this;
-    if(!gesture||event.pointerId!==gesture.pointerId||(event.button??0)!==0)return;
+    if(!gesture||event.pointerId!==gesture.pointerId)return;
     event.stopPropagation();
+    // A mouse reports only the last button let go. Another one was pressed during the drag, so it is given up.
+    if((event.button??0)!==0)return this.cancel();
     const draft=gesture.draft??gizmoDraft(this.plan,gesture.handle),{onChange}=gesture;
     this.#release();
     this.render();

@@ -613,6 +613,13 @@ test("a push shows where each choice of pivot would leave the struck vehicle (#9
   const [straight]=pushGhosts;
   assert.ok(straight.pose.y>5.9&&straight.pose.y<6.1,`${straight.pose.y}`);
   assert.ok(pushGhosts.slice(1).some(ghost=>ghost.pose.rotation!==0),JSON.stringify(pushGhosts));
+  // A hovercraft pushes the way it is carried, not the way it faces.
+  enemy.system.design.body="hoverSmall";
+  enemy.system.turnState={hover:{vectorHeading:180}};
+  assert.deepEqual((await get()).pushGhosts,pushGhosts);
+  enemy.system.turnState={hover:{vectorHeading:150}};
+  const [askew]=(await get()).pushGhosts;
+  assert.ok(Math.abs(straight.pose.y-askew.pose.y-.5*(1-Math.cos(Math.PI/6)))<1e-6,`${straight.pose.y} ${askew.pose.y}`);
   target.isVisible=false;
   const unseen=await get();
   assert.equal(unseen.actor.uuid,car.uuid,"without the rammer the bar is still built");

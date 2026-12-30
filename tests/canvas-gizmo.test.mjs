@@ -203,6 +203,32 @@ test("a held handle keeps press and release from the doors and the stage, and gi
   gizmo.clear();
 });
 
+test("a drag with a second mouse button ends when the last one is let go, and drafts nothing (#980)",async()=>{
+  for(const release of ["pointerup","pointerupoutside"]) {
+    const gizmo=layer(),drafts=[],{controls}=canvas;
+    gizmo.show(plan(),{onChange:draft=>drafts.push(draft)});
+    const straight=handle(gizmo,"straight"),area=straight.hitArea;
+    straight.fire("pointerdown",pointer(500,400,{buttons:1}));
+    straight.fire("globalpointermove",pointer(500,350,{buttons:1}));
+    // Pressing the right button and letting go of the left are only moves; the browser reports the last release.
+    straight.fire("globalpointermove",pointer(500,350,{button:2,buttons:3}));
+    straight.fire("globalpointermove",pointer(500,350,{button:0,buttons:2}));
+    assert.ok(gizmo.gesture?.draft);
+    const {scope}=gizmo.gesture;
+    assert.equal(straight.fire(release,pointer(500,350,{button:2,buttons:0,pointerId:2})).stopped,0,"another pointer's");
+    assert.equal(straight.fire(release,pointer(500,350,{button:2,buttons:0})).stopped,1);
+    await null;
+    assert.deepEqual([gizmo.gesture,gizmo.lod.held,scope.disposed,drafts],[null,false,true,[]],release);
+    assert.ok(straight.hitArea===area);
+    assert.ok(controls.children.at(-1)===controls.doors,"the doors are on top again");
+    straight.fire("pointerdown",pointer(500,400));
+    straight.fire("pointerup",pointer(500,400));
+    await null;
+    assert.equal(drafts.length,1,"the next press works");
+    gizmo.clear();
+  }
+});
+
 test("a pointer the browser takes back, a lost window, Escape and a torn-down canvas end a drag without a draft",()=>{
   const gizmo=layer(),drafts=[];
   const start=()=>{
@@ -338,6 +364,7 @@ test("a plan is made only for an open tray that has something to show on the map
   const moving=canvasGizmoPlan({context:context({isMove:true}),input});
   assert.deepEqual([moving.move.straight,moving.move.bend,moving.move.skids,moving.sightline,moving.ghosts],[true,false,[],null,[]]);
   assert.equal(moving.others.length,1);
+  assert.deepEqual(canvasGizmoPlan({context:context({isMove:true}),input:{...input,gizmo:null}}).others,[],"a counter whose surroundings are unknown");
   assert.deepEqual(canvasGizmoPlan({context:context({isFire:true}),input}).sightline,sightline);
   const pushed=canvasGizmoPlan({context:context({isCollision:true}),input});
   assert.deepEqual([pushed.move,pushed.sightline,pushed.ghosts[0].label],[null,null,"Pushed straight back"]);

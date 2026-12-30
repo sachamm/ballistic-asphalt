@@ -27,7 +27,9 @@ import {isFunnyCar, shellOpen} from "../rules/drag-racing.mjs";
 import {contactKey, readContacts} from "../rules/collision-contact.mjs";
 import {conformToAdvance, pushesAgainst} from "../rules/vehicle-impact.mjs";
 import {validateBoundaryDecision} from "../rules/boundary-collision.mjs";
-import {arcFacing, counterCorners, movementPreview, overlaps} from "../rules/geometry.mjs";
+import {hoverHeading} from "../rules/amphibious.mjs";
+import {ordinaryMoveEnd} from "../rules/move-plan.mjs";
+import {arcFacing, counterCorners, overlaps} from "../rules/geometry.mjs";
 import {counterDimensions, vehicleArc} from "../rules/vehicles.mjs";
 import {contactPlaces, counterLayout, isLongBody, isTruckBody, placeLabel, longCounterOffset, longDefaultPlace, mountLayout} from "../rules/armor-locations.mjs";
 import {counterParts, firingPoint, lineLength} from "../rules/line-of-fire.mjs";
@@ -271,7 +273,7 @@ function pushGhosts({due,row,source,map}) {
   try {
     const pusher=counterShape(rammer),own=counterShape(source);
     if(!pusher||!own)return [];
-    const next=movementPreview(pusher.pose,{kind:"straight",distance:.5,reverse:Number(rammer.actor.system.speed)<0,length:pusher.length,width:pusher.width});
+    const {system}=rammer.actor,next=ordinaryMoveEnd(pusher,{kind:"straight",distance:.5},{reverse:Number(system.speed)<0,vectorHeading:hoverHeading(system)});
     return due.choices.map(pivot=>({pivot,selected:pivot===due.pivot,length:own.length,width:own.width,
       pose:conformToAdvance(pusher,own,[next],struck?row.impact.sideB:row.impact.sideA,pivot).end}));
   } catch{return [];}

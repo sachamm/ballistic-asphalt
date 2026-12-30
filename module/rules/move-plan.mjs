@@ -36,6 +36,8 @@ import {bankAtPoint,BANKED_MANEUVERS} from "./banking.mjs";
 export class MovePlanRejection extends Error {
   constructor(code,message){super(message);this.code=code;}
 }
+/** Whether a body (as sailingBody gives it) moves as a boat: `heli` is its saved flight, if any. */
+export const movesAfloat=(body,heli)=>body==="dinghy"&&!heli?.airborne;
 /**
  * Where an ordinary maneuver ends. A bend afloat turns about the stern, and a hovercraft with a vector heading
  * (`vectorHeading`, for a straight move only) goes that way while it keeps its facing.
@@ -65,7 +67,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
   if(substituteRefusal&&payload.kind!=="straight")throw new Error(substituteRefusal);
   const early=movementOrderRefusal(participants,{speed:Math.abs(speed),onFoot:false,reflexes});if(early)throw new MovePlanRejection(early.code,early.message);
   const poweredFlight=Boolean(local.heli?.airborne);
-  const sailing=body==="dinghy"&&!poweredFlight;
+  const sailing=movesAfloat(body,local.heli);
   if(sailing) {
     const limit=boatManeuverLimit(body,payload.kind,0);
     if(!limit.allowed)throw new MovePlanRejection("boat-maneuver",limit.reason);
@@ -104,7 +106,7 @@ export function planVehicleMove({speed,body,phase,stamp,local,geometry,positionP
       :payload.kind==="eveningOut"?{...payload,kind:"straight"}
       :payload)
     :payload;
-  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid&&!sailing?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):ordinaryMoveEnd(geometry,previewPayload,{reverse:speed<0,sailing,vectorHeading:hoverStraight?local.hover.vectorHeading:null});
+  let continuousPreview=special?specialPreview(geometry.pose,{...special,length:geometry.length,width:geometry.width}):skid&&!(sailing&&previewPayload.kind==="bend")?turnIntoSkidPreview(geometry.pose,{...skid,length:geometry.length,width:geometry.width}):ordinaryMoveEnd(geometry,previewPayload,{reverse:speed<0,sailing,vectorHeading:hoverStraight?local.hover.vectorHeading:null});
   if(sliding)continuousPreview=slideEndpoint(geometry.pose,continuousPreview,sliding);
   const projected=positionProjection?projectTokenPosition(continuousPreview,positionProjection):null;
   const preview=projected?.preview??continuousPreview;
