@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {CONCEALED_ITEM_SHEET,concealmentNotice} from "./item-sheets.mjs";
 import {fixedCraftMount} from "../rules/craft-equipment.mjs";
 import {hullControl} from "../services/amphibious.mjs";
 import {sailingBody} from "../rules/amphibious.mjs";
@@ -95,7 +96,7 @@ import {CAR_TRAILER_SOURCE,HITCH_NAMES,HITCH_RELEASE_NAMES,TRAILERS_OFFERED,TRAI
 import {BIG_RIG_SOURCE,KINGPIN_NAMES,RIGS_OFFERED,SEMI_TRAILER_NAMES,TRACTOR_BODY_NAMES,TRACTOR_GAS_ENGINES,TRACTOR_PLANTS,isBigRigBody,isSemiFlatbed,isSemiTrailer,isSemiVanLike,isSleeperTractor,isTractorBody,semiMaxTurrets,semiTrailerDesignerChoices,semiTrailerWheels,tractorDesignerChoices} from "../rules/big-rigs.mjs";
 import {SEA_STATES,boatDesignerChoices,boatDraft,isBoatHull,isWaterBody,isWatercraftFrame,watercraftDesignerChoices} from "../rules/boats.mjs";
 import {hoverDesignerChoices,isHoverBody} from "../rules/hovercraft.mjs";
-import {applyCraftDesigner,setCraftWheels} from "./craft-designer.mjs";
+import {applyCraftDesigner} from "./craft-designer.mjs";
 import {hoverSheetStatus} from "../services/hovercraft.mjs";
 import {helicopterDesignerChoices,isHelicopterBody} from "../rules/helicopters.mjs";
 import {helicopterSheetStatus,isAirCapable} from "../services/helicopters.mjs";
@@ -130,7 +131,7 @@ import {SURFACES,WEATHER,BANKS,roadConditions} from "../rules/conditions.mjs";
 import {FIRING_WEATHER} from "../rules/shot-conditions.mjs";
 import {installedLights} from "../services/searchlights.mjs";
 import {searchlightStatus} from "../rules/searchlights.mjs";
-import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,weaponPosition,aidPosition,linkedWeapons,equipmentInspector,concealedRamFace,equipmentDisplayName,itemConcealedFrom} from "../rules/equipment.mjs";
+import {ramplateAtContact,AIMING_KINDS,LINK_KINDS,DROPPED_KINDS,STATUS_KINDS,AERO_KINDS,crewPosition,weaponPosition,aidPosition,linkedWeapons,equipmentInspector,concealedRamFace,equipmentDisplayName} from "../rules/equipment.mjs";
 import {INTERIOR_ORDERS,interiorOrder,interiorOrderLabel,interiorOrderOffered} from "../rules/interior-layout.mjs";
 import {burningTires} from "../rules/tire-fire.mjs";
 import {pushesAgainst,PIVOT_LABELS} from "../rules/vehicle-impact.mjs";
@@ -177,6 +178,8 @@ import {NO_SPARE_LOAD,spareForProfile} from "../rules/personal-equipment.mjs";
 import {tripodLauncherItem,tripodLauncherMagazineItem} from "../rules/personal-tripods.mjs";
 import {launcherSpare,personalLauncherClip,personalLauncherSummary,personalLauncherLimits,personalLauncherFireable,personalLauncherNextFuse} from "../rules/personal-grenade-launcher.mjs";
 import {personalCarryLimit} from "../rules/personal-armor.mjs";
+import {RecordFormMixin,recordFormActions} from "./record-form.mjs";
+import {resourceRows,itemGroups,personalItemGroups} from "./item-fields.mjs";
 import {RecordDrafts} from "./record-drafts.mjs";
 import {reflexEvidence} from "./reflex-evidence.mjs";
 import {validateRulesContext} from "../rules/profiles.mjs";
@@ -188,7 +191,7 @@ import {jumpAngleValue} from "./jump-angle.mjs";
 import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
 import {isCatalogFlight} from "../rules/catalog-airborne.mjs";
 import {weaponDeclaration,knownWeapons,PORT_CLASSES,DECLARATION_CLASSES} from "../rules/weapon-declaration.mjs";
-import {WEAPON_CONCEALMENT_NOTICE,weaponConcealedFrom,concealEquipmentRows,concealWheelguardRows,neutralizeDecoyName,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
+import {concealEquipmentRows,concealWheelguardRows,neutralizeDecoyName,weaponsConcealed,seesDecoys} from "./weapon-concealment.mjs";
 import {VEHICLE_REFIT_SHEET,announceLiveText} from "./sheet-lifecycle.mjs";
 import {fundsBalance} from "../rules/funds-ledger.mjs";
 import {repairableArmorTargets} from "../rules/armor-repair.mjs";
@@ -248,33 +251,12 @@ const fundsDisplay=record=>{try{return `$${fundsBalance(record)}`;}catch(error){
 // Whether an obstacle choice offers any obstacle (beyond its empty option).
 const offersObstacle=select=>[...(select?.options??[])].some(option=>option.value);
 
-const RAM_FACE_INSPECTION_NOTICE="Only a close inspection shows how this ram plate is built.";
 // Stable non-localized disclosure key for <details> open-state persistence.
 const detailsStateKey=details=>{const summary=details?.querySelector?.("summary");return summary?.dataset?.focusKey||summary?.getAttribute?.("data-focus-key")||summary?.textContent||"";};
-// Records hidden from this viewer: a ram face (p. 58) or a vehicle weapon (p. 55).
-const concealmentNotice=(item,user)=>itemConcealedFrom(item,user)?RAM_FACE_INSPECTION_NOTICE:weaponConcealedFrom(item,user)?WEAPON_CONCEALMENT_NOTICE:"";
-const resourceRows = path => [
-  [`${path}.value`, "BA.Current", "number", 0, 1],
-  [`${path}.max`, "BA.Maximum", "number", 0, 1]
-];
 // One armor place's fields: plastic current and maximum, metal current and installed.
 const armorRows = (side, field = "armor") => [...resourceRows(`${field}.${side}`),
   [`${field}.${side}.metal`, "Metal current", "number", 0, 1],
   [`${field}.${side}.metalMax`, "Metal installed", "number", 0, 1]];
-const equipmentGroups = [
-  { label: "BA.Construction", rows: [
-    ["weight", "BA.Weight", "number", 0, "any"],
-    ["cost", "BA.Cost", "number", 0, "any"],
-    ["spaces", "BA.Spaces", "number", 0, "any"],
-    ["quantity", "Quantity", "number", 1, 1],
-    ["mount", "Weapon facing / turret (turretBack: a bus's back turret) or drop corner (frontLeft, frontRight, rearLeft, rearRight)", "text"],
-    ["location", "equipment / cargo / frontPlant / rearPlant", "text"],
-    ["kind", "Equipment kind", "text"],
-    ["repairClass", "Repair category (standard, rocket, laser, radio, computer, tire)", "text"],
-    ["capacity", "Capacity / extinguisher threshold", "number", 0, 1]
-  ] },
-  { label: "BA.Durability", rows: resourceRows("durability") }
-];
 // A long vehicle's record lists its ten armor places in place of the six (Compendium 1990 p. 63; issue #28);
 // a ten-wheel truck lists its twelve places (cab + bed, pp. 60-62) plus the open-bed armored box when fitted.
 const TRUCK_GROUP_ORDER=["front","left","right","top","underbody","cabBack","bedFront","leftBack","rightBack","topBack","underbodyBack","rear"];
@@ -336,35 +318,9 @@ const groupsByType = {
     { label: "Body armor", rows: resourceRows("bodyArmor") },
     { label: "Aiming override", rows: [["computer","Manual aiming modifier (no installed aid)","number",0,1]] }
   ],
-  weapon: [
-    ...equipmentGroups,
-    { label: "BA.Weapon", rows: [
-      ["damage", "BA.Damage", "text"], ["toHit","To-hit threshold","number",2,1],
-      ["maxRange","Maximum range (inches)","number",0,"any"],
-      ["ammoCost","Cost per round","number",0,"any"],
-      ["ammoWeight","Weight per round (lb)","number",0,"any"],
-      ["energyCost","Power units per shot","number",0,1],
-      ["shotDraw","Power units drawn with each round","number",0,0.5],
-      ["burstRadius","Override burst radius (inches; 0 = matching profile)","number",0,"any"],
-      ["rockets","Live rockets in disposable pod","number",0,1],
-      ["fireModifier","Ignition modifier","number",0,0.5],
-      ["burnDuration","Ignition duration (turns)","number",0,1],
-      ["fireproofLess","Damage lost against fireproof armor","number",0,1],
-      ["metalLossFrom","Die that costs metal armor a point (0 = usual)","number",0,1],
-      ["link","Linked fire group","text"]
-    ] },
-    { label: "BA.Ammunition", rows: resourceRows("ammunition") }
-  ],
-  component: equipmentGroups
+  ...itemGroups
 };
 
-function personalItemGroups(document) {
-  const data=document.system,armor=data.kind==="personalArmor",suit=data.kind==="personalFireSuit",pack=["personalPowerPack","tripodBattery"].includes(data.kind),uses=["personalExtinguisher","personalGrenade"].includes(data.kind),gear=document.type!=="weapon"&&!["personalClip","personalShell"].includes(data.kind);
-  const resourceLabel=armor?"Body armor":suit?"Fire suit exposure":data.personalBeam?"Internal laser shots":pack?(data.kind==="tripodBattery"?"Battery charge (power units)":"Shared pack charge (300 = full)"):uses?(data.kind==="personalGrenade"?"Unused grenade (1 = available)":"Extinguisher uses"):gear?"Gear condition":"BA.Ammunition";
-  const resourcePath=armor?"durability":data.personalBeam?"personalPower":pack?"power":uses?"charges":gear?"durability":"ammunition";
-  return [{label:"Personal equipment",rows:[["cost",document.type==="weapon"?"Unloaded price":"Equipment price","number",0,"any"],...(data.fullLoad?[]:[["ge","Bulk (GE)","number",0,0.5]]),...(document.type==="weapon"?[["damage","Damage","text"],["toHit","To-hit threshold","number",2,1],["vehicleEffect","Vehicle damage (none / half / full)","text"]]:[])]},
-    ...(!suit&&!uses&&!data.vestArmored&&gear&&STATUS_KINDS.includes(data.kind)?[]:[{label:resourceLabel,rows:suit?[["thermalExposure.turns","Cumulative environmental fire turns","number",0,1]]:resourceRows(resourcePath)}])];
-}
 function personalReloadSpares(items,weapon) {
   return weapon?items.filter(clip=>!clip.system.storedIn&&["personalClip","personalShell"].includes(clip.system.kind)&&spareForProfile(clip.system.personalProfile)===weapon.system.personalProfile&&clip.system.ammunition.value>0):[];
 }
@@ -456,7 +412,7 @@ export function personalEquipmentRows(document,{reloadErrors,id,state=encounter(
 }
 
 function recordSheet(Base) {
-  return class extends HandlebarsApplicationMixin(Base) {
+  return class extends RecordFormMixin(HandlebarsApplicationMixin(Base)) {
     static DEFAULT_OPTIONS = {
       classes: ["ballistic-asphalt", "record-sheet"],
       tag: "form",
@@ -465,31 +421,7 @@ function recordSheet(Base) {
       actions: {
         viewActionReport: function() {return this._openActionReport();},
         goToDesignField(event,target) {goToDesignCause(target);},
-        async retryRecordSave() {
-          if(!this.isEditable||this._rulesSupported===false||this._recordSavePending)return;
-          for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]"))if(!input.matches(":disabled")&&this._recordDrafts?.entries.has(input.name)&&!input.checkValidity()){this._recordInvalidFields??=new Set();this._recordInvalidFields.add(input.name);this._markRecordSaveFailure({});input.reportValidity();return;}
-          try{await this.submit();}catch{/* The save path retains the field-associated recovery notice. */}
-        },
-        async restoreRecordField(event,target) {
-          if(!this.isEditable||this._rulesSupported===false||this._recordSavePending)return;
-          const name=target.dataset.field,input=[...this.element.querySelectorAll("input[name],select[name],textarea[name]")].find(input=>input.name===name);
-          if(!input||input.disabled||input.closest("fieldset[disabled]"))return;
-          const saved=foundry.utils.getProperty(this.document,name);
-          this._recordDrafts?.resolve(name,saved,false);this._recordSaveErrors?.delete(name);this._recordInvalidFields?.delete(name);
-          if(input.type==="checkbox")input.checked=Boolean(saved);else input.value=saved??"";
-          this._recordBaselines?.set(name,saved);this._renderedRecordValues?.set(name,input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value);
-          input.setCustomValidity("");
-          await this.render({force:true});
-        },
-        async resolveRecordDraft(event,target) {
-          const name=target.dataset.field;
-          this._recordDrafts.resolve(name,foundry.utils.getProperty(this.document,name),target.dataset.keep==="true");
-          const input=[...this.element.querySelectorAll("[name]")].find(input=>input.name===name);
-          if(input){input.setCustomValidity("");if(target.dataset.keep!=="true"){const saved=foundry.utils.getProperty(this.document,name);if(input.type==="checkbox")input.checked=saved;else input.value=saved??"";}}
-          const permitted=this._permittedRecordNames();
-          if(!this._recordDrafts.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length)await this.submit();
-          await this.render({force:true});
-        },
+        ...recordFormActions,
         editItem(event, target) {
           const item=this.document.items?.get(target.dataset.itemId);
           const notice=concealmentNotice(item,game.user);if(notice){ui.notifications?.warn(notice);return;}
@@ -986,6 +918,7 @@ function recordSheet(Base) {
     }
 
     async close(options={}) {
+      if(options.concealed||concealmentNotice(this.document,game.user))this._rulesSupported=false;
       this._rememberRecordDrafts();
       // A deleted record has nowhere to save a draft. Trying to would fail and
       // leave the sheet on screen with no way to close it.
@@ -994,9 +927,7 @@ function recordSheet(Base) {
       let deleted=false;
       for(let record=this.document;record&&!deleted;record=record.parent)deleted=Boolean(record.id&&record.collection?.has&&!record.collection.has(record.id));
       if(!deleted&&this.isEditable&&this._rulesSupported!==false) {
-        const permitted=this._permittedRecordNames();
-        if(this._recordDrafts?.changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name)).conflicts.length){this.element.querySelector("[data-record-conflicts] button")?.focus();throw new Error(game.i18n.localize("BA.Drafts.Resolve"));}
-        for(const input of this.element?.querySelectorAll("input[name],select[name],textarea[name]")??[])if(permitted.has(input.name)&&this._recordDrafts?.entries.has(input.name)&&input.checkValidity&&!input.checkValidity()){this._recordInvalidFields??=new Set();this._recordInvalidFields.add(input.name);this._markRecordSaveFailure({});input.reportValidity();throw new Error(game.i18n.localize("BA.Drafts.Invalid"));}
+        this._checkRecordClose();
       }
       this._closing=true;
       this._recordFocus=null;this._recordSelection=null;
@@ -1188,37 +1119,6 @@ function recordSheet(Base) {
       throw Object.assign(new Error(message),{code:"spare-input",itemId:payload.itemId});
     }
 
-    _rememberRecordDrafts() {
-      if(!this.element||!this.isEditable||this._rulesSupported===false)return;
-      this._recordDrafts??=new RecordDrafts();
-      for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
-        // A queued write can resume after core replaces the part but before
-        // _onRender projects local drafts. Raw saved markup is not user intent.
-        if(!this._recordRenderedControls?.has(input)||input.disabled||input.closest("fieldset[disabled]"))continue;
-        const value=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;
-        if(this._renderedRecordValues?.has(input.name)&&(this._recordDrafts.entries.has(input.name)||this._recordDrafts.pending.has(input.name)||!Object.is(value,this._renderedRecordValues.get(input.name))))this._recordDrafts.remember(input.name,value,this._recordBaselines.get(input.name));
-      }
-    }
-
-    _permittedRecordNames(root=this.element) {
-      return new Set(this.isEditable&&this._rulesSupported!==false?[...root?.querySelectorAll("input[name],select[name],textarea[name]")??[]].filter(input=>!input.disabled&&!input.closest("fieldset[disabled]")).map(input=>input.name):[]);
-    }
-
-    _projectRecordInput(input) {
-      const saved=foundry.utils.getProperty(this.document,input.name),draft=this.isEditable&&this._rulesSupported!==false&&!input.disabled&&!input.closest("fieldset[disabled]")?this._recordDrafts.project(input.name,saved):{value:saved,conflict:false};
-      this._recordBaselines.set(input.name,saved);
-      if(input.type==="checkbox")input.checked=Boolean(draft.value);
-      else if(draft.value!==undefined)input.value=draft.value??"";
-      this._renderedRecordValues.set(input.name,input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value);
-      this._recordRenderedControls.add(input);return {saved,draft};
-    }
-
-    _onRecordInput(input) {
-      this._rememberRecordDrafts();this._recordSelection=null;this._recordInvalidFields?.delete(input.name);
-      if(input.dataset.recordSaveInvalid){input.removeAttribute("aria-invalid");delete input.dataset.recordSaveInvalid;}
-      if(this._recordSaveErrors?.has(input.name))this._refreshRecordSaveRecovery();
-    }
-
     async _preRender(context,options) {
       this._rememberControls();this._rememberRecordDrafts();
       return super._preRender(context,options);
@@ -1268,79 +1168,6 @@ function recordSheet(Base) {
         input.setSelectionRange(selection.start,selection.end,selection.direction);
         for(const axis of ["scrollTop","scrollLeft"])if(Number.isFinite(selection[axis]))input[axis]=selection[axis];
       }catch{/* Number/select controls do not expose text selection. */}
-    }
-
-    _processFormData(event,form,formData) {
-      validateRulesContext(this.document.system.rules);
-      this._rememberRecordDrafts();
-      const permitted=this._permittedRecordNames(form),{changes,conflicts}=(this._recordDrafts??=new RecordDrafts()).changes(path=>foundry.utils.getProperty(this.document,path),name=>permitted.has(name));
-      if(conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
-      // Submit only changed, currently permitted form controls. A stale form must
-      // never resubmit untouched fields over a remote document update.
-      return super._processFormData(event,form,{object:Object.fromEntries(Object.entries(changes).filter(([name])=>permitted.has(name)&&Object.hasOwn(formData.object,name)))});
-    }
-
-    _prepareSubmitData(event,form,formData,updateData) {
-      try{return super._prepareSubmitData(event,form,formData,updateData);}
-      catch(error){this._markRecordSaveFailure(error,Object.fromEntries([...this._recordDrafts?.entries??[]].map(([name,draft])=>[name,draft.value])));throw error;}
-    }
-
-    _markRecordSaveFailure(error,attempted={}) {
-      this._recordSaveErrors??=new Set();this._recordInvalidFields??=new Set();
-      for(const name of this._recordDrafts?.entries.keys()??[])this._recordSaveErrors.add(name);
-      // Validation errors expose field paths. Never parse messages or serialize
-      // their potentially sensitive invalidValue/stack into the sheet.
-      for(const name of Object.keys(error.getAllFailures?.()??{}))if(Object.hasOwn(attempted,name)&&Object.is(this._recordDrafts?.entries.get(name)?.value,attempted[name]))this._recordInvalidFields.add(name);
-      this._refreshRecordSaveRecovery();
-    }
-
-    _refreshRecordSaveRecovery() {
-      if(!this.element||!this.rendered||this._closing)return;
-      this._recordSaveErrors??=new Set();
-      for(const name of this._recordSaveErrors)if(!this._recordDrafts?.entries.has(name)){this._recordSaveErrors.delete(name);this._recordInvalidFields?.delete(name);}
-      const notice=this.element.querySelector("[data-record-save-errors]"),status=this.element.querySelector("[data-record-save-status]");
-      if(!notice||!status)return;
-      const dom=this.element.ownerDocument,active=dom.activeElement,editable=this.isEditable&&this._rulesSupported!==false;
-      const focus=notice.contains(active)&&active.id?{selector:`#${CSS.escape(active.id)}`,field:active.dataset.field,expected:dom.body}:null;
-      const hadErrors=this._recordHadSaveErrors||notice.childElementCount>0,inputs=[...this.element.querySelectorAll("input[name],select[name],textarea[name]")];
-      notice.replaceChildren();
-      for(const input of inputs){const ownId=`${this.id}-save-error-${input.name}`,description=(input.getAttribute("aria-describedby")??"").split(/\s+/).filter(id=>id&&id!==ownId);if(description.length)input.setAttribute("aria-describedby",description.join(" "));else input.removeAttribute("aria-describedby");if(input.dataset.recordSaveInvalid){input.removeAttribute("aria-invalid");delete input.dataset.recordSaveInvalid;}}
-      const failed=editable?inputs.filter(input=>!input.matches(":disabled")&&this._recordSaveErrors.has(input.name)):[];
-      this._recordHadSaveErrors=failed.length>0;
-      for(const input of failed) {
-        const row=dom.createElement("div"),text=dom.createElement("p"),button=dom.createElement("button"),group=input.closest("fieldset")?.querySelector(":scope > legend")?.textContent.trim(),labelElement=input.closest("label"),label=labelElement?.querySelector(":scope > span")?.textContent.trim()||[...labelElement?.childNodes??[]].filter(node=>node.nodeType===3).map(node=>node.textContent).join(" ").trim()||input.name;
-        text.id=`${this.id}-save-error-${input.name}`;text.textContent=game.i18n.format("BA.Drafts.SaveField",{field:group?`${group}: ${label}`:label,saved:String(foundry.utils.getProperty(this.document,input.name)??""),draft:String(input.type==="checkbox"?input.checked:input.value)});
-        input.setAttribute("aria-describedby",[input.getAttribute("aria-describedby"),text.id].filter(Boolean).join(" "));
-        if(this._recordInvalidFields?.has(input.name)&&input.getAttribute("aria-invalid")!=="true"){input.setAttribute("aria-invalid","true");input.dataset.recordSaveInvalid="true";}
-        button.type="button";button.dataset.action="restoreRecordField";button.dataset.field=input.name;button.disabled=Boolean(this._recordSavePending);button.textContent=game.i18n.localize("BA.Drafts.UseSaved");button.setAttribute("aria-describedby",text.id);row.append(text,button);notice.append(row);
-      }
-      if(failed.length){const retry=dom.createElement("button");retry.type="button";retry.dataset.action="retryRecordSave";retry.dataset.field=failed[0].name;retry.disabled=Boolean(this._recordSavePending);retry.textContent=game.i18n.localize("BA.Drafts.Retry");notice.append(retry);}
-      const message=failed.length?game.i18n.localize(this._recordSavePending?"BA.Drafts.Saving":"BA.Drafts.SaveFailed"):editable&&!this._recordSaveErrors.size&&this._recordSaveStatus?game.i18n.localize("BA.Drafts.Resolved"):"";
-      // Full values stay outside the live region. Suppress unchanged notices
-      // when Foundry replaces the part during a synchronized render.
-      status.setAttribute("aria-live",message===this._recordSaveStatus?"off":"polite");if(status.textContent!==message)status.textContent=message;this._recordSaveStatus=message;
-      assignRecordFocusIds(this.element,this.id);
-      restoreRecordFocus(this.element,focus);
-      if((failed.length||hadErrors)&&active&&this.element.contains(active)){const port=this.element.querySelector(".record-body"),a=active.getBoundingClientRect(),p=port?.getBoundingClientRect();if(p&&(a.top<p.top||a.bottom>p.bottom))active.scrollIntoView({block:"nearest"});}
-    }
-
-    async _processSubmitData(event,form,submitData,options={}) {
-      const save=async()=>{
-        if(!this.isEditable||this._rulesSupported===false)return {};
-        validateRulesContext(this.document.system.rules);this._rememberRecordDrafts();
-        const read=path=>foundry.utils.getProperty(this.document,path),drafts=this._recordDrafts??=new RecordDrafts(),controls=this.element??form,permitted=this._permittedRecordNames(controls),{changes,conflicts}=drafts.changes(read,name=>permitted.has(name));
-        if(conflicts.length)throw new Error(game.i18n.localize("BA.Drafts.Resolve"));
-        const submitted=Object.fromEntries(Object.entries(changes).filter(([name])=>permitted.has(name)));
-        if(!Object.keys(submitted).length)return {};
-        try{const patch=foundry.utils.expandObject(submitted);
-        if(this.document.type==="vehicle"&&!this.document.system.initialized)setCraftWheels(this.document.system.design,patch.system?.design);
-        this.document.validate?.({changes:patch,clean:{addTypes:true,copy:false},fallback:false});
-        const canonical=Object.fromEntries(Object.keys(submitted).map(name=>[name,foundry.utils.getProperty(patch,name)]));drafts.begin(submitted,canonical);
-        const result=await super._processSubmitData(event,form,patch,options);drafts.acknowledge(submitted,read,canonical);for(const [name,value]of Object.entries(canonical))if(Object.is(read(name),value)){this._recordBaselines?.set(name,value);const input=[...controls.querySelectorAll("input[name],select[name],textarea[name]")].find(input=>input.name===name);if(input){const current=input.type==="checkbox"?input.checked:input.type==="number"&&input.value!==""?Number(input.value):input.value;if(Object.is(current,submitted[name]))this._renderedRecordValues?.set(name,current);}}if(Object.entries(canonical).some(([name,value])=>!Object.is(read(name),value)))throw new Error(game.i18n.localize("BA.Drafts.NotSaved"));return result;}
-        catch(error){drafts.fail(submitted);this._markRecordSaveFailure(error,submitted);throw error;}
-      };
-      this._recordSavePending=(this._recordSavePending??0)+1;this._refreshRecordSaveRecovery();
-      const result=(this._recordSave??Promise.resolve()).catch(()=>{}).then(save).catch(error=>{this._markRecordSaveFailure(error);throw error;}).finally(()=>{this._recordSavePending--;this._refreshRecordSaveRecovery();});this._recordSave=result;return result;
     }
 
     _onChangeForm(formConfig,event) {
@@ -1882,26 +1709,7 @@ function recordSheet(Base) {
       this._bindServiceAvailability(listenerOptions);
       this._bindFirstAidAvailability(listenerOptions);
       bindBuyListSearches(this.element,{...listenerOptions,remember:()=>this._rememberControls(),announce:text=>announceLiveText(this.element,text)});
-      this._recordDrafts??=new RecordDrafts();this._recordBaselines=new Map();this._renderedRecordValues=new Map();this._recordRenderedControls=new WeakSet();
-      const conflicts=[];
-      for(const input of this.element.querySelectorAll("input[name],select[name],textarea[name]")) {
-        const {saved,draft}=this._projectRecordInput(input);
-        if(draft.conflict){input.setCustomValidity(game.i18n.localize("BA.Drafts.Resolve"));conflicts.push({input,saved});}
-        input.addEventListener("input",()=>this._onRecordInput(input),listenerOptions);
-      }
-      const notice=this.element.querySelector("[data-record-conflicts]");
-      if(notice) {
-        const dom=this.element.ownerDocument;notice.replaceChildren();
-        for(const {input,saved}of conflicts) {
-          const row=dom.createElement("div"),text=dom.createElement("p");
-          text.id=`${this.id}-conflict-${input.name}`;input.setAttribute("aria-describedby",text.id);input.setAttribute("aria-invalid","true");
-          const group=input.closest("fieldset")?.querySelector(":scope > legend")?.textContent.trim(),label=input.closest("label")?.textContent.trim()||input.name;
-          text.textContent=game.i18n.format("BA.Drafts.Conflict",{field:group?`${group}: ${label}`:label,saved:String(saved),draft:String(input.type==="checkbox"?input.checked:input.value)});row.append(text);
-          for(const [keep,key]of [[false,"UseSaved"],[true,"KeepEdit"]]){const button=dom.createElement("button");button.type="button";button.dataset.action="resolveRecordDraft";button.dataset.field=input.name;button.dataset.keep=String(keep);button.textContent=game.i18n.localize(`BA.Drafts.${key}`);button.setAttribute("aria-describedby",text.id);row.append(button);}
-          notice.append(row);
-        }
-      }
-      this._refreshRecordSaveRecovery();
+      this._bindRecordForm(listenerOptions);
       this._bindDesignTotals(listenerOptions);
       assignRecordFocusIds(this.element,this.id);
       // The tire type change's quote follows the GM's selection; the service checks it again.
@@ -3055,7 +2863,9 @@ export class BallisticItemSheet extends recordSheet(ItemSheetV2) {}
 // no longer inspect.
 export function closeConcealedRecords(user=game.user,apps=foundry.applications.instances?.values?.()??[]) {
   let closed=0;
-  for(const app of apps)if(app instanceof BallisticItemSheet&&app.rendered&&concealmentNotice(app.document,user)){app.close();closed++;}
+  for(const app of apps)if((app instanceof BallisticItemSheet||app[CONCEALED_ITEM_SHEET])&&app.rendered&&!app._closing&&concealmentNotice(app.document,user)){
+    app.close({animate:false,concealed:true});closed++;
+  }
   return closed;
 }
 // Re-renders open vehicle sheets whose refit panel was prepared with the other answer to "is a GM connected?", when

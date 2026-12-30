@@ -15,6 +15,7 @@ import {checkItemPresence,checkItemUpdate,checkVehicleUpdate} from "./module/ser
 import {addUnmarkedGroundField} from "./module/sheets/scene-surface-config.mjs";
 import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
 import {registerCanvasGizmoSetting} from "./module/sheets/canvas-gizmo.mjs";
+import {WeaponSheet,ComponentSheet} from "./module/sheets/item-sheets.mjs";
 import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {VehicleBlueprintSheet} from "./module/sheets/vehicle-blueprint.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
@@ -57,7 +58,13 @@ Hooks.once("init", () => {
     types: ["driver"], makeDefault: true, label: "BA.Hub.Title"
   });
   foundry.documents.collections.Items.registerSheet(SYSTEM_ID, BallisticItemSheet, {
-    types: ["weapon", "component"], makeDefault: true, label: "BA.Sheet"
+    types: ["weapon", "component"], makeDefault: false, label: "BA.Sheet"
+  });
+  foundry.documents.collections.Items.registerSheet(SYSTEM_ID, WeaponSheet, {
+    types: ["weapon"], makeDefault: true, label: "BA.Item.WeaponSheet"
+  });
+  foundry.documents.collections.Items.registerSheet(SYSTEM_ID, ComponentSheet, {
+    types: ["component"], makeDefault: true, label: "BA.Item.ComponentSheet"
   });
 });
 
