@@ -17,12 +17,14 @@ import {registerTacticalBar} from "./module/sheets/tactical-bar-register.mjs";
 import {DriverHubSheet} from "./module/sheets/driver-hub.mjs";
 import {registerDriverIndexHooks} from "./module/services/driver-index.mjs";
 import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
+import {registerSampleWorldSettings,seedWorldSamples} from "./module/services/world-samples.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 let tacticalBar;
 
 Hooks.once("init", () => {
   registerGameplay();
+  registerSampleWorldSettings();
   tacticalBar=registerTacticalBar();
   // Before any window registers its own hooks, so a window that redraws on a change reads a fresh index (#965).
   registerDriverIndexHooks();
@@ -48,8 +50,9 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("ready",()=>{
-  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region),openTacticalBar:()=>tacticalBar.showBar()};
+  game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region),openTacticalBar:()=>tacticalBar.showBar(),seedWorldSamples:options=>seedWorldSamples({...options,getEncounter:encounter})};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
+  seedWorldSamples({getEncounter:encounter}).catch(error=>console.error("ballistic-asphalt | world sample seeding failed",error));
 });
 // A finished fight never auto-opens FightAwards under either Workshop policy; instead post a non-intrusive GM Chat summary link (#841).
 Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{

@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import test from "node:test";
+import assert from "node:assert/strict";
+import {DIVISION_ORDER} from "../module/data/samples/deluxe/catalog-roster.mjs";
+import {isSemiTrailer} from "../module/rules/big-rigs.mjs";
+import {isCarTrailer} from "../module/rules/car-trailers.mjs";
+import {
+  DIVISION_FOLDER_LABELS,
+  SAMPLES_SEEDED_SETTING,
+  SAMPLE_FOLDERS,
+  buildInitializedVehicleData,
+  buildSeededDriverData,
+  divisionFolderName,
+  loadSampleCatalog,
+  registerSampleWorldSettings,
+  seedWorldSamples
+} from "../module/services/world-samples.mjs";
+
+function applyDotPatch(target, patch) {
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === "_id") continue;
+    const parts = key.split(".");
+    let cursor = target;
+    for (let i = 0; i < parts.length - 1; i += 1) {
+      cursor[parts[i]] ??= {};
+      cursor = cursor[parts[i]];
+    }
+    cursor[parts.at(-1)] = structuredClone(value);
+  }
+}
+
+function createFoundryMock({user = {id: "gm-1", isGM: true}, activeGM = {id: "gm-1", isGM: true}, initialSeeded = "", worldRuleset = "deluxe-1985"} = {}) {
+  let seq = 0;
+  const nextId = prefix => `${prefix}-${++seq}`;
+  const folders = [];
+  const actors = [];
+  const scenes = [];
+  const settings = new Map([
+    ["ballistic-asphalt.ruleset", worldRuleset],
+    [`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`, initialSeeded]
+  ]);
+  const registeredSettings = new Map();
+  let activatedScenes = 0;
+
+  const prev = {
+    game: globalThis.game,
+    Folder: globalThis.Folder,
+    Actor: globalThis.Actor,
+    Scene: globalThis.Scene
+  };
+
+  globalThis.game = {
+    user,
+    users: {activeGM},
+    folders,
+    actors,
+    scenes,
+    settings: {
+      register(scope, key, config) {
+        registeredSettings.set(`${scope}.${key}`, config);
+      },
+      get(scope, key) {
+        return settings.get(`${scope}.${key}`);
+      },
+      async set(scope, key, value) {
+        settings.set(`${scope}.${key}`, value);
+      }
+    }
+  };
+
+  globalThis.Folder = {
+    async createDocuments(payloads) {
+      const docs = payloads.map(data => {
+        const doc = {
+          id: nextId("folder"),
+          type: data.type,
+          name: data.name,
+          folder: data.folder ? folders.find(f => f.id === data.folder) ?? {id: data.folder} : null,
+          sorting: data.sorting,
+          sort: data.sort
+        };
+        folders.push(doc);
+        return doc;
+      });
+      return docs;
+    }
+  };
+
+  globalThis.Actor = {
+    async createDocuments(payloads) {
+      return payloads.map(raw => {
+        const data = structuredClone(raw);
+        const items = (data.items ?? []).map((item, idx) => ({
+          id: `${data.flags?.["ballistic-asphalt"]?.sampleKey ?? "a"}-item-${idx + 1}`,
+          ...item
+        }));
+        // Simulate preCreateActor initializeActorCounter overwriting custom artwork.
+        const defaultSvg = data.type === "driver"
+          ? "systems/ballistic-asphalt/assets/pedestrian.svg"
+          : "systems/ballistic-asphalt/assets/vehicle.svg";
+        const doc = {
+          id: nextId("actor"),
+          name: data.name,
+          type: data.type,
+          folder: data.folder ?? null,
+          sort: data.sort ?? 0,
+          img: defaultSvg,
+          prototypeToken: {
+            ...data.prototypeToken,
+            texture: {src: defaultSvg}
+          },
+          flags: data.flags,
+          system: data.system,
+          items,
+          async update(patch) {
+            applyDotPatch(this, patch);
+          }
+        };
+        actors.push(doc);
+        return doc;
+      });
+    },
+    async updateDocuments(patches) {
+      for (const patch of patches) {
+        const doc = actors.find(a => a.id === patch._id);
+        if (doc) applyDotPatch(doc, patch);
+      }
+    }
+  };
+
+  globalThis.Scene = {
+    async createDocuments(payloads) {
+      return payloads.map(raw => {
+        const data = structuredClone(raw);
+        const doc = {
+          id: nextId("scene"),
+          ...data,
+          async activate() {
+            activatedScenes += 1;
+          }
+        };
+        scenes.push(doc);
+        return doc;
+      });
+    }
+  };
+
+  return {
+    folders,
+    actors,
+    scenes,
+    settings,
+    registeredSettings,
+    activatedScenes: () => activatedScenes,
+    restore() {
+      for (const [key, value] of Object.entries(prev)) {
+        if (value === undefined) delete globalThis[key];
+        else globalThis[key] = value;
+      }
+    }
+  };
+}
+
+test("divisionFolderName maps every Division key cleanly in order", () => {
+  assert.equal(DIVISION_ORDER.length, 11);
+  for (const key of DIVISION_ORDER) {
+    assert.ok(DIVISION_FOLDER_LABELS[key], `missing label for ${key}`);
+    assert.equal(divisionFolderName(key), DIVISION_FOLDER_LABELS[key]);
+  }
+  assert.equal(divisionFolderName("unknown"), "Other");
+});
+
+test("all 49 Deluxe and 56 Classic sample vehicles build initialized and encounter-ready", async () => {
+  for (const [ruleset, expectedCount] of [["deluxe-1985", 49], ["classic-2014", 56]]) {
+    const catalog = await loadSampleCatalog(ruleset);
+    assert.equal(catalog.vehicles.length, expectedCount);
+    for (const sample of catalog.vehicles) {
+      const data = buildInitializedVehicleData(sample, {
+        resolveVehicleItem: catalog.resolveVehicleItem,
+        ruleset
+      });
+      const isTrailer = isCarTrailer(data.system.design.body) || isSemiTrailer(data.system.design.body);
+      assert.equal(data.system.initialized, true, sample.key);
+      assert.deepEqual(data.system.crew, [], sample.key);
+      assert.equal(data.system.tires.length, data.system.design.wheels, sample.key);
+      assert.equal(data.system.installedArmor.recorded, true, sample.key);
+      assert.equal(data.system.originalConstruction.chassis, data.system.design.chassis, sample.key);
+      assert.equal(data.system.originalArmor.recorded, true, sample.key);
+      assert.ok(data.system.power.max >= 0 && data.system.power.value === data.system.power.max, sample.key);
+      assert.match(data.img, /\.jpg$/i, sample.key);
+      assert.match(data.prototypeToken.texture.src, /\.svg$/i, sample.key);
+      const plants = data.items.filter(item => item.system?.kind === "plant");
+      if (isTrailer) {
+        assert.equal(plants.length, 0, `${sample.key} trailer must not have a plant`);
+      } else {
+        assert.equal(plants.length, 1, `${sample.key} must have one plant`);
+        assert.ok(plants[0].system.durability.max > 0 && plants[0].system.durability.value === plants[0].system.durability.max, sample.key);
+      }
+    }
+  }
+});
+
+test("all 25 Deluxe and 25 Classic sample drivers build with portraits and resolved personal gear", async () => {
+  for (const ruleset of ["deluxe-1985", "classic-2014"]) {
+    const catalog = await loadSampleCatalog(ruleset);
+    assert.equal(catalog.drivers.length, 25);
+    for (const sample of catalog.drivers) {
+      const data = buildSeededDriverData(sample);
+      assert.match(data.img, /\.jpg$/i, sample.key);
+      assert.match(data.prototypeToken.texture.src, /pedestrian\.svg$/i, sample.key);
+      assert.equal(data.items.length, (sample.personalGear ?? []).length, sample.key);
+    }
+  }
+});
+
+test("seedWorldSamples populates folders, restores portraits and wornArmor, prevents respawning, and recovers partial runs", async () => {
+  const mock = createFoundryMock({worldRuleset: "deluxe-1985"});
+  try {
+    registerSampleWorldSettings();
+    const settingDef = mock.registeredSettings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`);
+    assert.equal(settingDef.scope, "world");
+    assert.equal(settingDef.config, false);
+    assert.equal(settingDef.default, "");
+
+    const first = await seedWorldSamples();
+    assert.deepEqual(first, {
+      seeded: true,
+      ruleset: "deluxe-1985",
+      driversCreated: 25,
+      vehiclesCreated: 49,
+      mapsCreated: 16,
+      foldersCreated: 14
+    });
+    assert.equal(mock.activatedScenes(), 0);
+    assert.equal(mock.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
+
+    const charFolder = mock.folders.find(f => f.type === "Actor" && f.name === SAMPLE_FOLDERS.characters && f.folder === null);
+    const carsFolder = mock.folders.find(f => f.type === "Actor" && f.name === SAMPLE_FOLDERS.cars && f.folder === null);
+    const mapsFolder = mock.folders.find(f => f.type === "Scene" && f.name === SAMPLE_FOLDERS.maps && f.folder === null);
+    assert.ok(charFolder && carsFolder && mapsFolder);
+
+    const divFolders = mock.folders
+      .filter(f => f.type === "Actor" && f.folder?.id === carsFolder.id)
+      .sort((a, b) => a.sort - b.sort);
+    assert.deepEqual(divFolders.map(f => f.name), DIVISION_ORDER.map(divisionFolderName));
+
+    const drivers = mock.actors.filter(a => a.type === "driver");
+    const vehicles = mock.actors.filter(a => a.type === "vehicle");
+    assert.equal(drivers.length, 25);
+    assert.equal(vehicles.length, 49);
+    assert.equal(mock.scenes.length, 16);
+    assert.ok(drivers.every(d => d.folder === charFolder.id && /\.jpg$/i.test(d.img)));
+    assert.ok(vehicles.every(v => divFolders.some(f => f.id === v.folder) && /\.jpg$/i.test(v.img) && /\.svg$/i.test(v.prototypeToken.texture.src) && v.system.initialized === true));
+    assert.ok(mock.scenes.every(s => s.folder === mapsFolder.id));
+
+    for (const driver of drivers) {
+      if ((driver.system.bodyArmor?.max ?? 0) > 0 && driver.system.bodyArmorType !== "legacy") {
+        assert.ok(driver.system.wornArmor, `${driver.name} should have wornArmor linked`);
+        assert.ok(driver.items.some(item => item.id === driver.system.wornArmor), `${driver.name} wornArmor must match an embedded Item`);
+      }
+    }
+
+    // Re-running after seeding is a complete no-op.
+    const second = await seedWorldSamples();
+    assert.deepEqual(second, {skipped: "already-seeded", ruleset: "deluxe-1985"});
+
+    // Deleting a driver, vehicle, and map does not cause them to respawn on reload.
+    mock.actors.splice(mock.actors.findIndex(a => a.type === "driver"), 1);
+    mock.actors.splice(mock.actors.findIndex(a => a.type === "vehicle"), 1);
+    mock.scenes.pop();
+    const afterDelete = await seedWorldSamples();
+    assert.deepEqual(afterDelete, {skipped: "already-seeded", ruleset: "deluxe-1985"});
+    assert.equal(mock.actors.filter(a => a.type === "driver").length, 24);
+    assert.equal(mock.actors.filter(a => a.type === "vehicle").length, 48);
+    assert.equal(mock.scenes.length, 15);
+
+    // Partial-interruption recovery when samplesSeeded is still blank recreates only missing entries and reuses folders.
+    await mock.settings.set(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`, "");
+    const recovered = await seedWorldSamples();
+    assert.deepEqual(recovered, {
+      seeded: true,
+      ruleset: "deluxe-1985",
+      driversCreated: 1,
+      vehiclesCreated: 1,
+      mapsCreated: 1,
+      foldersCreated: 0
+    });
+    assert.equal(mock.actors.filter(a => a.type === "driver").length, 25);
+    assert.equal(mock.actors.filter(a => a.type === "vehicle").length, 49);
+    assert.equal(mock.scenes.length, 16);
+    assert.equal(mock.folders.length, 14);
+
+    // Explicit Classic seeding adds Classic records cleanly into the same folders without duplicating Deluxe entries.
+    const classic = await seedWorldSamples({ruleset: "classic-2014", force: true});
+    assert.deepEqual(classic, {
+      seeded: true,
+      ruleset: "classic-2014",
+      driversCreated: 25,
+      vehiclesCreated: 56,
+      mapsCreated: 16,
+      foldersCreated: 0
+    });
+    assert.equal(mock.actors.filter(a => a.type === "driver").length, 50);
+    assert.equal(mock.actors.filter(a => a.type === "vehicle").length, 105);
+    assert.equal(mock.scenes.length, 32);
+  } finally {
+    mock.restore();
+  }
+});
+
+test("seedWorldSamples skips non-GM users, secondary GMs, and active encounters", async () => {
+  const nonGm = createFoundryMock({user: {id: "p1", isGM: false}, activeGM: {id: "gm-1", isGM: true}});
+  try {
+    assert.deepEqual(await seedWorldSamples(), {skipped: "not-gm"});
+    assert.equal(nonGm.folders.length + nonGm.actors.length + nonGm.scenes.length, 0);
+  } finally {
+    nonGm.restore();
+  }
+
+  const secondaryGm = createFoundryMock({user: {id: "gm-2", isGM: true}, activeGM: {id: "gm-1", isGM: true}});
+  try {
+    assert.deepEqual(await seedWorldSamples(), {skipped: "not-gm"});
+    assert.equal(secondaryGm.folders.length + secondaryGm.actors.length + secondaryGm.scenes.length, 0);
+  } finally {
+    secondaryGm.restore();
+  }
+
+  const active = createFoundryMock();
+  try {
+    assert.deepEqual(await seedWorldSamples({getEncounter: () => ({active: true})}), {skipped: "encounter-active"});
+    assert.equal(active.folders.length + active.actors.length + active.scenes.length, 0);
+  } finally {
+    active.restore();
+  }
+});
+
+test("seedWorldSamples fails closed on incomplete batches and serializes concurrent calls", async () => {
+  const partial = createFoundryMock({worldRuleset: "deluxe-1985"});
+  try {
+    const origCreate = globalThis.Actor.createDocuments;
+    let dropOnce = true;
+    globalThis.Actor.createDocuments = async payloads => {
+      if (dropOnce && payloads.some(p => p.type === "vehicle")) {
+        dropOnce = false;
+        return (await origCreate(payloads.slice(0, 1)));
+      }
+      return origCreate(payloads);
+    };
+    await assert.rejects(() => seedWorldSamples(), /Incomplete vehicle Actor creation/);
+    assert.equal(partial.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "");
+    const recovered = await seedWorldSamples();
+    assert.equal(recovered.seeded, true);
+    assert.equal(partial.actors.filter(a => a.type === "driver").length, 25);
+    assert.equal(partial.actors.filter(a => a.type === "vehicle").length, 49);
+    assert.equal(partial.scenes.length, 16);
+    assert.equal(partial.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
+  } finally {
+    partial.restore();
+  }
+
+  const queued = createFoundryMock({worldRuleset: "deluxe-1985"});
+  try {
+    const [first, second, third] = await Promise.all([
+      seedWorldSamples(),
+      seedWorldSamples(),
+      seedWorldSamples({ruleset: "classic-2014", force: true})
+    ]);
+    assert.equal(first.seeded, true);
+    assert.equal(first.ruleset, "deluxe-1985");
+    assert.deepEqual(second, {skipped: "already-seeded", ruleset: "deluxe-1985"});
+    assert.equal(third.seeded, true);
+    assert.equal(third.ruleset, "classic-2014");
+    assert.equal(queued.actors.filter(a => a.type === "driver").length, 50);
+    assert.equal(queued.actors.filter(a => a.type === "vehicle").length, 105);
+    assert.equal(queued.scenes.length, 32);
+    assert.equal(queued.folders.length, 14);
+  } finally {
+    queued.restore();
+  }
+});
