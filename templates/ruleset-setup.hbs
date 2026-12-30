@@ -1,0 +1,27 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{!-- record-body supplies the audited button palette, disabled styling and dual focus ring. --}}
+<section class="record-body ba-ruleset-setup" data-ruleset-setup data-ba-app-root aria-labelledby="{{sheetId}}-heading">
+  <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <h2 id="{{sheetId}}-heading">{{heading}}</h2>
+  <p>{{intro}}{{#if current}} <strong data-ruleset-current>{{current}}</strong>{{/if}}</p>
+  <p id="{{sheetId}}-alert" class="ba-error" data-sheet-alert role="alert" aria-atomic="true">{{error}}</p>
+  {{#if lockedText}}<p id="{{sheetId}}-locked" class="ba-global-notice" data-ruleset-locked>{{lockedText}}</p>{{/if}}
+  {{#if legacyText}}<p class="ba-global-notice" data-ruleset-legacy>{{legacyText}}</p>{{/if}}
+  <fieldset class="ba-ruleset-choices"{{#if locked}} disabled aria-describedby="{{sheetId}}-locked"{{/if}}><legend>{{localize 'BA.Ruleset.Choices'}}</legend>
+    {{#each choices}}<div class="ba-ruleset-choice">
+      <label for="{{../sheetId}}-{{id}}"><input type="radio" id="{{../sheetId}}-{{id}}" name="ruleset" value="{{id}}" data-input="ruleset" aria-describedby="{{../sheetId}}-{{id}}-summary"{{#if selected}} checked{{/if}}> <strong>{{label}}</strong> <span class="ba-badge ba-badge--info">{{phasesLabel}}</span></label>
+      <p id="{{../sheetId}}-{{id}}-summary">{{summary}}</p>
+    </div>{{/each}}
+  </fieldset>
+  {{#if audit}}<section aria-labelledby="{{sheetId}}-audit" data-ruleset-audit>
+    <h3 id="{{sheetId}}-audit">{{audit.heading}}</h3>
+    <p data-ruleset-audit-summary>{{audit.summary}}</p>
+    {{#if audit.rows.length}}<p>{{localize 'BA.Ruleset.AuditNote'}}</p>
+    {{#each audit.rows}}<details class="ba-ruleset-row" data-ruleset-row>
+      <summary data-keyboard-focus="true">{{name}} <span class="ba-badge {{#if blocked}}ba-badge--warn{{else}}ba-badge--info{{/if}}">{{verdict}}</span> <span>{{typeLabel}}{{#if place}}, {{place}}{{/if}}</span></summary>
+      <ul class="ba-ruleset-notices">{{#each notices}}<li data-issue-code="{{code}}">{{text}}</li>{{/each}}</ul>
+      {{#if uuid}}<button type="button" id="{{../sheetId}}-open-{{@index}}" data-action="openAudited" data-uuid="{{uuid}}" data-keyboard-focus="true">{{openLabel}}</button>{{/if}}
+    </details>{{/each}}{{/if}}
+  </section>{{/if}}
+  <div class="ba-buttons"><button type="button" id="{{sheetId}}-apply" data-action="applyRuleset" data-keyboard-focus="true" aria-describedby="{{sheetId}}-alert{{#if locked}} {{sheetId}}-locked{{/if}}"{{#unless canApply}} disabled{{/unless}}>{{applyLabel}}</button></div>
+</section>

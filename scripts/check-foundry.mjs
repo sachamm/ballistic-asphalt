@@ -241,6 +241,7 @@ for(const part of hubParts)handlebars.precompile(part);
 const blueprintParts=await Promise.all(["view","public"].map(part=>readFile(fileURLToPath(new URL(`../templates/vehicle-blueprint-${part}.hbs`,import.meta.url)),"utf8")));
 for(const part of blueprintParts)handlebars.precompile(part);
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/practice-setup.hbs",import.meta.url)),"utf8"));
+handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/ruleset-setup.hbs",import.meta.url)),"utf8"));
 handlebars.precompile(await readFile(fileURLToPath(new URL("../templates/fight-awards.hbs",import.meta.url)),"utf8"));
 handlebars.registerHelper("localize",key=>key);
 const html=handlebars.compile(template)({editable:false,name:"<unsafe>",groups:[]});
@@ -250,7 +251,7 @@ assert(itemHtml.includes("&lt;unsafe&gt;")&&!itemHtml.includes("<unsafe>"));
 const head=handlebars.compile(hubParts[0])({name:"<unsafe>",hub:{summary:"<unsafe>"}});
 assert(head.includes("&lt;unsafe&gt;")&&!head.includes("<unsafe>"));
 for(const part of blueprintParts){const page=handlebars.compile(part)({view:{name:"<unsafe>",summary:"<unsafe>",workshop:{},deploy:{}}});assert(page.includes("&lt;unsafe&gt;")&&!page.includes("<unsafe>"));}
-console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; the record sheet, item sheets, Driver Hub, Vehicle Blueprint, practice and fight award templates compile and user text is escaped.");
+console.log("Installed Foundry core: manifest and four models validate; models round-trip and preserve legacy state; the record sheet, item sheets, Driver Hub, Vehicle Blueprint, practice, ruleset and fight award templates compile and user text is escaped.");
 console.log("This check does not replace a licensed, multiplayer browser smoke test.");
 // Check the serialized projection against installed public scalar cleaning,
 // without constructing or mutating Token documents.

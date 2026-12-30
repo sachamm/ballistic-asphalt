@@ -99,7 +99,7 @@ import {readTripMass,createTripMass,collisionMass} from "../rules/trip-mass.mjs"
 import {collisionPlanText,collisionOverlay,ramFormula} from "../rules/collision-preview.mjs";
 import {burningTires,firesOut,settledTires,tireFireChanges,tireFireTurn,tiresAfterFire,tiresToCheck,vehicleAlight} from "../rules/tire-fire.mjs";
 import {interiorGroups} from "../rules/interior-layout.mjs";
-import {vehicleFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterDimensions} from "../rules/vehicles.mjs";
+import {vehicleFamily,constructionFamily,drivingAbility,vehicleArc,salvoArcs,wheelPositions,isRacingBody,RACING_SOURCE,counterDimensions} from "../rules/vehicles.mjs";
 import {dragsterEnginePosition,isDragster,isFunnyCar} from "../rules/drag-racing.mjs";
 import {CAR_TRAILER_SOURCE,TRAILER_HITCHES,isCarTrailer,isFlatbedTrailer,trailerTongueDP} from "../rules/car-trailers.mjs";
 import {BIG_RIG_SOURCE,SEMI_FLATBED_SPILL_DIFFICULTY,isBigRigBody,isFullTrailer,isSemiFlatbed,isSemiTrailer,isTractorBody} from "../rules/big-rigs.mjs";
@@ -455,8 +455,8 @@ function setPreviewFeedback(value) {
 
 // `plant` checks the design with another power unit type (a type change being
 // bought); `design` overrides design fields for a proposed change (a tire type
-// change, issue #236).
-export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,bedBoxArmor:bedBoxArmorOverride,plant,stock=actor.system.service?.salvaged,design:designOverride}={}) {
+// change, issue #236). `ruleset` works it out under a named edition, for the audit of an edition change (#828).
+export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidecarArmor:sidecarArmorOverride,bedBoxArmor:bedBoxArmorOverride,plant,stock=actor.system.service?.salvaged,design:designOverride,ruleset}={}) {
   const crew = actor.system.crew;
   // A vehicle built before a rule changed keeps what it already carries.
   const built = actor.system.initialized || actor.items.some(item=>item.system.kind==="plant");
@@ -471,9 +471,9 @@ export function designFor(actor,items,{sidecarAttached,armor:armorOverride,sidec
   // Compendium 1990 pp. 16, 58, 62: a coupled trailer's weight counts in the towing vehicle's performance (not its chassis limit),
   // mismatched trailer tires subtract 1 from the towing vehicle's handling class, and a coupled tractor gains HC 1 (vs solo HC 0).
   const coupled = !trailerBody ? coupledTrailerActor(actor) : null;
-  const coupledStats = coupled ? designFor(coupled) : null;
+  const coupledStats = coupled ? designFor(coupled,undefined,{ruleset}) : null;
   const carriedCargo = (actor.system.tow?.carriedVehicles ?? []).map((entry, idx) => ({ id: `carried-${idx}`, type: "component", system: { kind: "cargo", location: "cargo", weight: Number(entry.weight ?? 0), spaces: Number(entry.spaces ?? 0), cost: 0 } }));
-  return construction({ ...actor.system.design,lowTech:lowTechCampaignOn(),camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...edition(),...(plant?{plant}:{}),secondPlantRunning:runningPlantType(items??actor.items.contents),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
+  return construction({ ...actor.system.design,lowTech:lowTechCampaignOn(),camperShell:actor.system.originalConstruction?.camperShell,...designOverride,...(ruleset?{ruleset}:edition()),...(plant?{plant}:{}),secondPlantRunning:runningPlantType(items??actor.items.contents),...(coupledStats?{towedWeight:coupledStats.weight,towedTireMismatch:Boolean(coupledStats.trailerTireMismatch||coupledStats.tireMismatch)}:{}),coupledRig:isTractorBody(effectiveDesign.body)&&Boolean(coupled),conditions:actor.system.conditions,speed:actor.system.speed, crew: trailerBody ? crew.filter(member => member.role !== "passenger").length : (crew.filter(member => member.role !== "passenger").length || 1),
     gunners: crew.filter(member => ["gunner", "tripodGunner"].includes(member.role)).length,
     tripodOperators: crew.filter(member => member.role === "tripodGunner").length,
     passengers: isBusBody(effectiveDesign.body)
@@ -3519,12 +3519,9 @@ async function buildVehicle(actor,state) {
   if (state.active) throw new Error("Update the design between encounters.");
   // A first build with a combustion engine needs its publication allowed; a built vehicle keeps working (#27, #28).
   if(!actor.system.initialized) {
-    const allowed=worldPublications(),body=actor.system.design.body;
+    const allowed=worldPublications();
     // Classic retains its individual source checks below, including Truck Stop.
-    const family=isDragster(body)?"dragster":isRacingBody(body)?"racing":
-      isBusBody(body)?"bus":isTractorBody(body)?"tractor":isSemiTrailer(body)?"semi":
-      isCarTrailer(body)?"trailer":isTruckBody(body)?"truck":vehicleFamily(body);
-    if(isDeluxeRuleset(worldRuleset())&&!worldAllowedFamilies().has(family))throw new Error("This vehicle family requires an allowed publication.");
+    if(isDeluxeRuleset(worldRuleset())&&!worldAllowedFamilies().has(constructionFamily(actor.system.design.body)))throw new Error("This vehicle family requires an allowed publication.");
     for(const item of actor.items.contents)if(item.system.location!=="cargo")requireCraftFit(item,actor.system.design,allowed);
   }
   if(!actor.system.initialized&&isGasEngine(actor.system.design.plant)) {

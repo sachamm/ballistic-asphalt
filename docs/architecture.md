@@ -108,6 +108,14 @@ play. Callers must supply it explicitly. Some older APIs such as
   stock-design validation also apply when selecting designs for play. Practice
   checks both entries before creating actors, using `tarmacPacer` for each
   unspecified entry.
+- `module/sheets/ruleset-view.mjs` holds every edition-dependent text and figure
+  the windows show: badge, phase count, grenade delay minimum, damage timing,
+  offered bodies, recharge preview and the change audit. It has no Foundry
+  globals. Between encounters a window passes `worldRuleset()`, during one
+  `activeRuleset(state)`; `currentRuleset(state)` picks between the two.
+- The recharge preview and `power-supply.mjs` both take the family from
+  `rechargeFamily(body)` in `module/rules/vehicles.mjs`, so the price shown is
+  the price charged. The first build takes `constructionFamily(body)` from there.
 
 See the [Deluxe comparison and open rulings](reconciliation/deluxe-1985.md)
 for the scope through #901. Publisher references remain outside Git and packages.

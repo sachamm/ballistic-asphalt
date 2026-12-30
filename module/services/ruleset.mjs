@@ -69,6 +69,11 @@ export function activeRuleset(state) {
   return worldRuleset();
 }
 
+// The edition in force: the running encounter's own, and the world's between encounters.
+export function currentRuleset(state) {
+  return state?.active ? activeRuleset(state) : worldRuleset();
+}
+
 export function checkRulesetSettingChange(setting, changes, { encounter, creating = false } = {}) {
   const key = changes?.key ?? setting?.key;
   if (key !== RULESET_FULL_KEY) return true;

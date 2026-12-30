@@ -3,6 +3,7 @@ import { VehicleData, DriverData, WeaponData, ComponentData } from "./module/dat
 import { BallisticActorSheet, BallisticItemSheet, closeConcealedRecords, inspectionRightsChanged, refreshRefitNotice } from "./module/sheets/record-sheet.mjs";
 import { configureTerrainFromApi, registerGameplay, requestAction, encounter, previewMove, clearPreview, designFor, migrateLegacyHitCutoff } from "./module/services/gameplay.mjs";
 import {PracticeSetup} from "./module/sheets/practice-setup.mjs";
+import {RulesetSetup,maybeOpenRulesetSetup,refreshRulesetSettings,syncRulesetSettings} from "./module/sheets/ruleset-setup.mjs";
 import {FightAwards} from "./module/sheets/fight-awards-window.mjs";
 import {fightSummaryCard} from "./module/services/chat-cards.mjs";
 import {currentReport} from "./module/services/fight-awards.mjs";
@@ -41,6 +42,10 @@ Hooks.once("init", () => {
   class SampleLibraryMenu extends foundry.applications.api.ApplicationV2 {
     async render(){await runSampleLibraryMenu({getEncounter:encounter});return this;}
   }
+  class RulesetMenu extends foundry.applications.api.ApplicationV2 {
+    async render(){RulesetSetup.open();return this;}
+  }
+  game.settings.registerMenu(SYSTEM_ID,"rulesetManager",{name:"BA.Ruleset.MenuName",label:"BA.Ruleset.MenuLabel",hint:"BA.Ruleset.MenuHint",icon:"fa-solid fa-scale-balanced",type:RulesetMenu,restricted:true});
   game.settings.registerMenu(SYSTEM_ID,"practice",{name:"Practice duel",label:"Create practice scene",hint:"Create two original vehicles, drivers and an arena in this world.",icon:"fa-solid fa-car-burst",type:PracticeSetup,restricted:true});
   game.settings.registerMenu(SYSTEM_ID,"fightAwards",{name:"View fight awards (GM)",label:"View fight awards (GM)",hint:"Review and record awards for finished fights on demand.",icon:"fa-solid fa-trophy",type:FightAwardsMenu,restricted:true});
   game.settings.registerMenu(SYSTEM_ID,"sampleLibrary",{name:"Sample library",label:"Add sample folders to world",hint:"Populate Sample Characters, Sample Cars (by division), and Sample Maps for the current ruleset.",icon:"fa-solid fa-folder-tree",type:SampleLibraryMenu,restricted:true});
@@ -72,7 +77,12 @@ Hooks.once("ready",()=>{
   game.ballisticAsphalt={requestAction,encounter,previewMove,clearPreview,designFor,configureTerrainRegion:configureTerrainFromApi,terrainTagRecord,openTerrainRegion:region=>TerrainRegionConfig.open(region),openTacticalBar:()=>tacticalBar.showBar(),seedWorldSamples:options=>seedWorldSamples({...options,getEncounter:encounter})};
   migrateLegacyHitCutoff().catch(error=>console.error("ballistic-asphalt | legacy hit migration failed",error));
   seedWorldSamples({getEncounter:encounter}).catch(error=>console.error("ballistic-asphalt | world sample seeding failed",error));
+  // A world that has not chosen its rules edition asks the active GM (#828).
+  maybeOpenRulesetSetup();
 });
+// The edition's fields on the settings form follow the encounter and a choice made in its own window.
+Hooks.on("renderSettingsConfig",(app,element)=>syncRulesetSettings(element));
+for(const event of ["ballisticAsphaltSettingsChanged","ballisticAsphaltEncounterChanged"])Hooks.on(event,refreshRulesetSettings);
 // A finished fight never auto-opens FightAwards under either Workshop policy; instead post a non-intrusive GM Chat summary link (#841).
 Hooks.on(`${SYSTEM_ID}.fightEnded`,fight=>{
   if(!game.user?.isGM)return;

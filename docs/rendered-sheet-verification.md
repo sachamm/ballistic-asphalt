@@ -65,11 +65,13 @@ other windows:
 - campaign record review, with a full record and with nothing to show;
 - the Tactical Bar (its Move tray, its Fire tray with a firing arc shown, and its side view at both densities) and the participant drawer, without a window frame, as Foundry shows them;
 - the practice window, idle and busy;
+- the rules-edition window: the first choice, a change with records it would touch, and closed by an encounter;
 - the terrain form for a Region, idle and saving;
 - the three kinds of chat card the system posts (a report, a refusal and a pending
   notice), inside a stand-in for Foundry's chat log.
 
 Every `<details>` is opened before measuring, so closed sections are covered.
+A radio group counts as one Tab stop, its chosen button, as browsers treat it.
 
 ## What it measures
 

@@ -5,6 +5,7 @@ import {GRASSHOPPER_SPEC,HELICOPTER_BODY_NAMES,HELICOPTERS_OFFERED,isGrasshopper
 import {gasEngineName,isGasEngine} from "../rules/gasoline.mjs";
 import {builtBody} from "../rules/construction.mjs";
 import {isCarTrailer,trailerWheels} from "../rules/car-trailers.mjs";
+import {vehicleFamily} from "../rules/vehicles.mjs";
 
 const names={...BOAT_BODY_NAMES,...WATERCRAFT_BODY_NAMES,...HOVER_BODY_NAMES,...HELICOPTER_BODY_NAMES};
 const offered=body=>isWaterBody(body)?BOATS_OFFERED:isHoverBody(body)?HOVERCRAFT_OFFERED:HELICOPTERS_OFFERED;
@@ -22,12 +23,13 @@ export function setCraftWheels(design,patch) {
   }
 }
 
-export function applyCraftDesigner(ctx,system,{gasAllowed,publications}) {
+// `deluxeFamilies` are the vehicle families a Deluxe world allows; null in Classic, where the publication decides.
+export function applyCraftDesigner(ctx,system,{gasAllowed,publications,deluxeFamilies=null}) {
   const d=system.design,body=d.body,locked=Boolean(system.initialized||system.originalConstruction?.chassis);
   const allowed=publications.has(BOAT_SOURCE.publication);
   const bodies=ctx.designChoices?.find(c=>c.name==="body");
   if(!bodies)return;
-  bodies.options=bodies.options.filter(o=>o.value===body||!craft(o.value)||(allowed&&offered(o.value)))
+  bodies.options=bodies.options.filter(o=>o.value===body||!craft(o.value)||((deluxeFamilies?deluxeFamilies.has(vehicleFamily(o.value)):allowed)&&offered(o.value)))
     .map(o=>Object.hasOwn(names,o.value)?{...o,label:names[o.value]}:o);
   const flag=(name,label)=>ctx.designFlags.push({name,label,locked,checked:Boolean(d[name])});
   const select=(name,label,values)=>ctx.designChoices.push({name,label,locked,options:values.map(value=>({value,label:words(value),selected:value===d[name]}))});

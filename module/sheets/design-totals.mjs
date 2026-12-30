@@ -7,6 +7,13 @@
 // not listed here comes from a fitted part.
 const DESIGN="system.design.",EQUIPMENT="equipment",CREW="crew";
 const CAUSES=[
+  // What Original (Deluxe 1985) leaves out.
+  [/\bbody "[^"]*" is not available/i,["body"]],
+  [/^Power plant "[^"]*" is not available/,["plant"]],
+  [/^Armor type "[^"]*" is not available/,["armorType"]],
+  [/^Truck tire "[^"]*" is not available/,["tire"]],
+  [/^Tire specification is not available/,["tire"]],
+  [/^A six-wheel chassis is allowed only/,["wheels","body"]],
   [/^Budget exceeded/,["budget"]],
   [/^Insufficient power/,["plant",EQUIPMENT]],
   [/^The power plant does not match/,["plant"]],

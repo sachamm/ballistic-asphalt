@@ -46,9 +46,16 @@
 /* A window whose content scrolls but holds nothing focusable (a busy practice window at high zoom) is itself a Tab stop. */
 .ballistic-asphalt:where(.application,.record-sheet,#ba-practice-setup):not(.minimized) > .window-content:focus-visible { outline: 3px solid #faf2de; outline-offset: -3px; box-shadow: inset 0 0 0 6px #202936; }
 /* Empty live regions stay in the accessibility tree so later text is announced. */
-.ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty { margin: 0; }
+.ballistic-asphalt .ba-practice-setup :is([data-practice-status],[data-practice-error]):empty,
+.ballistic-asphalt .ba-ruleset-setup [data-sheet-alert]:empty { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .ballistic-asphalt,
   .ballistic-asphalt * { transition: none; animation: none; scroll-behavior: auto; }
 }
+.ballistic-asphalt .ba-ruleset-choices { min-width: 0; margin: 0 0 0.75rem; }
+.ballistic-asphalt .ba-ruleset-setup .ba-ruleset-choice label:has(> input[type="radio"]) { display: flex; flex-wrap: wrap; align-items: center; gap: max(8px, 0.5rem); min-height: 2.75rem; }
+.ballistic-asphalt .ba-ruleset-setup .ba-ruleset-choice input[type="radio"] { flex: 0 0 auto; width: 1.5rem; min-width: 1.5rem; height: 1.5rem; min-height: 1.5rem; margin: 0; }
+.ballistic-asphalt .ba-ruleset-choice p { margin: 0 0 0.5rem; }
+.ballistic-asphalt .ba-ruleset-row { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-ruleset-notices { margin: 0.4rem 0; padding-inline-start: 1.25rem; }
 .ballistic-asphalt .ba-practice-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.4rem; min-width: 0; margin: 0 0 0.75rem; }
