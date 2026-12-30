@@ -7,7 +7,9 @@ import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
 import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
+import {gearView,hubTabs,teamView} from "../../module/sheets/view-models/driver-hub-vm.mjs";
 import {pendingCard,resultCard,refusalCard} from "../../module/services/chat-cards.mjs";
+import {FIXTURES} from "./fixtures.mjs";
 
 const id=key=>`fw-${String(key).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}`;
 const LONG="This explanation is deliberately long so that wrapping, clipping and reflow are exercised at narrow widths and at high zoom without any horizontal scrolling.";
@@ -132,7 +134,30 @@ const GRENADE=Object.keys(CATALOGUE_PRESETS).find(key=>takesFuse(PERSONAL_PRESET
 const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue-${name}.hbs`),partsClasses:"ba-catalogue",classes:"ballistic-asphalt",form:false,hostSized:true,title:"Equipment Catalogue"};
 const queued=(label,status,text="")=>({operationId:label,label,status,text});
 
+// The Driver Hub draws its own team view over the character fixtures of fixtures.mjs.
+const HUB={parts:["head","team","notes"].map(name=>`driver-hub-${name}.hbs`),partsClasses:"ba-driver-hub",classes:"sheet ballistic-asphalt record-sheet ba-driver-hub-window",form:true,width:820,title:"Synthetic driver"};
+const LONG_NAME="Synthetic roadster with a fairly long name";
+const HUB_TEAM={driver:{},owner:true,locked:false,mayCreate:true,mayPlace:true,employer:{uuid:"Actor.boss",name:"Synthetic employer"},
+  team:[{id:"p2",uuid:"Actor.p2",name:"Synthetic gunner with a long name",owner:true,direct:true,place:"reserved",vehicle:LONG_NAME},{id:"p3",uuid:"Actor.p3",name:"Synthetic mechanic",owner:false,direct:false,place:"foot"}],
+  garage:[{id:"v1",uuid:"Actor.v1",name:LONG_NAME,body:"Midsize",destroyed:false,inspect:true,owner:true,handlingClass:3,topSpeed:115,sidecarSeat:false,crew:[{id:"p1",name:"Synthetic driver",role:"driver"},{id:"p2",name:"Synthetic gunner with a long name",role:"gunner"}]},
+    {id:"v2",uuid:"Actor.v2",name:"Synthetic hauler",body:"Pickup",destroyed:true,inspect:false,owner:false,exterior:{sidecar:true,known:["Machine gun, front"],fittings:["Ram plate","Turret"]}}],
+  people:[{id:"p1",name:"Synthetic driver"},{id:"p2",name:"Synthetic gunner with a long name"}],parentsOf:()=>[{id:"p2",name:"Synthetic gunner with a long name"}],
+  linkable:{vehicles:[{id:"Actor.v3",name:"Synthetic cycle"}],drivers:[{id:"Actor.p4",name:"Synthetic passenger"}]},
+  repair:{revision:"r1",repairs:[{text:`Synthetic roadster: remove an empty gunner seat. ${LONG}`,allowed:true},{text:"Synthetic mechanic: clear a link to an employer who no longer exists.",allowed:false}],kept:[{personName:"Synthetic driver",vehicleName:LONG_NAME,role:"driver"}]},busy:false,status:"Synthetic gunner is assigned as gunner."};
+const hub=({name,tab,from,team={}})=>()=>{
+  const context=JSON.parse(JSON.stringify(FIXTURES[from]())),sheetId=id(name);
+  return {...context,hub:{sheetId,driverUuid:"Actor.p1",summary:t("BA.Hub.Summary",{vehicles:2,people:2}),...hubTabs({t,sheetId,tab}),
+    gear:gearView({t,load:4,capacity:6,items:[{name:"Synthetic pistol with a long name",quantity:1,worn:false,stored:true},{name:"Synthetic vest",quantity:1,worn:true,stored:false}]}),
+    team:JSON.parse(JSON.stringify(teamView({t,sheetId,...HUB_TEAM,...team})))}};
+};
+const READ_ONLY={editable:false,gm:false};
+const observed=(name,tab)=>()=>({...hub({name,tab,from:"character between encounters (GM)",team:{owner:false,repair:null}})(),...READ_ONLY});
+
 export const WINDOWS={
+  "driver hub: team and garage":{...HUB,context:hub({name:"hub-team",tab:"team",from:"character between encounters (GM)"})},
+  "driver hub: team and garage, working in an encounter, narrow":{...HUB,width:420,context:hub({name:"hub-locked",tab:"team",from:"character on foot in an encounter (player)",team:{locked:true,busy:true,team:[],garage:[],employer:null,repair:null}})},
+  "driver hub: notes":{...HUB,context:hub({name:"hub-notes",tab:"notes",from:"character between encounters (GM)"})},
+  "driver hub: team (observer)":{...HUB,context:observed("hub-observer","team")},
   "equipment catalogue":{...CATALOGUE,width:620,context:catalogue({name:"catalogue",selected:GRENADE,fuse:"timer",expanded:new Set(Object.keys(CATALOGUE_PRESETS)),pinned:Object.keys(CATALOGUE_PRESETS).slice(0,3),queue:{busy:true,entries:[queued("Synthetic radio","sending"),queued("Synthetic goggles","queued")]}})},
   "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},

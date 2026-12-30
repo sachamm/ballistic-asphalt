@@ -1,0 +1,51 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{#with hub}}<section class="record-body ba-hub-panel ba-hub-team" id="{{sheetId}}-panel-team" role="tabpanel" aria-labelledby="{{sheetId}}-tab-team" data-hub-panel="team" data-keyboard-focus="true" tabindex="0"{{#unless open.team}} hidden{{/unless}}{{#if team.busy}} aria-busy="true"{{/if}}>
+  {{#with team}}
+  {{#if locked}}<p>{{locked}}</p>{{/if}}
+  <p class="ba-hub-status{{#if failed}} ba-danger{{/if}}" data-hub-status>{{status}}</p>
+  {{#if employer}}<div class="ba-hub-bar"><p>{{employer.label}}</p><div class="ba-hub-actions">{{#if employer.uuid}}<button type="button" class="ba-btn" id="{{../sheetId}}-open-employer" data-action="openHubRecord" data-uuid="{{employer.uuid}}" data-keyboard-focus="true">{{localize 'BA.Hub.Open'}}</button>{{/if}}
+    {{#if mayLeave}}<button type="button" class="ba-btn" id="{{../sheetId}}-leave" data-action="unlinkRecord" data-uuid="{{../driverUuid}}" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.Team.Leave'}}</button>{{/if}}</div></div>{{/if}}
+  {{#if mayPlaceSelf}}<div class="ba-hub-actions"><button type="button" class="ba-btn" id="{{../sheetId}}-place-self" data-action="placeCounter" data-uuid="{{../driverUuid}}" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.PlaceSelf'}}</button></div>{{/if}}
+  <section aria-labelledby="{{../sheetId}}-garage"><h2 id="{{../sheetId}}-garage">{{localize 'BA.Hub.Garage.Heading'}}</h2>
+    <ul class="ba-hub-grid">{{#each garage}}<li class="ba-hub-card">
+      <div class="ba-hub-card__header"><h3 id="{{headingId}}">{{name}}</h3>{{#if destroyed}}<span class="ba-badge ba-badge--crit">{{localize 'BA.Hub.Garage.Destroyed'}}</span>{{/if}}</div>
+      <p class="ba-hub-card__meta">{{body}}</p>
+      {{#each lines}}<p class="ba-hub-card__meta">{{this}}</p>{{/each}}
+      {{#if inspect}}<ul class="ba-hub-seats">{{#each crew}}<li><span>{{role}}: <strong>{{name}}</strong></span>{{#if ../edit}}<button type="button" class="ba-btn" id="{{removeId}}" data-action="unseat" data-uuid="{{vehicleUuid}}" data-person="{{id}}" data-keyboard-focus="true" aria-label="{{localize 'BA.Hub.Seats.RemoveNamed' name=name}}"{{#if ../../busy}} disabled{{/if}}>{{localize 'BA.Hub.Seats.Remove'}}</button>{{/if}}</li>{{else}}<li>{{localize 'BA.Hub.Seats.None'}}</li>{{/each}}</ul>{{/if}}
+      <div class="ba-hub-actions"><button type="button" class="ba-btn" id="{{openId}}" data-action="openHubRecord" data-uuid="{{uuid}}" data-keyboard-focus="true" aria-describedby="{{headingId}}">{{localize 'BA.Hub.Open'}}</button>
+        {{#if mayPlace}}<button type="button" class="ba-btn" id="{{placeId}}" data-action="placeCounter" data-uuid="{{uuid}}" data-keyboard-focus="true" aria-describedby="{{headingId}}"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.PlaceCounter'}}</button>{{/if}}</div>
+      {{#if edit}}<details><summary data-focus-key="{{seatsKey}}" data-keyboard-focus="true">{{localize 'BA.Hub.Seats.Summary' name=name}}</summary>
+        <div class="ba-hub-form"><label for="{{personId}}">{{localize 'BA.Hub.Seats.Person'}}</label><select class="ba-field" id="{{personId}}" data-input="hub-person-{{id}}">{{#each people}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+          <label for="{{roleId}}">{{localize 'BA.Hub.Seats.Role'}}</label><select class="ba-field" id="{{roleId}}" data-input="hub-role-{{id}}">{{#each roles}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+          <button type="button" class="ba-btn" data-action="assignSeat" data-uuid="{{uuid}}" data-vehicle-id="{{id}}" data-focus-key="{{seatsKey}}-assign" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.Seats.Assign'}}</button></div>
+        {{#if swap}}<div class="ba-hub-form"><label for="{{firstId}}">{{localize 'BA.Hub.Seats.First'}}</label><select class="ba-field" id="{{firstId}}" data-input="hub-swap-a-{{id}}">{{#each swap}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+          <label for="{{secondId}}">{{localize 'BA.Hub.Seats.Second'}}</label><select class="ba-field" id="{{secondId}}" data-input="hub-swap-b-{{id}}">{{#each swap}}<option value="{{value}}"{{#unless @first}}{{#if @last}} selected{{/if}}{{/unless}}>{{label}}</option>{{/each}}</select>
+          <button type="button" class="ba-btn" data-action="swapSeats" data-uuid="{{uuid}}" data-vehicle-id="{{id}}" data-focus-key="{{seatsKey}}-swap" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.Seats.Swap'}}</button></div>{{/if}}
+        {{#if parents}}<div class="ba-hub-form"><label for="{{moveId}}">{{localize 'BA.Hub.Garage.TransferTo'}}</label><select class="ba-field" id="{{moveId}}" data-input="hub-transfer-{{id}}">{{#each parents}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+          <button type="button" class="ba-btn" data-action="transferVehicle" data-uuid="{{uuid}}" data-vehicle-id="{{id}}" data-focus-key="{{seatsKey}}-transfer" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.Garage.Transfer'}}</button></div>{{/if}}
+        <button type="button" class="ba-btn" data-action="unlinkRecord" data-uuid="{{uuid}}" data-focus-key="{{seatsKey}}-unlink" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.Garage.Unlink'}}</button>
+      </details>{{/if}}
+    </li>{{else}}<li class="ba-hub-card">{{localize 'BA.Hub.Garage.None'}}</li>{{/each}}</ul>
+    {{#if linkVehicles}}<div class="ba-hub-form"><label for="{{../sheetId}}-link-vehicle">{{localize 'BA.Hub.Garage.LinkLabel'}}</label><select class="ba-field" id="{{../sheetId}}-link-vehicle" data-input="hub-link-vehicle">{{#each linkVehicles}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+      <button type="button" class="ba-btn" id="{{../sheetId}}-link-vehicle-go" data-action="linkRecord" data-source="hub-link-vehicle" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.Garage.Link'}}</button></div>{{/if}}
+    {{#if mayCreate}}<div class="ba-hub-form"><label for="{{../sheetId}}-new-vehicle">{{localize 'BA.Hub.Garage.NewLabel'}}</label><input class="ba-field" type="text" maxlength="120" id="{{../sheetId}}-new-vehicle" data-input="hub-new-vehicle" autocomplete="off">
+      <button type="button" class="ba-btn" id="{{../sheetId}}-new-vehicle-go" data-action="createAsset" data-asset="vehicle" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.Garage.New'}}</button></div>{{/if}}
+  </section>
+  <section aria-labelledby="{{../sheetId}}-crew"><h2 id="{{../sheetId}}-crew">{{localize 'BA.Hub.Team.Heading'}}</h2>
+    <ul class="ba-hub-grid">{{#each team}}<li class="ba-hub-card"><h3 id="{{headingId}}">{{name}}</h3><p class="ba-hub-card__meta">{{where}}</p>{{#if via}}<p class="ba-hub-card__meta">{{via}}</p>{{/if}}
+      <div class="ba-hub-actions"><button type="button" class="ba-btn" id="{{openId}}" data-action="openHubRecord" data-uuid="{{uuid}}" data-keyboard-focus="true" aria-describedby="{{headingId}}">{{localize 'BA.Hub.Open'}}</button>
+        {{#if mayPlace}}<button type="button" class="ba-btn" id="{{placeId}}" data-action="placeCounter" data-uuid="{{uuid}}" data-keyboard-focus="true" aria-describedby="{{headingId}}"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.PlaceCounter'}}</button>{{/if}}
+        {{#if mayDismiss}}<button type="button" class="ba-btn" id="{{dismissId}}" data-action="unlinkRecord" data-uuid="{{uuid}}" data-keyboard-focus="true" aria-describedby="{{headingId}}"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.Team.Dismiss'}}</button>{{/if}}</div></li>{{else}}<li class="ba-hub-card">{{localize 'BA.Hub.Team.None'}}</li>{{/each}}</ul>
+    {{#if linkDrivers}}<div class="ba-hub-form"><label for="{{../sheetId}}-link-driver">{{localize 'BA.Hub.Team.LinkLabel'}}</label><select class="ba-field" id="{{../sheetId}}-link-driver" data-input="hub-link-driver">{{#each linkDrivers}}<option value="{{value}}">{{label}}</option>{{/each}}</select>
+      <button type="button" class="ba-btn" id="{{../sheetId}}-link-driver-go" data-action="linkRecord" data-source="hub-link-driver" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.Team.Link'}}</button></div>{{/if}}
+    {{#if mayCreate}}<div class="ba-hub-form"><label for="{{../sheetId}}-new-driver">{{localize 'BA.Hub.Team.NewLabel'}}</label><input class="ba-field" type="text" maxlength="120" id="{{../sheetId}}-new-driver" data-input="hub-new-driver" autocomplete="off">
+      <button type="button" class="ba-btn" id="{{../sheetId}}-new-driver-go" data-action="createAsset" data-asset="driver" data-keyboard-focus="true"{{#if busy}} disabled{{/if}}>{{localize 'BA.Hub.Team.New'}}</button></div>{{/if}}
+  </section>
+  {{#if mayRepair}}<section aria-labelledby="{{../sheetId}}-repair"><h2 id="{{../sheetId}}-repair">{{localize 'BA.Hub.Repair.Heading'}}</h2><p>{{localize 'BA.Hub.Repair.Hint'}}</p>
+    <button type="button" class="ba-btn" id="{{../sheetId}}-repair-check" data-action="checkRoster" data-keyboard-focus="true">{{localize 'BA.Hub.Repair.Check'}}</button>
+    {{#with repair}}{{#if none}}<p>{{localize 'BA.Hub.Repair.Clean'}}</p>{{else}}<ul class="ba-list">{{#each rows}}<li>{{text}}{{#unless allowed}} <strong>{{localize 'BA.Hub.Repair.ForGM'}}</strong>{{/unless}}</li>{{/each}}</ul>{{/if}}
+    {{#if kept}}<details><summary data-focus-key="hub-repair-kept" data-keyboard-focus="true">{{localize 'BA.Hub.Repair.KeptSummary'}}</summary><ul class="ba-list">{{#each kept}}<li>{{this}}</li>{{/each}}</ul></details>{{/if}}
+    {{#if mayApply}}<button type="button" class="ba-btn" id="{{../../sheetId}}-repair-apply" data-action="applyRepairs" data-revision="{{revision}}" data-keyboard-focus="true"{{#if ../busy}} disabled{{/if}}>{{localize 'BA.Hub.Repair.Apply'}}</button>{{/if}}{{/with}}
+  </section>{{/if}}
+  {{/with}}
+</section>{{/with}}

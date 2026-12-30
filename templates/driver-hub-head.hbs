@@ -1,0 +1,18 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+<div class="record-body ba-hub-head">
+  <p class="sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <div class="ba-danger" data-record-conflicts role="status" aria-live="polite"></div>
+  <p class="ba-danger" data-record-save-status role="status" aria-live="polite"></p>
+  <div class="ba-save-errors" data-record-save-errors></div>
+  <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
+  {{#if editable}}<label class="record-name"><span>{{localize "BA.Name"}}</span><input type="text" name="name" value="{{name}}" required></label>{{else}}<h2>{{name}}</h2>{{/if}}
+  <p class="ba-hub-card__meta" data-hub-summary>{{hub.summary}}</p>
+  {{#if editable}}<details data-hub-private><summary data-focus-key="last-request">{{#if encounterActive}}{{localize 'BA.Hub.TargetAndRequest'}}{{else}}{{localize 'BA.Hub.LastRequest'}}{{/if}}</summary>
+    {{#if encounterActive}}{{#if combatActor}}<section class="ba-panel"><h2>Scene target</h2><label>Visible vehicle or person<select data-scene-target data-focus-key="scene-target" aria-describedby="{{sceneTargetHelpId}} {{sceneTargetStatusId}}" {{#if sceneTargets.disabled}}disabled{{/if}}>{{#each sceneTargets.options}}<option value="{{value}}" {{#if selected}}selected{{/if}} {{#if disabled}}disabled{{/if}}>{{label}}</option>{{/each}}</select></label><p id="{{sceneTargetHelpId}}">Choose a target without clicking the map. This does not attack. Your target is shared across your open sheets. Matching names are numbered in map order, top to bottom and left to right.</p><p id="{{sceneTargetStatusId}}" data-scene-target-status tabindex="-1" role="status" aria-live="polite">{{sceneTargets.status}}</p></section>{{/if}}{{/if}}
+    <p data-action-status data-focus-key="action-status" tabindex="0" role="status" aria-live="off" aria-atomic="true">{{actionStatusText}}</p>
+    <button type="button" data-action="viewActionReport" disabled>Open this request's Chat report</button>
+  </details>{{/if}}
+  <div class="ba-tablist" role="tablist" aria-label="{{localize 'BA.Hub.TabList'}}">
+    {{#each hub.tabs}}<button type="button" role="tab" id="{{domId}}" data-action="chooseHubTab" data-tab-id="{{id}}" data-keyboard-focus="true" aria-selected="{{#if selected}}true{{else}}false{{/if}}" aria-controls="{{panelId}}" tabindex="{{tabIndex}}">{{label}}</button>{{/each}}
+  </div>
+</div>

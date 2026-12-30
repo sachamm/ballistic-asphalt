@@ -6,6 +6,9 @@ import {resetGameplay,driver,vehicle,token,command,gm,owner,observer,scene,saveA
 import {execute,requestGmQueryReport,requestGmQueryResult,resolveGmQuery,startEncounterAdmission} from "../module/services/gameplay.mjs";
 import {RECEIPTS_KEPT,actorVersion,blockingReceipt,receiptOf,receiptsOf} from "../module/services/operation-receipts.mjs";
 import {canStartWorn} from "../module/rules/worn-gear.mjs";
+import {personalCarryLimit} from "../module/rules/personal-armor.mjs";
+import {carriedGE} from "../module/rules/personal-equipment.mjs";
+import {driverInstallLoad} from "../module/services/driver-install.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 
 let cards,ids,notices;
@@ -212,4 +215,17 @@ test("the query wrapper returns the answer with its card, and tells no answer fr
     assert.equal(unposted.result.resultingActorVersion,"av1:x");assert.equal(unposted.message,null);
     await assert.rejects(requestGmQueryReport("installCataloguePreset",p.uuid,request(p,"smg")),/chat is down/);
   }finally{game.user=gm;delete gm.query;}
+});
+
+test("the load shown before adding is the load after it, carried or worn, or the same refusal",async()=>{
+  let compared=0;
+  for(const [key,preset] of Object.entries(PERSONAL_PRESETS))for(const destination of ["carried",...(canStartWorn(preset.system)?["worn"]:[])]) {
+    const p=person();let shown,refusal;
+    try{shown=driverInstallLoad(p,{key,destination});}catch(error){refusal=error.message;}
+    if(refusal){await assert.rejects(send(p,request(p,key,destination)),error=>{assert.equal(error.message,refusal);return true;},key);continue;}
+    assert.equal((await send(p,request(p,key,destination))).status,"complete",key);
+    const limit=personalCarryLimit(p.system);assert.deepEqual({after:shown.after,limit:shown.limit},{after:carriedGE(p.items.contents,limit),limit},`${key}, ${destination}`);compared++;
+  }
+  assert.ok(compared>50);
+  const p=person();assert.equal(driverInstallLoad(p,{key:"backpack",destination:"worn"}).after,0);assert.equal(driverInstallLoad(p,{key:"backpack"}).after,5);
 });

@@ -709,7 +709,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster"]);
+const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","crew","removeCrew","swapSeats"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -4645,7 +4645,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="deployOwnedToken")return deployOwnedToken(actor,payload,current,user);
   // A Driver with a partly saved change takes no other change until it is reconciled (#965).
   if(actor?.type==="driver"&&!current.active)await clearForChange(actor);
-  if(["crew","swapSeats"].includes(action)&&!current.active)for(const id of [payload.person,payload.other]){const person=id?game.actors.get(id):null;if(person)await clearForChange(person);}
+  if(["crew","swapSeats"].includes(action)&&!current.active)for(const id of [payload.person,payload.other]){const person=id?game.actors.get(id):null;if(person?.testUserPermission(user,"OWNER"))await clearForChange(person);}
   if(action==="repairRoster")return repairRoster(actor,payload,current,user);
   // One guard for every weapon command, before any of them runs.
   assertMayUseWeapons(actor,action,payload,{actors:game.actors});
