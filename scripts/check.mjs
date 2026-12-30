@@ -5,6 +5,7 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import {checkUnitPilot} from "./check-unit-pilot.mjs";
+import {sheetListenerIssues} from "./sheet-listeners.mjs";
 import {assetRecordProblems,bookLinkProblems,licenseLineProblems,staticSvgAndColorIssues} from "./content-rules.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -32,6 +33,7 @@ const contentIssues = assetRecordProblems(contents);
 for (const [name, data] of contents) {
   const text = data.toString("utf8");
   contentIssues.push(...bookLinkProblems(name, text), ...licenseLineProblems(name, text), ...staticSvgAndColorIssues(name, text));
+  contentIssues.push(...sheetListenerIssues(name, text));
 }
 assert.equal(contentIssues.length, 0, contentIssues.join("\n"));
 

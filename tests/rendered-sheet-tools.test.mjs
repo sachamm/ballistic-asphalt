@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import {mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {pointerListeners} from "../scripts/sheet-listeners.mjs";
 import {parseColor,composite,luminance,contrast,ratioOf,partnerRange,grayAt,hex} from "../scripts/rendered-sheet/color.mjs";
 import {evaluateRun,summarize,walkStops,NEED} from "../scripts/rendered-sheet/verdicts.mjs";
 import {findBrowser,keyEventBase,launch} from "../scripts/rendered-sheet/cdp.mjs";
@@ -204,6 +205,42 @@ test("the synthetic contexts are plain data with unique ids and no saved or real
   assert.equal(FIXTURES["vehicle between encounters (GM)"]().phaseStatus,null);
 });
 
+// Inventory only the reviewed paths. An unrelated keydown handler elsewhere
+// must not excuse an additional pointer command on the same sheet.
+function assertPointerParity(file, source) {
+  const listeners = pointerListeners(source).map(({method, target, event, handler}) =>
+    [method, target, event, handler?.startsWith("event=>{") ? "inline" : handler]);
+  const expected = [];
+  if (file === "sheets/record-sheet.mjs") {
+    assert.match(source, /button\?\.addEventListener\("focus",refresh,options\)/);
+    expected.push(["addEventListener", "button?", "pointerenter", "refresh"]);
+  } else if (file === "sheets/equipment-catalogue.mjs") {
+    assert.match(source, /on\("focusin",event=>this\.#preview\(event.target\)\)/);
+    expected.push(["on", "", "pointerover", "event=>this.#preview(event.target)"],
+      ["on", "", "pointerleave", "()=>this.#hidePreview()"]);
+  } else if (file === "sheets/participant-drawer.mjs") {
+    // Native data-action buttons generate click for keyboard activation too.
+    // The context menu listener only suppresses the browser menu.
+    assert.match(source, /domScope\.on\(this\.element,"keydown",event=>this\._onDrawerKeydown\(event\)\)/);
+    expected.push(["on", "this.element", "click", "handlePointer"],
+      ["on", "this.element", "auxclick", "handlePointer"],
+      ["on", "this.element", "contextmenu", "inline"]);
+  } else if (file === "sheets/tactical-bar-app.mjs") {
+    assert.match(source, /bind\("keydown",\s*event => this\._keydown\(event\)\)/);
+    expected.push(["bind", "", "click", "pointer"], ["bind", "", "auxclick", "pointer"]);
+  }
+  assert.deepEqual(listeners, expected, file + ": unreviewed pointer listener or missing keyboard pair");
+}
+
+test("pointer guard catches direct, scoped and wrapped pointer-only commands",()=>{
+  for (const source of [
+    'addEventListener("click", select)',
+    'tile.addEventListener("click", select)',
+    "this.domScope.on(tile, 'click', select)",
+    'bind(\n  "click", select)'
+  ]) assert.throws(() => assertPointerParity("sheets/example.mjs", source), /unreviewed pointer listener/);
+});
+
 // Keyboard and pointer reach the same commands because every command is a
 // native button and the system adds no pointer-only path of its own.
 test("every command control is a native button, and no listener is pointer-only",()=>{
@@ -220,11 +257,11 @@ test("every command control is a native button, and no listener is pointer-only"
   assert.ok(actions>=160,`${actions} command controls checked`);
   const walk=directory=>readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(new URL(`${entry.name}/`,directory)):entry.name.endsWith(".mjs")?[new URL(entry.name,directory)]:[]);
   const files=[...walk(new URL("../module/",import.meta.url)),new URL("../ballistic-asphalt.mjs",import.meta.url)];
-  const pointer=/addEventListener\("(?:click|dblclick|contextmenu|wheel|mouse\w+|pointer\w+|drag\w*|drop|touch\w+)"/g;
-  const found=[];
-  for(const file of files)for(const [index,line] of readFileSync(file,"utf8").split("\n").entries())for(const [match] of line.matchAll(pointer))found.push({file:file.pathname.split("/module/").at(-1),line:index+1,match,paired:/addEventListener\("focus"/.test(line)});
-  assert.deepEqual(found.map(entry=>[entry.file,entry.match,entry.paired]),[["sheets/record-sheet.mjs",'addEventListener("pointerenter"',true]],"the one pointer listener refreshes help text and has a focus twin on the same control");
-  for(const file of files)assert.doesNotMatch(readFileSync(file,"utf8"),/canvas\.(stage|app\.stage)\.on\(|_onClickLeft|_onDragLeft/,`${file.pathname}: no canvas pointer workflow`);
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    assertPointerParity(file.pathname.split("/module/").at(-1), source);
+    assert.doesNotMatch(source,/canvas\.(stage|app\.stage)\.on\(|_onClickLeft|_onDragLeft/,`${file.pathname}: no canvas pointer workflow`);
+  }
 });
 
 // A browser may let focus leave the page after the last control or cycle back to
