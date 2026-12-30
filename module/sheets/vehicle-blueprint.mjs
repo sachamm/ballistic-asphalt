@@ -154,9 +154,12 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     const hooks=this.hookRegistry;
     if(this._watched===hooks||hooks.disposed)return;
     this._watched=hooks;
-    const redraw=()=>void this._redraw(),own=actor=>actor.uuid===this.document.uuid;
+    const redraw=()=>void this._redraw(),token=this.document.isToken?this.document.token:null;
     // Rights that are taken away take effect now, not with the next drawing of the window.
-    hooks.on("updateActor",actor=>{if(own(actor))this._checkAccess();});
+    // A counter with its own copy of the vehicle takes its rights from the vehicle it was copied from, which has the same id,
+    // or from the counter itself.
+    hooks.on("updateActor",actor=>{if(actor.id===this.document.id)this._checkAccess();});
+    if(token)hooks.on("updateToken",changed=>{if(changed.uuid===token.uuid)this._checkAccess();});
     hooks.on("updateUser",user=>{if(user.id===game.user.id){this._checkAccess();hooks.schedule(redraw);}});
     hooks.onMany(["ballisticAsphaltEncounterChanged","ballisticAsphaltSettingsChanged"],redraw,{coalesce:true});
     hooks.onMany(["createActor","updateActor","deleteActor"],redraw,{filter:actor=>actor.type==="driver"&&this._shown==="view",coalesce:true});

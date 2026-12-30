@@ -36,6 +36,8 @@ test("every body has both pages, with every place, bay and note in words",()=>{
     for(const face of view.facings)assert.ok(!view.svg||view.svg.includes(`data-facing="${face.key}"`),`${body}: the list and the picture show the same facings`);
   }
   assert.equal(placeText(t,"bus40","rear"),"Back");assert.equal(placeText(t,"cabOverEngine","rear"),"Bed back");assert.equal(placeText(t,"midsize","rearLeft"),"Rear left corner");
+  // Left over from another body: named as it was there, and never as a bare key.
+  assert.equal(placeText(t,"midsize","leftBack"),"Back left");assert.equal(placeText(t,"cabOverEngine","deck"),"Deck");assert.equal(placeText(t,"midsize","cabBack"),"Cab back");assert.equal(placeText(t,"midsize","nowhere"),"Place not recorded");
 });
 
 test("exact fractions are shown with words beside them, and sixths only where thirds meet halves",()=>{
@@ -218,6 +220,17 @@ test("losing sight closes the window without saving, on a change of the record o
     level=3;fired.clear();const {app,actor,page}=await open();
     level=0;fire(event,event==="updateActor"?actor:owner);assert.deepEqual(page(),[]);await settle();
     assert.equal(app.rendered,false);assert.equal(app.element,null);assert.equal(app.submits,0);
+  }
+});
+
+test("a counter with its own copy of the vehicle loses the page with the vehicle it was copied from, or with a change of its own",async()=>{
+  for(const event of ["updateActor","updateToken"]) {
+    level=3;fired.clear();game.user=owner;
+    const actor=vehicle("Car",driver("Pat")),token={uuid:"Scene.s.Token.t"};actor.testUserPermission=(who,asked)=>level>=(LEVELS[asked]??asked);
+    Object.defineProperties(actor,{uuid:{value:`${token.uuid}.Actor.${actor.id}`},isToken:{value:true},token:{value:token}});
+    const app=new VehicleBlueprintSheet();app.document=actor;await app.render({force:true});const page=()=>app.element.pages.map(row=>row.dataset.applicationPart);assert.deepEqual(page(),["view"]);
+    level=2;fire("updateToken",{uuid:"Scene.s.Token.other"});assert.deepEqual(page(),["view"],"another counter is not this one");
+    fire(event,event==="updateActor"?{id:actor.id,uuid:`Actor.${actor.id}`,type:"vehicle"}:token);assert.deepEqual(page(),[]);await settle();assert.deepEqual(page(),["public"]);
   }
 });
 

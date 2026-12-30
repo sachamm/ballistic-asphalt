@@ -13,13 +13,18 @@ const L="BA.Blueprint.",EPS=1e-6;
 export const REFIT_TOOLS=Object.freeze(["basic","improvised","mini","portable","garage"]);
 const splitBody=body=>isLongBody(body)||isOversizedHover(body)||body==="yacht";
 const placeGroup=body=>isTruckBody(body)?"PlaceTruck":splitBody(body)?"PlaceLong":"Place";
+// The places each set of names covers.
+const PLACES=Object.freeze({Place:["front","rear","left","right","top","underbody","deck"],PlaceLong:["front","rear","left","right","top","underbody","deck","leftBack","rightBack","topBack","underbodyBack","deckBack"],
+  PlaceTruck:["front","left","right","top","underbody","cabBack","bedFront","leftBack","rightBack","topBack","underbodyBack","rear"]});
 
 /** The name of a place on this body: a facing, a corner, a turret, or one nobody recorded. */
 export function placeText(t,body,place) {
   if(["turret","turretBack"].includes(place))return t(`${L}Mount.${place}`);
   if(isCorner(place)&&CORNERS.includes(place))return t(`${L}Mount.${place}`);
   if(place==="unrecorded"||!place)return t(`${L}Mount.unrecorded`);
-  return t(`${L}${placeGroup(body)}.${place}`);
+  // Something left over from another body can name a place this one lacks: it keeps the name it had there.
+  const group=[placeGroup(body),...Object.keys(PLACES)].find(name=>PLACES[name].includes(place));
+  return t(group?`${L}${group}.${place}`:`${L}Mount.unrecorded`);
 }
 /** {text, speech}: the exact fraction to show, and the words that say it. */
 export function spacesText(t,value) {
@@ -102,7 +107,7 @@ function workshopView(t,{access,open,gm}) {
     // Only a policy that locks built vehicles has a lock to open.
     toggle:gm&&access.canToggleWorkshopLock&&access.policy==="campaign-locked"?{open,label:t(`${L}Workshop.${open?"Relock":"Open"}`)}:null};
 }
-const stockText=(t,vm,{section,facing,layer,remainingPoints,totalPoints,purchaseCost})=>t(`${L}Paid.Row`,{place:section==="sidecar"?t(`${L}Board.sidecarPlace`,{place:t(`${L}Place.${facing}`)}):section==="bedBox"?t(`${L}Board.bedBoxPlace`,{place:t(`${L}Place.${facing}`)}):placeText(t,vm.body,facing),
+const stockText=(t,vm,{section,facing,layer,remainingPoints,totalPoints,purchaseCost})=>t(`${L}Paid.Row`,{place:section==="sidecar"?t(`${L}Board.sidecarPlace`,{place:placeText(t,"midsize",facing)}):section==="bedBox"?t(`${L}Board.bedBoxPlace`,{place:placeText(t,"midsize",facing)}):placeText(t,vm.body,facing),
   layer:t(`${L}Paid.Layer.${layer==="metal"?"metal":"plastic"}`),left:remainingPoints,total:totalPoints,cost:purchaseCost??0});
 function paidView(input) {
   const {t,vm,sheetId,gm,paid,clear}=input,{stock,log,mechanics,refusal=""}=paid;
