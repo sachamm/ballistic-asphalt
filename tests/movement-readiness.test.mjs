@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {vehicleSpeedBlocker,vehicleAccelerationBlocker,vehicleMoveBlocker,vehicleManeuverBlocker,vehicleHazardBlocker,speedTurnKey,movementPhaseKey,phaseTurnState} from "../module/rules/movement-readiness.mjs";
 import {maneuverCommandContext} from "../module/sheets/maneuver-availability.mjs";
 import {phaseKey} from "../module/services/gameplay.mjs";
@@ -198,13 +197,10 @@ test("the explanations read records without changing them",async()=>{
   assert.deepEqual({car:f.car.system,pilot:f.pilot.system,state:saved},before);
 });
 
-test("the record sheet explains an unavailable hazard roll beside its buttons",async()=>{
+test("the hazard roll's explanation is ready for the control that offers it",async()=>{
   const f=await encounterFixture(),view=(sheetId="sheet",state=saved)=>maneuverCommandContext({sheetId,vehicle:f.car.system,vehicleUuid:f.car.uuid,state}).hazard;
   assert.deepEqual(view(),{unavailable:"",helpId:""});
   f.car.system.destroyed=true;
   assert.deepEqual(view(),{unavailable:"This vehicle is destroyed.",helpId:"sheet-hazard-unavailable"});assert.notEqual(view("other").helpId,view().helpId);
   assert.equal(view("sheet",{...saved,active:false}).unavailable,"","no commands between encounters");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8"),when="{{#if maneuverCommandHelp.hazard.unavailable}}",id="{{maneuverCommandHelp.hazard.helpId}}";
-  for(const text of [`${when}<p id="${id}" class="ba-action-unavailable" data-hazard-unavailable>Hazard rolls unavailable now: {{maneuverCommandHelp.hazard.unavailable}}</p>{{/if}}`,
-    `data-action="hazard"${when} aria-describedby="${id}"{{/if}}>Resolve hazard</button>`,`-small-tree-help${when} ${id}{{/if}}">Small tree</button>`])assert.ok(template.includes(text),text);
 });

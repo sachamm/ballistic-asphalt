@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Synthetic contexts for templates/record-sheet.hbs and the Driver Hub. They are invented for
+// Synthetic Driver contexts, from which window-fixtures.mjs draws the Driver Hub. They are invented for
 // layout and style checks: every name, number and sentence is a stand-in, no
 // rule is evaluated and nothing here is evidence of game behavior. Each
 // context turns on as many template branches as it can, including refusal
@@ -25,71 +25,7 @@ const base=({gm,editable=true})=>({
   phaseStatus:{headingId:id("phase-heading"),ownId:id("phase-own"),title:"Turn 2, phase 3",own:"This vehicle still has 1″ to move, after Fast car and Walker.",lines:["Next to move: Fast car (2″ left).","Then: Walker (0.5″ left) and this synthetic vehicle (1″ left).","2 hits are queued and will be applied when the phase ends.",`Unresolved, waiting for the GM to reconcile: ${LONG}`,"The phase cannot end until this is resolved: movement by Fast car, Walker and this synthetic vehicle."]}
 });
 
-export function vehicleEncounter({gm=true}={}) {
-  const crewHelp=key=>({raiseHelpId:id(`${key}-raise`),raiseUnavailable:LONG,concealHelpId:id(`${key}-conceal`),concealUnavailable:"The turret is already concealed.",retractHelpId:id(`${key}-retract`),retractUnavailable:"The pair is already retracted."});
-  return {...base({gm}),combatActor:true,vehicle:true,active:true,encounterActive:true,initialized:true,hasEquipment:true,burning:true,destroyed:false,
-    phaseLabel:"Turn 2 · Phase 3 · 1″ allowance",spent:0,pending:2,reflexEvidence:"Reflex roll 4 recorded this turn.",
-    sceneSourceHelpId:id("source-help"),sceneSourceStatusId:id("source-status"),sceneSources:{disabled:false,invalid:true,status:"Two counters share this vehicle. Choose one.",options:options("Choose a counter","Counter at 12.5, 8 facing 90","Counter at 30, 14.25 facing 270")},
-    tripStatusId:id("trip-status"),tripHelpId:id("trip-help"),tripErrorId:id("trip-error"),tripStatus:"Confirmed departure mass: 5,480 lb.",tripWritable:false,tripInputError:"Enter whole pounds.",tripBlocked:"A new departure mass waits until the encounter ends.",
-    hardwareStatus:"active suspension installed",turretElevation:"Turret elevation: level.",
-    nightCombat:true,gmEncounterHelp:gm?{next:help("Resolve damage & next phase"),end:{...help("End encounter"),text:""}}:{},phaseEndUnconfirmed:gm,debrisRecordDamaged:gm,
-    ignitionStatus:"running",plantDrowned:"Drowned in 2 ft of water",openDoors:"left",
-    attackInputErrors:errors(["difficulty","groundX","groundY","tire","searchlightNumber","modifier","grenadeDelay"]),
-    maneuverCommandHelp:{continueSpecial:{unavailable:"Continue in the next phase with movement.",helpId:id("special-help")},hazard:{unavailable:"No hazard is pending.",helpId:id("hazard-help")}},
-    jumpMarkerAngle:30,airborne:"Airborne: 2 of 4 inches flown.",falling:"Falling: impact in phase 4.",specialManeuver:"Bootlegger reversal",edgeCorner:"One corner hangs over an edge.",edgeLanding:"Landed on its side after an edge drop.",crash:"skid",
-    conditionLabel:"Dry road, level.",conditionChoices:[{label:"Surface",input:"surface",options:options("Dry","Wet","Oil")},{label:"Bank",input:"bank",options:options("Level","Banked left","Banked right")}],
-    rearChoice:{types:options("Standard","Solid"),options:[{key:"radial",label:"Radial"}]},
-    designChoices:[{label:"Body",name:"body",locked:true,options:options("Midsize")},{label:"Tires",name:"tire",options:options("Puncture resistant")}],designFlags:[{name:"streamlined",label:"Streamlined",checked:true},{name:"reversed",label:"Reversed layout",locked:true}],
-    design:{wheels:4,budget:0},stats:{weight:5480,maxLoad:5760,cost:18250,usedSpaces:13,spaces:13,acceleration:5,topSpeed:120,handlingClass:3,errors:["Interior space exceeded.","Budget exceeded."]},designStatus:"2 design problems.",
-    crew:[{id:"p1",name:"Synthetic driver",role:"driver"},{id:"p2",name:"Synthetic gunner with a long name",role:"gunner"}],people:[{id:"p1",name:"Synthetic driver"}],
-    serviceFunds:"$4,200",weapon:false,tires:[{label:"Front left",value:6,max:9,index:0},{label:"Front right",value:0,max:9,index:1,missing:true},{label:"Rear left",value:0,max:9,index:2,wheelLost:true}],
-    weaponsConcealed:!gm,facings:options("Front","Rear","Left","Right","Top","Underbody"),
-    automaticGroundProfiles:[{name:"Spike dropper",configured:true,distance:4,automatic:true}],
-    linkCommandHelp:{link1:{fireUnavailable:LONG,fireHelpId:id("link-fire"),fireRaiseUnavailable:"A member is moving.",fireRaiseHelpId:id("link-fire-raise"),fireLowerUnavailable:LONG,fireLowerHelpId:id("link-fire-lower")},link2:{raiseUnavailable:"Already raised.",raiseHelpId:id("link-raise"),lowerUnavailable:LONG,lowerHelpId:id("link-lower")}},
-    utilityCommandHelp:{feeds:{w1:{selectHelpId:id("feed-help"),selectUnavailable:"The firer has acted this turn.",selectAll:false}}},
-    salvoOptions:options("Other vehicle","Person on foot"),
-    equipment:[
-      {id:"w1",name:"Machine gun",weapon:true,weaponDisplayName:"Machine gun (front)",weaponActionLabel:"Machine gun, front mount, weapon 1 of 3",weaponOrdinal:"Weapon 1 of 3",mount:"front",durability:3,ammo:20,magazineCompatible:true,feeds:options("Standard rounds, 20","High-density rounds, 10"),fireUnavailable:LONG,fireHelpId:id("fire-help"),automaticUnavailable:"No target is in the arc.",automaticHelpId:id("auto-help"),legacyLink:true,groupFireUnavailable:"The linked partner is destroyed.",groupFireHelpId:id("group-help")},
-      {id:"w2",name:"Laser",weapon:true,weaponDisplayName:"Laser (turret)",weaponActionLabel:"Laser, turret, weapon 2 of 3",weaponOrdinal:"Weapon 2 of 3",mount:"turret",durability:2,energy:true,automatic:true},
-      {id:"w3",name:"Variable rocket pod",weapon:true,variablePod:true,salvoRows:[2,3,4,5,6],weaponActionLabel:"Variable rocket pod, rear mount, weapon 3 of 3",weaponOrdinal:"Weapon 3 of 3",mount:"rear",durability:5,ammo:30},
-      {id:"link1",name:"Link",explicitLink:true,linkDisplayName:"Link A",linkActionLabel:"Link A: machine gun and smokescreen",linkSummary:"Machine gun + smokescreen",hasLinkControls:true,linkAimChoices:options("Machine gun"),linkIssue:"One member is disabled.",linkAimNotes:["The aimed type falls back to the first direct-fire weapon."],mixedLink:true,deploymentHelpId:id("deploy1"),deploymentMembers:[{label:"Wheelguard pair",position:"raised",pending:true}],canFireRaise:false,fireRaiseIssue:"already raised",canFireLower:true,mount:"—",durability:1,statusComponent:true},
-      {id:"link2",name:"Link",explicitLink:true,linkDisplayName:"Link B",linkActionLabel:"Link B: turret and guards",linkSummary:"Turret + guards",deploymentLink:true,deploymentHelpId:id("deploy2"),deploymentMembers:[{label:"Pop-up turret",position:"concealed"}],canRaise:true,canLower:false,lowerIssue:"already lowered",mount:"—",durability:1,statusComponent:true},
-      {id:"gl1",name:"Grenade launcher",weapon:true,weaponDisplayName:"Grenade launcher (left)",weaponActionLabel:"Grenade launcher, left mount",weaponOrdinal:"",mount:"left",durability:2,ammo:3,automatic:true,vehicleLauncher:true,launcherSeveral:true,launcherSetup:true,launcherFeeds:[{value:"",label:"Built-in",count:3,capacity:10,rounds:"smoke, fragmentation (impact), burningOil",selected:true},{value:"m1",label:"Extra 1",count:0,capacity:10,rounds:"empty"}],launcherNext:"smoke",launcherFuse:"timer",launcherHelpId:id("vehicle-launcher-help"),launcherUnavailable:LONG,launcherUnavailableId:id("vehicle-launcher-unavailable"),launcherLoadUnavailable:LONG,launcherLoadUnavailableId:id("vehicle-launcher-load"),launcherPayloads:"smoke $20, fragmentation $25, burningOil $75; an impact fuse adds $50"},
-      {id:"c1",name:"A concealed component",concealed:true,mount:"rear",durability:2}
-    ],
-    fixedObstacles:{available:true,statusId:id("obstacle-status"),previewId:id("obstacle-preview"),helpId:id("obstacle-help"),status:"1 obstacle in contact.",options:options("Concrete block"),dms:["0","1/3","2/3","1"],notes:["Head-on uses the leading face.","A ramplate changes the damage."]},
-    ditchFalls:{available:false,statusId:id("ditch-status"),previewId:id("ditch-preview"),helpId:id("ditch-help"),status:"No ditch is under the counter.",options:[],notes:["A fall into a ditch is resolved once."]},
-    rubbleCollisions:{available:true,statusId:id("rubble-status"),previewId:id("rubble-preview"),helpId:id("rubble-help"),status:"1 rubble Region in contact.",options:options("Rubble pile"),notes:["Rubble is a fixed obstacle for a vehicle."]},
-    vehicleLaunchers:true,
-    areaSweep:{helpId:id("area-sweep-help"),weapons:[{id:"w1",label:"Machine gun (front), front",unavailable:LONG,unavailableId:id("area-sweep-w1")},{id:"w2",label:"Laser (turret), turret",unavailable:"",unavailableId:""}]},
-    sidecarJettison:{headingId:id("sidecar-jettison-heading"),unavailable:LONG,helpId:id("sidecar-jettison-help")},
-    bladePass:{headingId:id("blade-pass-heading"),title:"Cycle blades",blades:"cycle blades",unavailable:LONG,helpId:id("blade-pass-help")},
-    safetySeats:[{id:"s1",name:"Impact seat",occupant:"Synthetic driver",harness:true}],wheelguards:[{id:"g1",name:"Wheelguard",corner:"front left",remaining:4}],
-    stealth:{on:gm,topSpeed:52.5,acceleration:2.5,driveNoise:"Drive noise carries up to 2 inches in the open. A wall or closed door blocks it."},
-    weaponDeclaration:[{text:"Front: one small-bore port."},{text:"Turret: one energy port."}],
-    popupTurrets:[{id:"t1",name:"Pop-up turret",raised:false},{id:"t2",name:"Second pop-up turret",raised:true,pending:true}],crewMechanismHelp:{t1:crewHelp("t1"),a1:crewHelp("a1")},
-    remoteMineFields:[{id:"m1",label:"Mine field at 14, 9"}],searchlights:[{id:"l1",number:1,name:"Searchlight",condition:"working",last:"tracked Opponent 1"}],
-    guardActuators:[{id:"a1",name:"Front guard pair",configured:true,raised:true}],
-    tipper:{percent:29,mode:"raising",spilling:true,status:"Raising (29%, 5 turns to full height); loose cargo spilling out."}
-  };
-}
-
-export function vehicleIdle() {
-  const view=vehicleEncounter({gm:true});
-  return {...view,active:false,encounterActive:false,phaseStatus:null,phaseLabel:"Between encounters",burning:false,destroyed:true,gmEncounterHelp:{start:help("Start scene encounter")},phaseEndUnconfirmed:false,debrisRecordDamaged:false,tripWritable:true,tripBlocked:"",
-    refitAllowed:true,gmConnected:false,addAllowed:false,presetAllowed:true,removeAllowed:true,presets:options("Machine gun","Smokescreen"),stockDesignAllowed:true,stockDesigns:options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Copper Rivet · Subcompact · $3,912 · HC 4 · 92.5 mph"),purchaseHelpIds:{weapon:id("buy-weapon"),accessory:id("buy-accessory")},purchaseCorners:["front left","front right"],
-    plantPurchase:{available:false,reason:LONG},plantPurchaseHelpId:id("plant-help"),tireChange:{types:options("Standard","Solid"),options:[{key:"steelbelted",label:"Steelbelting",checked:true}],quote:"Four tires: $1,600."},
-    suspensionUpgrade:null,sidecarRemoval:{refusal:LONG},sidecarRemovalHelpId:id("sidecar-help"),serviceHelpId:id("service-help"),
-    service:{minutes:90,armorStock:[{facing:"front",layer:"plastic",remainingPoints:3,totalPoints:6,purchaseCost:120,stockId:"k1"}],log:[{operation:"repair",target:"Front armor",success:true,minutes:30,cost:50}],replacements:[{name:"Rocket launcher"}],salvaged:[{name:"Rear spare",tireSpec:{size:"midsize"},carried:true,system:{durability:{value:4,max:6}},inventoryId:"i3",sale:{refusal:"Unload the spare before selling it."}},{name:"Spare tire",system:{durability:{value:4,max:9}},purchaseCost:200,inventoryId:"i1",transfer:true,sale:{refusal:"A transfer is unfinished."}},{name:"Laser",system:{durability:{value:2,max:2}},inventoryId:"i2",sale:{price:1500}}]},
-    armorSections:[{value:"body",label:"Vehicle body"},{value:"bedBox",label:"Open-bed armored box (6 base facings)"}],tipper:null,
-    mechanics:[{id:"p1",name:"Synthetic mechanic"}],serviceTargets:options("Front armor","Machine gun"),serviceDestinations:options("Parts inventory"),armorTypeChange:{types:options("Fireproof"),text:"Changing costs $900."},metalFinishChange:null,
-    equipment:view.equipment.map(item=>({...item,aimingAid:item.id==="w2",aimingSummary:"Aided by the gunner",aimingPeople:options("Synthetic gunner"),linkChoices:[{value:"w1",label:"Machine gun (front)",checked:true},{value:"w2",label:"Laser (turret)"}],paidHardware:[{hardware:"switch",label:"magazine switch",total:250}]})),
-    safetySeats:[{id:"s1",name:"Impact seat",occupant:"Synthetic driver",harness:true,people:options("Synthetic driver")}],wheelguards:[{id:"g1",name:"Wheelguard",corner:"front left",remaining:4,plastic:4,metal:0,positions:options("Front left","Front right")}],
-    guardActuators:[{id:"a1",name:"Front guard pair",configured:false,members:[{value:"g1",label:"Front left guard",checked:true},{value:"g2",label:"Front right guard"}]}]
-  };
-}
-
-export function characterEncounter({gm=true}={}) {
+function characterEncounter({gm=true}={}) {
   const gear=key=>({worn:id(`${key}-worn`),carried:id(`${key}-carried`),laidDown:id(`${key}-laid`),move:id(`${key}-move`)});
   return {...base({gm}),combatActor:true,character:true,active:true,encounterActive:true,burning:false,destroyed:false,
     phaseStatus:{...base({gm}).phaseStatus,own:"This character is next to move: 0.5″ still to resolve this phase."},
@@ -129,19 +65,7 @@ export function characterEncounter({gm=true}={}) {
   };
 }
 
-export const observerVehicle=()=>({...vehicleEncounter({gm:false}),editable:false});
-
-export const FIXTURES={
-  "fake weapon fitting":()=>({...base({gm:false}),phaseStatus:null,sceneTargets:null,
-    groups:[{label:"Construction",fields:[{name:"system.mount",label:"Weapon facing / turret",type:"text",value:"front"}]}],
-    fakePorts:options("Small-bore projectile","Large-bore projectile","Dropped liquid","Rocket")}),
-  "vehicle in an encounter (GM)":()=>vehicleEncounter({gm:true}),
-  "vehicle in an encounter (player)":()=>vehicleEncounter({gm:false}),
-  "vehicle in an encounter (observer, read-only)":observerVehicle,
-  "vehicle between encounters (GM)":vehicleIdle
-};
-
-// The Driver contexts the Driver Hub's windows are drawn from (window-fixtures.mjs).
+// Who sees the character, and when.
 export const DRIVER_CONTEXTS={
   "character on foot in an encounter (GM)":()=>characterEncounter({gm:true}),
   "character on foot in an encounter (player)":()=>characterEncounter({gm:false}),

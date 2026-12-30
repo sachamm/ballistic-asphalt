@@ -112,14 +112,7 @@ test("the sheet's help map covers every listed turret and wheelguard pair row",a
   assert.match(help[f.actuator.id].raiseUnavailable,/already in that position/);
 });
 
-test("the record sheet links each unavailable crew mechanism command to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  const open=String.raw`\{\{#with \(lookup \.\./crewMechanismHelp id\) as \|help\|\}\}`;
-  for(const [key,label] of [["raise","Raise turret"],["conceal","Conceal turret"],["raise","Raise wheel guards"],["retract","Retract wheel guards"]]) {
-    assert.match(template,new RegExp(`<p id="\\{\\{help\\.${key}HelpId\\}\\}"[^>]*>${label} unavailable now: \\{\\{help\\.${key}Unavailable\\}\\}</p>`),label);
-    assert.match(template,new RegExp(`${open}\\{\\{#if help\\.${key}Unavailable\\}\\} aria-describedby="\\{\\{help\\.${key}HelpId\\}\\}"\\{\\{/if\\}\\}\\{\\{/with\\}\\}>${label}</button>`),label);
-  }
-  assert.doesNotMatch(template,/\{\{\{help\./,"explanations stay escaped");
+test("the vehicle context carries the crew mechanisms' explanations",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/crewMechanismHelp:vehicle\?crewMechanismHelp\(\{sheetId:this\.id,items:document\.items\.contents,vehicle:document\.system,vehicleUuid:document\.uuid,state\}\):\{\}/);
 });

@@ -141,13 +141,7 @@ test("sheet context gives sheet-unique description ids only for unavailable cont
   f.car.system.destroyed=false;f.car.system.turnState.crash=null;f.car.system.speed=7;assert.deepEqual(view(),empty,"malformed records are left to the service");
 });
 
-test("the record sheet links each unavailable pending-movement control to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  for(const [key,text,data] of [["continueSpecial","Continue special maneuver unavailable now","continue-special"]])
-    assert.match(template,new RegExp(`\\{\\{#if maneuverCommandHelp\\.${key}\\.unavailable\\}\\}<p id="\\{\\{maneuverCommandHelp\\.${key}\\.helpId\\}\\}" class="ba-action-unavailable" data-${data}-unavailable>${text}: \\{\\{maneuverCommandHelp\\.${key}\\.unavailable\\}\\}</p>\\{\\{/if\\}\\}`));
-  for(const [action,key,label] of [["continueSpecial","continueSpecial","Continue special maneuver"]])
-    assert.match(template,new RegExp(`data-action="${action}"\\{\\{#if maneuverCommandHelp\\.${key}\\.unavailable\\}\\} aria-describedby="\\{\\{maneuverCommandHelp\\.${key}\\.helpId\\}\\}"\\{\\{/if\\}\\}>${label}</button>`));
-  assert.doesNotMatch(template,/\{\{\{maneuverCommandHelp/,"explanations stay escaped");
+test("the vehicle context carries the pending movement's explanations",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/maneuverCommandHelp:vehicle&&this\._rulesSupported!==false\?maneuverCommandContext\(\{sheetId:this\.id,vehicle:document\.system,vehicleUuid:document\.uuid,state\}\):null,/);
 });

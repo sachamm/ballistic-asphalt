@@ -316,9 +316,7 @@ test("a jump passes over what stands under it while it is high, and meets what s
   assert.ok(parked);
 });
 
-test("the sheet offers the Catalog controls, and its payloads carry the drop and the landing slope",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/\{\{#if jumpCatalog\}\}.*data-input="jumpDrop".*data-input="jumpLandingSlope".*Uncle Albert's Catalog from Hell, pp\. 150-154.*\{\{else\}\}\{\{#if gm\}\}.*data-input="jumpSlope"/s);
+test("the takeoff and landing payloads carry the Catalog's drop and landing slope",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/\{drop:input\.value\}/);assert.match(sheet,/\{landingSlope:input\.value\}/);
 });

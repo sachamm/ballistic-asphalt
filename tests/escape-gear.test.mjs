@@ -13,7 +13,7 @@ const {advanceEscapeFlight, applyGliderHazard, ejectionSeatBodyRefusal, ejection
 import {reopened} from "./support/data-model.mjs";
 import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay, driver, vehicle, token, scene, command, saved} from "./support/gameplay-fixture.mjs";
-import {actorTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 
 const BOOK = "compendium-2e-1990";
 function allowCompendium() {
@@ -526,12 +526,8 @@ test("codex review regressions: movement bounds, heading validation, GM updraft 
   assert.equal(scene.tokens.find(t => t.actor === synthPilot).x, 300);
 });
 
-test("the actor windows expose ejection seat and escape flight UI controls", async () => {
-  const hbs = actorTemplates();
-  assert.match(hbs, /data-ejection-seats/);
-  assert.match(hbs, /data-action="fireEjectionSeat"/);
-  assert.match(hbs, /data-action="configureEjectionSeat"/);
-  assert.match(hbs, /data-action="replaceEjectionSeat"/);
+test("the Driver Hub exposes the escape flight controls", async () => {
+  const hbs = driverTemplates();
   assert.match(hbs, /data-escape-flight/);
   assert.match(hbs, /\{\{#if gm\}\}<label>Updraft \(inches, GM\)/);
   assert.match(hbs, /data-action="launchHangGlider"/);

@@ -12,7 +12,7 @@ import {obstacleChoices,execute,registerGameplay,encounter,phaseKey} from "../mo
 import {NO_OBSTACLE_IN_REACH,RESUME_ON_OTHER_SCENE,placedObstacleData,carriedEntry,carriedStatus,obstacleOperation,obstacleCorrections,recordRemedy} from "../module/services/obstacle-carrying.mjs";
 import {phaseStamp} from "../module/rules/hazards.mjs";
 import {resetGameplay,documents,hooks,Collection,driver,vehicle,gun,token,command,owner,scene,saved,phases,RegionDocument,mergePath,gmNotices} from "./support/gameplay-fixture.mjs";
-import {actorTemplates,driverTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates,shippedTemplates} from "./support/driver-templates.mjs";
 // Distinct ids, as Foundry gives: record ids and saved put-down destinations.
 beforeEach(()=>{resetGameplay();let next=0;foundry.utils.randomID=()=>`id${++next}`;});
 
@@ -1058,7 +1058,7 @@ test("a pick-up is refused where the same obstacle couldn't be put down again",a
 test("the template uses no numeric path segments, and a seated character's sheet keeps the GM's corrections",async()=>{
   // Handlebars paths are safest without numeric segments such as `.0.`; the
   // sheet precomputes what it shows instead.
-  const template=actorTemplates();
+  const template=shippedTemplates().map(([,text])=>text.replace(/{{!--.*?--}}/gs,"")).join("\n");
   assert.deepEqual([...template.matchAll(/\{\{[^}]*\.\d+(\.|\}|\s)[^}]*\}\}/g)].map(match=>match[0]),[]);
   const {p}=walker();p.system.onFoot=false;
   const fix={entryId:"x",name:"Crate",mode:"cancel"};

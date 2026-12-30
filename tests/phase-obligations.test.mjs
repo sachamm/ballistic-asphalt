@@ -142,12 +142,7 @@ test("a malformed participant record shows the unavailable line instead of a gue
   assert.deepEqual([shown.title,shown.own,shown.lines],["unavailable","",[PHASE_STATUS_UNAVAILABLE]]);
 });
 
-test("the template shows the panel once, above the controls, with a polite status for the viewed record",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  const panel=`{{#if phaseStatus}}<section class="ba-panel" data-phase-status aria-labelledby="{{phaseStatus.headingId}}"><h2 id="{{phaseStatus.headingId}}">This phase: <span data-phase-title>{{phaseStatus.title}}</span></h2><p id="{{phaseStatus.ownId}}" data-phase-own role="status" aria-live="polite" aria-atomic="true"{{#unless phaseStatus.own}} hidden{{/unless}}>{{phaseStatus.own}}</p><ul data-phase-lines>{{#each phaseStatus.lines}}<li>{{this}}</li>{{/each}}</ul>`;
-  assert.equal(template.split(panel).length-1,1);
-  assert.ok(template.indexOf(panel)<template.indexOf("<fieldset"),"observers and owners both see it: it sits outside the editable fieldset");
-  assert.ok(template.indexOf(panel)>template.indexOf('class="ba-banner"'));
+test("the phase status is bound on both render passes and let go of again",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.equal(sheet.split("this._bindPhaseStatus();").length-1,2,"bound on both render passes");
   assert.match(sheet,/for\(const \[event,id\]of this\._phaseStatusHooks\?\?\[\]\)Hooks\.off\(event,id\);/);

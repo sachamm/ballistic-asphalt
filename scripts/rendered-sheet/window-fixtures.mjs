@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Synthetic contexts for the system's other windows: an item's record sheet,
-// the three tool windows and the chat cards the system posts. Like
+// Synthetic contexts for the system's windows: the Vehicle Blueprint, item
+// sheets, Driver Hub, Tactical Bar, tool windows and chat cards. Like
 // fixtures.mjs, everything here is invented for layout and style checks; no
 // rule is evaluated and nothing is evidence of game behavior.
 import {buildSideElevation} from "../../module/sheets/view-models/side-elevation-vm.mjs";
@@ -11,7 +11,8 @@ import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
 import {blueprintPublicView,blueprintView} from "../../module/sheets/view-models/blueprint-view-vm.mjs";
 import {buildPublicVehicleVM} from "../../module/sheets/view-models/public-vehicle-vm.mjs";
-import {blueprintEditView} from "../../module/sheets/view-models/blueprint-edit-vm.mjs";
+import {blueprintEditView,designFields,designPatch} from "../../module/sheets/view-models/blueprint-edit-vm.mjs";
+import {BlueprintDraft} from "../../module/sheets/blueprint-draft.mjs";
 import {buildVehicleSchematicVM} from "../../module/sheets/view-models/vehicle-schematic-vm.mjs";
 import {arcInsetSvg,wireframeFittings} from "../../module/sheets/blueprint-svg.mjs";
 import {effectiveWorkshopAccess} from "../../module/services/workshop-access.mjs";
@@ -30,7 +31,7 @@ const LONG_ID="Actor.syntheticIdentifier0123456789.Item.anotherSyntheticIdentifi
 const options=(...labels)=>labels.map((label,index)=>({value:`v${index}`,label,selected:index===0}));
 const RECORD_SHEET="sheet ballistic-asphalt record-sheet";
 
-// An item's sheet is the record-sheet template with no actor panels.
+// What every item sheet shows.
 const item=({editable=true,...extra}={})=>({
   editable,gm:true,name:"Synthetic component with a fairly long name",profileLabel:"Classic profile (synthetic)",notes:"Synthetic notes.\nSecond line.",rulesReference:"Synthetic reference",
   groups:[
@@ -41,7 +42,8 @@ const item=({editable=true,...extra}={})=>({
   ...extra
 });
 
-function itemWindow(type,mode) {
+const FAKE_PORTS=()=>options("Small-bore projectile","Large-bore projectile","Dropped liquid","Rocket");
+function itemWindow(type,mode,extra={}) {
   const weapon=type==="weapon",editable=mode!=="observer",locked=mode==="encounter";
   return {template:"item-sheet.hbs",classes:RECORD_SHEET+" ba-item-sheet",form:true,width:520,context:()=>{
     const view=item({editable,gm:mode==="GM",sheetId:id(type+"-"+mode),encounterActive:locked,resourcesLocked:locked,
@@ -54,7 +56,7 @@ function itemWindow(type,mode) {
     if(weapon)Object.assign(view,{burstReference:"1 inch",magazines:[{number:1,value:3,max:10,selected:true}]});
     else if(editable)Object.assign(view,{aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,bodyPrice:{weight:42,cost:550},hardwareStatus:"Installed"});
     else Object.assign(view,{wornArmorItem:true,personalFullLoad:true});
-    return view;
+    return {...view,...extra};
   }};
 }
 
@@ -215,15 +217,37 @@ const blueprint=({name,design={},selected=null,gm=true,active=false,clear=false,
     paid:{stock:[STOCK],log:[{operation:"installArmor",success:true,appliedPoints:3,total:9,threshold:7,minutes:60}],mechanics:[{id:"p1",name:"Synthetic mechanic with a long name"}],mechanic:"p1",tools:"basic",refusal:active?"Armor is fitted between encounters.":""},
     clear:clear?{entry:STOCK}:null,deploy:{refusal:active?"Place counters between encounters.":""},busy:false,status,failed})});
 };
-const builder=(step,{review=null,width=920,drag=false}={})=>({...BLUEPRINT,width,parts:["vehicle-blueprint-edit.hbs"],context:()=>{
+const builder=(step,{review=null,width=920,drag=false,...state}={})=>({...BLUEPRINT,width,parts:["vehicle-blueprint-edit.hbs"],context:()=>{
   const record=vehicle({chassis:"standard",suspension:"heavy",plant:"car3",tire:"standard",wheels:4,armorType:"plastic"});
   record.system.service={armorStock:[STOCK]};
   const vm=buildVehicleSchematicVM({vehicle:record,items:[],mode:"edit",activeDrag:drag?{preset:INSTALLABLE_PRESETS.gun}:null});
   return plainJson({view:blueprintEditView({t,sheetId:id("builder-"+step),ruleset:"deluxe-1985",name:LONG_NAME,system:record.system,vm,step,
     crewName:()=>"Synthetic driver",access:effectiveWorkshopAccess({role:{isGM:true}}),publications:new Set(["compendium-2e-1990"]),
     dirty:true,changes:{installs:[{presetKey:"gun",destinationId:"facing:front"}]},review,proposedBody:"pickup",
-    usedSpaces:vm.totals.usedSpaces,spaces:vm.totals.spaces,hovered:drag?"facing:front":"",errors:step===6?["Check front armor. "+LONG]:[]})});
+    usedSpaces:vm.totals.usedSpaces,spaces:vm.totals.spaces,hovered:drag?"facing:front":"",errors:step===6?["Check front armor. "+LONG]:[],...state})});
 }});
+/**
+ * The Builder over a real draft, for the check that works it by keyboard. `change` and `go` do what the sheet's own
+ * handlers do with a field and a step button, and `page` is the window as it then stands.
+ */
+export function builderSession() {
+  const record=vehicle({chassis:"standard",suspension:"heavy",plant:"car3",tire:"standard",wheels:4,armorType:"plastic"}),sheetId=id("builder-keys");
+  record.system.initialized=false;
+  const draft=new BlueprintDraft({vehicle:record,items:[]});
+  const input=()=>({t,ruleset:"deluxe-1985",system:draft.system,access:effectiveWorkshopAccess({role:{isGM:true}}),publications:new Set(["compendium-2e-1990"])});
+  let step=1;
+  return {sheetId,
+    go(next){step=next;},
+    change({key,value,checked}) {
+      const fields=input(),spec=designFields(fields).find(row=>row.key===key&&row.step===step&&!row.locked);
+      if(!spec||spec.options)throw new Error(`The step has no open number or check box: ${key}`);
+      draft.editDesign(designPatch(fields.system.design,spec,spec.flag?checked:value));
+    },
+    page:()=>({...BLUEPRINT,width:920,parts:["vehicle-blueprint-edit.hbs"],context:()=>{
+      const {errors}=draft.validate(),vm=buildVehicleSchematicVM({vehicle:{system:draft.system},items:draft.virtualItems,constructionResult:draft.validate(),mode:"edit"});
+      return plainJson({view:blueprintEditView({...input(),sheetId,name:LONG_NAME,vm,step,crewName:()=>"Synthetic driver",dirty:draft.dirty,changes:draft.changes,review:draft.review,usedSpaces:vm.totals.usedSpaces,spaces:vm.totals.spaces,errors})});
+    }})};
+}
 const exterior=({name,near=false})=>()=>plainJson({view:blueprintPublicView({t,sheetId:id(name),bodyName:"Synthetic body",vm:buildPublicVehicleVM({vehicle:vehicle({}),items:BLUEPRINT_ITEMS,state:{known:{}},seesDecoysOverride:near})})});
 
 // The Driver Hub draws its own team view over the Driver contexts of fixtures.mjs.
@@ -265,6 +289,8 @@ export const WINDOWS={
   "vehicle blueprint: armor, narrow":builder(4,{width:320}),
   "vehicle blueprint: equipment, valid and invalid drop targets":builder(5,{drag:true}),
   "vehicle blueprint: validation":builder(6),
+  "vehicle blueprint: a save the GM did not confirm":builder(6,{failed:true,status:LONG,recovery:{label:"Synthetic recovery",text:LONG,retry:true,finish:true}}),
+  "vehicle blueprint: equipment, closed to changes":builder(5,{blocked:LONG}),
   "vehicle blueprint: view":{...BLUEPRINT,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-view",selected:{kind:"item",id:"gun"}})},
   "vehicle blueprint: view, clearing a paid record, narrow":{...BLUEPRINT,width:420,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-narrow",design:{body:"cabOverEngine",bed:"open",bedBox:true},selected:{kind:"facing",key:"bedBox:front"},clear:true,policy:"campaign-locked",failed:true,status:LONG})},
   "vehicle blueprint: view in an encounter":{...BLUEPRINT,parts:["vehicle-blueprint-view.hbs"],context:blueprint({name:"blueprint-encounter",design:{body:"cycleHeavy",sidecar:"heavySidecar"},gm:false,active:true})},
@@ -281,6 +307,7 @@ export const WINDOWS={
   "driver hub: team (observer)":{...HUB,context:observed("hub-observer","team")},
   "driver hub: gear (observer)":{...HUB,context:observed("hub-observer-gear","gear")},
   "driver hub: health (observer)":{...HUB,context:observed("hub-observer-health","health")},
+  "driver hub: notes (observer)":{...HUB,context:observed("hub-observer-notes","notes")},
   "equipment catalogue":{...CATALOGUE,width:620,context:catalogue({name:"catalogue",selected:GRENADE,fuse:"timer",expanded:new Set(Object.keys(CATALOGUE_PRESETS)),pinned:Object.keys(CATALOGUE_PRESETS).slice(0,3),queue:{busy:true,entries:[queued("Synthetic radio","sending"),queued("Synthetic goggles","queued")]}})},
   "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},
@@ -300,9 +327,10 @@ export const WINDOWS={
   "ComponentSheet (GM)":itemWindow("component","GM"),
   "ComponentSheet (encounter)":itemWindow("component","encounter"),
   "ComponentSheet (observer)":itemWindow("component","observer"),
-  "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
-  "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},
-  "item sheet: worn armor (observer, read-only)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({editable:false,gm:false,wornArmorItem:true,personalFullLoad:true})},
+  // An imitation weapon, fitted in a built vehicle: its port, and a host that needs its crew chosen first.
+  "ComponentSheet: imitation weapon (player)":itemWindow("component","player",{fakePorts:FAKE_PORTS(),fakeTurret:true,partStatsLocked:true,aerodynamicItem:false,host:{name:"",needsCrew:true,command:"attachBayonet",options:options("Primary rifle")}}),
+  "ComponentSheet: imitation weapon (observer)":itemWindow("component","observer",{fakePorts:FAKE_PORTS(),wornArmorItem:false,personalFullLoad:false}),
+  "ComponentSheet: raised turret and an unset guard":itemWindow("component","GM",{turretElevation:"Turret elevation: raised by 1 foot.",bodyPriced:true,guardNeedsConfiguration:true}),
   "ruleset setup: first launch":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-first",{first:true,target:"deluxe-1985"})},
   "ruleset setup: change with impact":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-change",{current:"classic-2014",target:"deluxe-1985",impact:RULESET_IMPACT,error:`The rules edition was not changed: ${LONG}`})},
   "ruleset setup: encounter running":{template:"ruleset-setup.hbs",classes:"ballistic-asphalt",form:false,width:560,context:()=>rulesetSetup("ruleset-locked",{running:"deluxe-1985",legacy:true})},

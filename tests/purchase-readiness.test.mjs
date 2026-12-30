@@ -176,10 +176,7 @@ test("an unknown purchase kind is a caller error, not a refusal",()=>{
   assert.throws(()=>purchaseBlocker({kind:"armor",user:gm,system:{}}),RangeError);
 });
 
-test("the sheet connects each explanation to its Buy button",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/\{\{#if refitAllowed\}\}\{\{#if initialized\}\}<p id="\{\{purchaseHelpIds\.weapon\}\}" class="ba-action-unavailable" data-purchase-unavailable="weapon" hidden><\/p><p id="\{\{purchaseHelpIds\.accessory\}\}" class="ba-action-unavailable" data-purchase-unavailable="accessory" hidden><\/p><div class="ba-controls"><label>Purchased weapon mount/);
-  for(const action of Object.values(PURCHASE_ACTIONS))assert.ok(template.includes(`data-action="${action}"`),action);
+test("each purchase sends the inputs its explanation reads",()=>{
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/purchaseHelpIds:\{weapon:`\$\{this\.id\}-purchase-weapon-unavailable`,accessory:`\$\{this\.id\}-purchase-accessory-unavailable`\}/);
   assert.match(sheet,/if\(text\)button\.setAttribute\("aria-describedby",help\.id\);else button\.removeAttribute\("aria-describedby"\);\n      \}\n    \}\n    \/\/ Bound after the equipment filter/);

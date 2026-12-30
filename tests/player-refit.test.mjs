@@ -208,16 +208,8 @@ test("stored armor that doesn't record its body is refused with a clear reason",
   assert.throws(()=>storedArmorFit(entry,a.system),/doesn't record the body it was made for, so it can't be matched to a vehicle; it can still be sold or transferred\./);
 });
 
-test("the sheet shows refit controls to the owner, keeps GM corrections GM-only and says when no GM is connected",async()=>{
+test("the refit context follows the owner's rights, the connected GM and the mechanics they may use",async()=>{
   const {readFileSync}=await import("node:fs");
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/\{\{#if vehicle\}\}\{\{#if refitAllowed\}\}\{\{#unless encounterActive\}\}<details class="ba-panel"><summary data-focus-key="campaign-service">Campaign service<\/summary>\{\{#unless gmConnected\}\}<p class="ba-action-unavailable" data-refit-no-gm>No GM is connected\./);
-  assert.match(template,/\{\{#if refitAllowed\}\}\{\{#if initialized\}\}<p id="\{\{purchaseHelpIds\.weapon\}\}"/);
-  assert.match(template,/\{\{#if gm\}\}<div class="ba-controls"><label>Service funds adjustment/);
-  assert.match(template,/transfer unfinished\{\{#if @root\.gm\}\} <button type="button" data-action="clearStuckTransfer"/);
-  // Garage tools are offered to whoever sees the service controls (Sacha, 2026-12-24).
-  assert.match(template,/<option value="portable">Portable workshop<\/option><option value="garage">Garage \(\+2\)<\/option><\/select>/);
-  assert.match(template,/\{\{#if gm\}\}\{\{#if plantDrowned\}\}<div class="ba-buttons"><button type="button" data-action="clearDrowned">/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/refitAllowed:vehicle&&refitRefusal\(document,game\.user\)===null,gmConnected:this\._gmConnected/);
   assert.match(sheet,/this\._gmConnected=Boolean\(game\.users\?\.activeGM\);/);

@@ -5,7 +5,7 @@ import {readFileSync} from "node:fs";
 import {otherFeedBlocker,portableExtinguisherBlocker,occupiedEncounterVehicle,ignitionBlocker} from "../module/rules/utility-readiness.mjs";
 import {feedSelectHelp,extinguisherHelp,ignitionHelp,utilityCommandHelp} from "../module/sheets/utility-availability.mjs";
 import {resetGameplay,driver,vehicle,token,command,gun,saved,scene,gm,observer} from "./support/gameplay-fixture.mjs";
-import {actorTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates} from "./support/driver-templates.mjs";
 beforeEach(resetGameplay);
 
 // The explanation's reason must be the service's own refusal for the same
@@ -217,13 +217,11 @@ test("the character sheet context covers extinguishers and the occupied vehicle'
   assert.deepEqual(utilityCommandHelp({sheetId:"sheet",document:f.person,state:{...saved,active:false},actors:game.actors,user:gm}),{feeds:{},extinguishers:{},ignition:null});
 });
 
-test("the actor windows link each unavailable utility command to its visible explanation",()=>{
-  const template=actorTemplates();
+test("the Driver Hub links each unavailable utility command to its visible explanation",()=>{
+  const template=driverTemplates();
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/utilityCommandHelp:this\._utilityHelpView\(state,inspector\),/);
   assert.match(sheet,/utilityCommandHelp\(\{sheetId:this\.id,document,state,actors:/);
-  assert.match(template,/\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\}<p id="\{\{help\.selectHelpId\}\}" class="ba-action-unavailable" data-feed-select-unavailable>Select feed\{\{#unless help\.selectAll\}\} for another magazine\{\{\/unless\}\} unavailable now: \{\{help\.selectUnavailable\}\}<\/p>\{\{\/with\}\}\{\{\/if\}\}<button type="button" data-action="magazine" data-operation="select"/);
-  assert.match(template,/aria-label="Select feed for \{\{weaponActionLabel\}\}"\{\{#if \.\.\/encounterActive\}\}\{\{#with \(lookup \.\.\/utilityCommandHelp\.feeds id\) as \|help\|\}\} aria-describedby="\{\{help\.selectHelpId\}\}"\{\{\/with\}\}\{\{\/if\}\}>Select feed<\/button>/);
   assert.match(template,/<p id="\{\{help\.useHelpId\}\}" class="ba-action-unavailable" data-extinguisher-unavailable>Use extinguisher on target unavailable now: \{\{help\.useUnavailable\}\}<\/p>\{\{\/with\}\}<button type="button" data-action="usePortableExtinguisher" data-item-id="\{\{id\}\}"\{\{#with \(lookup \.\.\/utilityCommandHelp\.extinguishers id\) as \|help\|\}\} aria-describedby="\{\{help\.useHelpId\}\}"\{\{\/with\}\}>Use extinguisher on target<\/button>/);
   for(const [key,action,label] of [["start","startVehicle","Start targeted vehicle"],["stop","stopVehicle","Switch off targeted vehicle"]]) {
     assert.match(template,new RegExp(`<p id="\\{\\{help\\.${key}HelpId\\}\\}" class="ba-action-unavailable" data-ignition-${key}-unavailable>${label} unavailable now for \\{\\{help\\.vehicleName\\}\\}: \\{\\{help\\.${key}Unavailable\\}\\}</p>`),label);

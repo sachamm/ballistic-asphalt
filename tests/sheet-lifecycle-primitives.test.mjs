@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {sheetListenerIssues} from "../scripts/sheet-listeners.mjs";
 import {BODY_DOCK_CLASS,BODY_DOCK_CSS_VARS,DomBindingScope,HOOK_REGISTRY_DOM_CHANNELS,HOOK_REGISTRY_EVENTS,HookRegistry,SheetLifecycleMixin,announceLiveText} from "../module/sheets/sheet-lifecycle.mjs";
-import {driverTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates,shippedTemplates} from "./support/driver-templates.mjs";
 
 const makeHooks=()=>{let s=0;const active=new Map(),removed=[];return {on(e,cb){const id=++s;active.set(id,{e,cb});return id;},off(e,id){removed.push({e,id});active.delete(id);},emit(e,...a){for(const r of [...active.values()])if(r.e===e)r.cb(...a);},active,removed};};
 const makeRaf=()=>{let s=0;const queued=new Map(),cancelled=[];return {raf:cb=>{const id=++s;queued.set(id,cb);return id;},cancelRaf:id=>{if(queued.delete(id))cancelled.push(id);},flush(){const list=[...queued.entries()];queued.clear();for(const [,cb] of list)cb();},queued,cancelled};};
@@ -198,37 +198,24 @@ function summaryKeys(hbs) {
   return keys;
 }
 
-test("record sheet and Driver Hub summaries have distinct focus keys", () => {
-  const hbs = readFileSync(new URL("../templates/record-sheet.hbs", import.meta.url), "utf8");
-  const sizes = [hbs, driverTemplates()].map(source => summaryKeys(source).size);
-  assert.ok(sizes[0] >= 9 && sizes[1] >= 19, sizes.join());
+test("Driver Hub summaries have distinct focus keys", () => {
+  assert.ok(summaryKeys(driverTemplates()).size >= 19);
   const repeated = '<summary data-focus-key="designer">Section</summary>';
   assert.throws(() => summaryKeys(repeated + repeated), /Duplicate summary key designer/);
 });
 
-test("static checks: quote listenerOptions, zero <output>, rescued craft controls, single announcer, and sheetId IDs",()=>{
+test("static checks: quote listenerOptions, zero <output>, single announcer, and sheetId IDs",()=>{
   const sheetJs=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   for(const prefix of ["tireChange","suspension","sidecarFrame"])assert.match(sheetJs,new RegExp(`querySelectorAll\\('\\[data-input\\^="${prefix}"\\]'\\)\\)input\\.addEventListener\\("change",announce,listenerOptions\\)`),prefix);
   assert.match(sheetJs,/wheelguards:vehicle\?concealWheelguardRows\(/);
-  for(const p of ["record-sheet.hbs","terrain-region-config.hbs","practice-setup.hbs","fight-awards.hbs"])assert.doesNotMatch(readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8"),/<output\b/i,p);
-  const hbs=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(hbs,/data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"/);
-  const s=hbs.indexOf('<summary data-focus-key="designer">Vehicle designer</summary>'),block=hbs.slice(s,hbs.indexOf("</fieldset></details>",s));
-  for(const t of ["changeHull","boatStatus","hoverStatus","helicopterStatus","hasBombs","heliSystemToggle"]){assert.ok(hbs.includes(t),t);assert.equal(block.includes(t),false,t);}
+  for(const [name,text] of shippedTemplates())assert.doesNotMatch(text,/<output\b/i,name);
+  const texts=new Map(shippedTemplates());
+  for(const name of ["driver-hub-head","item-sheet","vehicle-blueprint-view","vehicle-blueprint-edit","catalogue-search"])
+    assert.equal(texts.get(name)?.match(/data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"/g)?.length,1,name);
   for(const p of ["practice-setup.hbs","fight-awards.hbs"]){
     const ids=[...readFileSync(new URL(`../templates/${p}`,import.meta.url),"utf8").matchAll(/(?<![-\w])id="([^"]+)"/g)].map(m=>m[1]);
     assert.ok(ids.length>=3);for(const id of ids)assert.match(id,/^\{\{(?:\.\.\/)*sheetId\}\}-/,`${p}: ${id}`);
   }
-  // Rendered-template check: craft controls stay in vehicle context and enabled during an encounter.
-  const runHbs=ctx=>{const get=(o,p)=>p.split(".").reduce((v,k)=>v?.[k],o),ok=v=>Array.isArray(v)?v.length>0:Boolean(v),st=[{on:true,hit:true}];let out="";for(const t of hbs.split(/({{[^}]*}})/)){const top=st.at(-1),m=t.startsWith("{{")&&t.match(/^{{#(if|unless|each|with) ([^}]+)}}$/);if(!t.startsWith("{{")){if(top.on)out+=t;}else if(m){const v=ok(get(ctx,m[2])),on=top.on&&(m[1]==="unless"?!v:v);st.push({p:top.on,on,hit:on});}else if(t==="{{else}}"){top.on=top.p&&!top.hit;top.hit=true;}else if(t.startsWith("{{else if ")){const v=ok(get(ctx,t.slice(10,-2)));top.on=top.p&&!top.hit&&v;if(v)top.hit=true;}else if(t.startsWith("{{/"))st.pop();else if(top.on&&!/^{{(!|localize )/.test(t))out+=String(get(ctx,t.slice(2,-2).trim())??"");}assert.equal(st.length,1);return out;};
-  const fsDis=(h,m)=>{const x=h.indexOf(m);if(x<0)return null;const s=[];for(const r of h.slice(0,x).matchAll(/<(\/?)fieldset\b([^>]*)>/gi))if(r[1])s.pop();else s.push(/\bdisabled\b/i.test(r[2]));return s.some(Boolean);};
-  const craft={hull:{timed:true},boatStatus:{seaLabel:"Calm",draft:1},hoverStatus:{thrustFansAlive:2,thrustFansTotal:2,liftFanAlive:true},hasBombs:true,hasBombBay:true,helicopterStatus:{flightPhase:"hover",altitude:2}};
-  const active=runHbs({vehicle:true,editable:true,encounterActive:true,design:{},stats:{errors:[]},...craft}),nonVeh=runHbs({vehicle:false,editable:true,encounterActive:true,...craft}),ro=runHbs({vehicle:true,editable:false,encounterActive:true,design:{},stats:{errors:[]},...craft});
-  const expect=['data-action="changeHull"','Water: Calm','Thrust fans: 2 / 2','To drop a bomb','data-action="heliSystemToggle" data-mode="open"','data-action="heliSystemToggle" data-mode="close"','Helicopter: hover'];
-  for(const m of expect){assert.equal(fsDis(active,m),false,m);assert.equal(nonVeh.includes(m),false,m);}
-  assert.doesNotMatch(active,/<button[^>]*data-action="(?:changeHull|heliSystemToggle)"[^>]*\bdisabled\b/);
-  assert.equal(fsDis(active,'data-action="build"'),true);
-  for(const b of ['data-action="changeHull"','data-action="heliSystemToggle" data-mode="open"'])assert.equal(fsDis(ro,b),true,b);
 });
 
 test("record-sheet persists _detailsState by data-focus-key and routes dynamic count/quote changes to the shared announcer",async()=>{

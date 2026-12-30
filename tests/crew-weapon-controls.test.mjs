@@ -4,7 +4,6 @@
 // their explanations to the services' own behavior.
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {areaSweepBlocker,vehicleLauncherBlocker,vehicleLauncherLoadBlocker} from "../module/rules/crew-weapon-readiness.mjs";
 import {areaSweepContext,sweepCandidates,sweepTargets,SWEEP_GONE,SWEEP_TOO_FEW} from "../module/sheets/area-sweep-controls.mjs";
 import {vehicleLauncherContext} from "../module/sheets/vehicle-launcher.mjs";
@@ -17,7 +16,6 @@ beforeEach(resetGameplay);
 resetGameplay();
 foundry.applications??={api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:class{},ItemSheetV2:class{}}};
 const {BallisticActorSheet}=await import("../module/sheets/record-sheet.mjs");
-const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
 
 async function sameRefusal(explained,run,label) {
   assert.ok(explained,`${label}: an explanation is shown`);
@@ -144,10 +142,4 @@ test("the sheet's list keeps ticks and focus as the scene changes and across a r
   parts=mount();sheet._bindSweepCandidates({});assert.equal(box(a.uuid).checked&&box(b.uuid).checked,true);
   run();assert.equal(calls[0][0],"areaSweep");assert.deepEqual(new Set(calls[0][1].targetUuids),new Set([a.uuid,b.uuid]));
   assert.match(await command("areaSweep",f.car,{...calls[0][1],person:undefined,modifier:10}),/hits/);
-});
-
-test("every new control is a native button described by its explanation, and the launcher has no ordinary Fire",()=>{
-  for(const action of ["areaSweep","loadGrenadeLauncher","fireGrenadeLauncher"])assert.match(template,new RegExp(`<button type="button" data-action="${action}"[^>]*aria-describedby=`),action);
-  assert.match(template,/\{\{#unless vehicleLauncher\}\}\{\{#if fireUnavailable\}\}/);
-  assert.match(template,/<fieldset aria-describedby="\{\{areaSweep\.helpId\}\}"><legend>/);
 });

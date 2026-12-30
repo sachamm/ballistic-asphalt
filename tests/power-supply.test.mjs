@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Classic p. 50: charge used on trips, and paid recharges.
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {test,beforeEach} from "node:test";
 import {driver,vehicle,command,scene,token,resetGameplay} from "./support/gameplay-fixture.mjs";
 import {rechargeCost,tripPower,powerRange} from "../module/rules/power-supply.mjs";
@@ -51,17 +50,4 @@ for(const [name,options,act,reason] of [
 test("neither can be done during an encounter",async()=>{
   const f=await electric({value:50});token(f.a,0,0,0);canvas.scene=scene;await command("start");
   await assert.rejects(f.recharge(),/between encounters/);await assert.rejects(f.trip(5,50),/between encounters/);assert.equal(f.a.system.power.value,50);
-});
-
-test("the vehicle sheet offers both under Campaign service",()=>{
-  const sheet=readFileSync("templates/record-sheet.hbs","utf8");
-  for(const name of ["recordTrip","rechargePower","tripMiles","tripSpeed"])assert.ok(sheet.includes(name),name);
-  // Both trip services accept a positive fractional mile. The native number
-  // inputs must not mark a half-mile trip invalid before the request.
-  const distances=sheet.match(/<input[^>]*data-input="tripMiles"[^>]*>/g);
-  assert.equal(distances.length,2);
-  for(const field of distances) {
-    assert.equal(Number(field.match(/min="([^"]+)"/)[1]),Number.EPSILON);
-    assert.match(field,/step="any"/);
-  }
 });

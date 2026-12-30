@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Renders templates/record-sheet.hbs with ordered manifest stylesheets in a
+// Renders the system's window templates with ordered manifest stylesheets in a
 // local headless Chromium-family browser and measures what a source check
 // cannot: computed contrast, forced-colors rendering, reflow at 320 CSS px and
 // at 200% zoom, and the real Tab order with its focus indicator.
@@ -15,13 +15,12 @@
 //
 // The pages are synthetic. The window chrome, fonts and core variables are a
 // plain stand-in, not Foundry's stylesheet, and the contexts are invented.
-// This measures the system's own template and stylesheet. It is not a live
+// This measures the system's own templates and stylesheet. It is not a live
 // Foundry check, a screen-reader check or a human check.
 import {mkdirSync,writeFileSync} from "node:fs";
 import {dirname,join,resolve} from "node:path";
 import {launch} from "./rendered-sheet/cdp.mjs";
-import {FIXTURES} from "./rendered-sheet/fixtures.mjs";
-import {WINDOWS} from "./rendered-sheet/window-fixtures.mjs";
+import {WINDOWS,builderSession} from "./rendered-sheet/window-fixtures.mjs";
 import {TEXT_SPACING_PROBE,sheetPages} from "./rendered-sheet/page.mjs";
 import {evaluateRun,summarize,walkStops} from "./rendered-sheet/verdicts.mjs";
 
@@ -31,7 +30,7 @@ const pseudoLocale=process.argv.includes("--pseudo-locale");
 if(!handlebarsDir){console.error("Pass --handlebars <dir with node_modules/handlebars>. See docs/rendered-sheet-verification.md.");process.exit(2);}
 const [,part,parts]=(/^(\d+)\/(\d+)$/.exec(process.argv.includes("--part")?argument("part")??"":"1/1")??[]).map(Number);
 if(!(part>=1&&part<=parts)){console.error("--part is <i>/<n>, such as 2/4.");process.exit(2);}
-const {pageScript,designerScript,render,stylesheets}=sheetPages(handlebarsDir,{pseudoLocale});
+const {pageScript,tabScript,render,stylesheets}=sheetPages(handlebarsDir,{pseudoLocale});
 const VIEWS={
   "1280 × 720 at 100%":{width:1280,height:720,scale:1},
   "1280 × 720 at 200% zoom (640 × 360 CSS px)":{width:640,height:360,scale:2},
@@ -76,7 +75,7 @@ try{
     const backward=await walkStops(async()=>{await browser.key("Tab",{shift:true});return focused();},limit);
     return {expected,forward,backward};
   };
-  for(const fixture of [...Object.keys(FIXTURES),...Object.keys(WINDOWS)].filter((_,index)=>index%parts===part-1)) {
+  for(const fixture of Object.keys(WINDOWS).filter((_,index)=>index%parts===part-1)) {
     for(const theme of ["dark","light"]) {
       await open(fixture,{theme,view:VIEWS["1280 × 720 at 100%"]});
       runs.push({check:"contrast",fixture,theme,samples:await browser.evaluate("baContrast()"),edges:await browser.evaluate("baButtonEdges()"),checkboxes:await browser.evaluate("baCheckbox()")});
@@ -103,9 +102,9 @@ try{
   }
   if(part===1) {
   // Native keys on a disclosure and a button, once: Enter and Space toggle a summary; Enter and Space click a button.
-  await open("vehicle in an encounter (GM)",{theme:"dark",view:VIEWS["1280 × 720 at 100%"],details:false});
+  await open("driver hub: health in an encounter",{theme:"dark",view:VIEWS["1280 × 720 at 100%"],details:false});
   const keys=await (async()=>{
-    await browser.evaluate(`(()=>{window.baClicks=0;const summary=document.querySelector("details:not([open]) > summary");summary.focus();const button=document.querySelector('button[data-action="openTacticalBar"]');button.addEventListener("click",event=>{event.preventDefault();window.baClicks++;});return true;})()`);
+    await browser.evaluate(`(()=>{window.baClicks=0;const summary=[...document.querySelectorAll("details:not([open]) > summary")].find(entry=>entry.checkVisibility());summary.focus();const button=document.querySelector('button[data-action="openTacticalBar"]');button.addEventListener("click",event=>{event.preventDefault();window.baClicks++;});return true;})()`);
     const read=()=>browser.evaluate("document.activeElement.parentElement.open");
     const states=[await read()];await browser.key("Enter");states.push(await read());await browser.key(" ");states.push(await read());
     await browser.evaluate(`document.querySelector('button[data-action="openTacticalBar"]').focus();true`);
@@ -113,30 +112,53 @@ try{
     return {summary:states,buttonClicks:await browser.evaluate("window.baClicks")};
   })();
   runs.push({check:"native-keys",...keys});
-  // The designer and the equipment search by keyboard alone, with the sheet's own code. The figures come from a small
-  // stand-in for the construction rules: $18,250, and too full unless streamlining is off.
-  await open("vehicle between encounters (GM)",{theme:"dark",view:VIEWS["1280 × 720 at 100%"]});
-  await browser.evaluate(`(()=>{${designerScript}
-    const root=document.querySelector("form"),named=name=>root.querySelector('[name="system.design.'+name+'"]');
-    bindDesignTotals(root,"synthetic",({design})=>({weight:5480,maxLoad:5760,cost:18250,usedSpaces:13,spaces:design.streamlined?12:14,acceleration:5,topSpeed:120,handlingClass:3,
-      errors:[...(design.streamlined?["A racing body cannot be streamlined."]:[]),...(design.budget&&design.budget<18250?["Budget exceeded."]:[])]}));
-    root.addEventListener("click",event=>{const button=event.target.closest('[data-action="goToDesignField"]');if(button)goToDesignCause(button);});
-    const search=root.querySelector('[data-input="equipmentSearch"]');
-    bindEquipmentKeys({search,select:root.querySelector('[data-input="preset"]'),clear:()=>{window.baCleared=true;}});
-    window.baDesigner=()=>({status:root.querySelector("[data-design-status]").textContent,spaces:root.querySelector('[data-total="spaces"]').textContent,
-      errors:[...root.querySelectorAll("[data-design-errors] li")].map(row=>row.querySelector("p").textContent),
-      linked:["streamlined","budget"].filter(name=>{const field=named(name),ids=(field.getAttribute("aria-describedby")??"").split(" ");return field.getAttribute("aria-invalid")==="true"&&ids.some(id=>id&&root.querySelector("#"+CSS.escape(id))?.closest("[data-design-errors]"));}),
-      focus:document.activeElement.name||document.activeElement.dataset?.input||document.activeElement.dataset?.action||""});
-    window.baFocus=selector=>{root.querySelector(selector).focus();return true;};
-    return true;})()`);
-  const designer=[],step=async()=>designer.push(await browser.evaluate("baDesigner()"));
-  await browser.evaluate(`baFocus('[name="system.design.budget"]')`);await browser.send("Input.insertText",{text:"5"});await step();
-  await browser.evaluate(`baFocus('[data-design-errors] li:first-child button')`);await browser.key("Enter");await step();
-  await browser.key(" ");await step();
-  await browser.evaluate(`baFocus('[data-input="equipmentSearch"]')`);await browser.send("Input.insertText",{text:"gun"});await browser.key("ArrowDown");await step();
-  await browser.evaluate(`baFocus('[data-input="equipmentSearch"]')`);await browser.key("Escape");await step();
-  runs.push({check:"designer",steps:designer,searchCleared:await browser.evaluate(`window.baCleared===true&&document.querySelector('[data-input="equipmentSearch"]').value===""`)});
-  await shot("designer by keyboard");
+  // The Vehicle Blueprint's Builder by keyboard alone, over a real draft and the real construction rules. The page
+  // reports what the sheet's handlers would be given, and is drawn again from the draft, as the sheet does.
+  const session=builderSession(),wide={theme:"dark",view:VIEWS["1280 × 720 at 100%"]};
+  const draw=async(focus="heading")=>{
+    await open(session.page(),wide);
+    await browser.evaluate(`(()=>{const root=document.querySelector("[data-audit-root]");window.baSent=[];
+      root.addEventListener("change",({target})=>window.baSent.push({key:target.dataset.design,value:target.valueAsNumber,checked:target.checked}));
+      root.addEventListener("click",event=>{const button=event.target.closest("[data-action]");if(button)window.baSent.push({...button.dataset});});
+      window.baField=key=>document.getElementById(${JSON.stringify(session.sheetId+"-")}+key);
+      baField(${JSON.stringify(focus)}).focus();return true;})()`);
+  };
+  const sent=async()=>{const events=await browser.evaluate("window.baSent.splice(0)");if(events.length!==1)throw new Error(`One key press sent ${JSON.stringify(events)}.`);return events[0];};
+  const type=async text=>{await browser.evaluate("document.activeElement.select();true");await browser.send("Input.insertText",{text});const focus=await browser.evaluate('document.activeElement.dataset.design??""');await browser.key("Tab");const change=await sent();session.change(change);return {focus,value:change.value};};
+  // Enter on the focused step or problem button, then the step it names, with the focus the sheet would give.
+  const follow=async()=>{await browser.key("Enter");const {action,step,focus}=await sent();if(action!=="builderStep")throw new Error(`Enter pressed ${action}.`);session.go(Number(step));await draw(focus);};
+  const toStep=async step=>{await browser.evaluate(`baField("step-${step}").focus();true`);await follow();};
+  const problems=()=>browser.evaluate(`({problems:[...document.querySelectorAll("[data-action=builderStep][data-focus]")].map(button=>button.textContent),canSave:!document.querySelector("[data-action=saveBuild]").disabled})`);
+  await draw("budget");
+  const typed=await type("5");
+  await draw();await toStep(6);
+  const listed=await problems();
+  await browser.evaluate('document.querySelector("[data-action=builderStep][data-focus]")?.focus();true');await follow();
+  const followed=await browser.evaluate('({focus:document.activeElement.dataset.design??"",value:document.activeElement.value??""})');
+  await shot("builder by keyboard");
+  await type("90000");
+  await draw();await toStep(6);
+  const corrected=await problems();
+  await toStep(2);
+  await browser.evaluate('baField("radial").focus();true');await browser.key(" ");
+  const box=await sent();session.change(box);await draw("radial");
+  runs.push({check:"builder",typed,listed,followed,corrected,checked:{sent:box.checked,shown:await browser.evaluate('baField("radial").checked')}});
+  // The Equipment Catalogue's tabs, with the key handling every tabbed window shares.
+  const tabs=async fixture=>{
+    await open(fixture,wide);
+    await browser.evaluate(`(()=>{${tabScript}
+      const tabs=[...document.querySelectorAll('[role="tab"]')];window.baChosen=[];window.baTabs=tabs;
+      for(const tab of tabs){tab.addEventListener("keydown",event=>{if(["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End"].includes(event.key))navigateTabs(event,tab);});tab.addEventListener("click",()=>window.baChosen.push(tabs.indexOf(tab)));}
+      window.baTab=index=>{tabs.at(index).focus();return true;};return true;})()`);
+    await browser.evaluate("baTab(0)");
+  };
+  const press=async key=>{await browser.key(key);return browser.evaluate("window.baTabs.indexOf(document.activeElement)");};
+  await tabs("equipment catalogue");
+  const focus=[await press("ArrowRight"),await press("End"),await press("Home")];
+  await browser.key("Enter");await browser.evaluate("baTab(-1)");focus.push(await press("ArrowRight"));
+  const tabKeys={count:await browser.evaluate("window.baTabs.length"),focus,stops:await browser.evaluate("window.baTabs.filter(tab=>tab.tabIndex===0).length"),chosen:await browser.evaluate("window.baChosen")};
+  await tabs("equipment catalogue: a stopped install, narrow");
+  runs.push({check:"tab-keys",...tabKeys,stacked:[await press("ArrowRight"),await press("ArrowDown")]});
   }
 }finally{await browser.close();}
 

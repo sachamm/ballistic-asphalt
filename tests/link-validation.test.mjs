@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {linkDesignReport,isMixedLink,linkAncestors,brokenAncestorLinks,defaultLinkAim,linkActivatesAsSaved} from "../module/rules/link-validation.mjs";
 import {MIXED_DEPLOY_MESSAGE,planLinkedDeployment} from "../module/rules/linked-deployments.mjs";
 import {deploymentLinkContext} from "../module/sheets/deployment-links.mjs";
@@ -252,14 +251,10 @@ test("a saved mixed link fires only with a direction for its mechanisms, which n
   assert.deepEqual(popup.system.turretOperation??{},{});assert.equal(popup.system.turretRaised,true);assert.equal(p.system.lastFired,"");
 });
 
-test("a mixed link's nested mechanism-only link sets no aimed location, and the sheet has a fire button per direction",()=>{
+test("a mixed link's nested mechanism-only link sets no aimed location",()=>{
   const actuator=id=>({id,name:id,type:"component",system:{kind:"guardActuator",location:"equipment",quantity:1,durability:{value:1},guardMembers:[]}});
   const items=[gun("a"),gun("b"),actuator("g1"),actuator("g2"),link("guards",["g1","g2"]),link("root",["a","b","guards"])];
   const report=linkDesignReport(items,"root");
   assert.equal(report.mode,"mixed");assert.equal(report.usable,true);assert.deepEqual(report.mechanismIds,["g1","g2"]);
   assert.deepEqual(report.aimOptions.map(option=>[option.weaponId,option.valid]),[["a",true]]);
-  // The record sheet's two buttons carry the direction for the fire command.
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/data-action="fire" data-item-id="\{\{id\}\}" data-raised="true"[^>]*>Fire link and raise mechanisms</);
-  assert.match(template,/data-action="fire" data-item-id="\{\{id\}\}" data-raised="false"[^>]*>Fire link and lower mechanisms</);
 });

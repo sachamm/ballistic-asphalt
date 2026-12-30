@@ -96,13 +96,10 @@ test("sheet context gives stable, sheet-unique description ids only for unavaila
   assert.equal(weaponAvailabilityContext({sheetId:"s",weapon:component("turret"),items:[],vehicle:vehicle(),state}).fireUnavailable,"");
 });
 
-test("the record sheet links each unavailable weapon command to its visible explanation",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/<p id="\{\{fireHelpId\}\}"[^>]*>Fire weapon unavailable now: \{\{fireUnavailable\}\}<\/p>/);
-  assert.match(template,/data-action="fire" data-single="true"[^>]*\{\{#if fireUnavailable\}\} aria-describedby="\{\{fireHelpId\}\}"\{\{\/if\}\}>Fire weapon<\/button>/);
-  assert.match(template,/<p id="\{\{automaticHelpId\}\}"[^>]*>Start auto unavailable: \{\{automaticUnavailable\}\}<\/p>/);
-  assert.match(template,/data-action="automatic"[^>]*\{\{#if automaticUnavailable\}\} aria-describedby="\{\{automaticHelpId\}\}"\{\{\/if\}\}>/);
-  assert.doesNotMatch(template,/\{\{\{(fire|automatic)Unavailable\}\}\}/,"explanations stay escaped");
+test("an unavailable weapon command shows its explanation",()=>{
+  // The Tactical Bar writes the reason beside the button it disables.
+  const bar=readFileSync(new URL("../templates/tactical-bar.hbs",import.meta.url),"utf8");
+  assert.match(bar,/data-weapon-reason>\{\{disabledReason\}\}<\/span>/);assert.match(bar,/data-action="barFireWeapon"[^>]*\{\{#if disabled\}\} disabled title="\{\{disabledReason\}\}"/);assert.doesNotMatch(bar,/\{\{\{disabledReason/);
   const sheet=readFileSync(new URL("../module/sheets/record-sheet.mjs",import.meta.url),"utf8");
   assert.match(sheet,/weaponAvailabilityContext\(\{sheetId:this\.id,weapon:item,items:document\.items\.contents,vehicle:document\.system,state\}\)/);
 });

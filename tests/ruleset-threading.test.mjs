@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The rules edition reaches the services and the sheets alike (#828): what a sheet announces is what the service does.
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
 import {beforeEach,test} from "node:test";
 import {driver,vehicle,command,resetGameplay,setRuleset} from "./support/gameplay-fixture.mjs";
 import {CLASSIC_RULESET,DELUXE_RULESET} from "../module/rules/ruleset.mjs";
@@ -20,6 +19,7 @@ import {movementWarnings} from "../module/sheets/view-models/encounter-actions.m
 import {computeRow1Folding} from "../module/sheets/tactical-bar-layout.mjs";
 import {phaseEndRecoveryControls} from "../module/sheets/tactical-bar-state.mjs";
 import {buildGateBadgeContext,buildPhasePipsContext} from "../module/sheets/tactical-bar-vm.mjs";
+import {shippedTemplates} from "./support/driver-templates.mjs";
 
 beforeEach(()=>resetGameplay());
 const TRUCKS=["cabOverEngine","cabLongHood"];
@@ -100,9 +100,9 @@ test("a grenade may be set for this turn in Deluxe and for one second or more in
   const input={value:"0",matches:()=>false,validity:{valid:true,badInput:false}};
   assert.equal(attackNumberError(input,"grenadeDelay",{grenadeDelayMin:0}),null);
   assert.match(attackNumberError(input,"grenadeDelay",{grenadeDelayMin:1}),/enter 1 or more\.$/);
-  for(const name of ["record-sheet","driver-hub-gear"]) {
-    const source=readFileSync(new URL(`../templates/${name}.hbs`,import.meta.url),"utf8"),fields=source.match(/<input[^>]*data-input="grenadeDelay"[^>]*>/g)??[];
-    assert.ok(fields.length>0,name);
+  const named=shippedTemplates().map(([name,source])=>[name,source.match(/<input[^>]*data-input="grenadeDelay"[^>]*>/g)??[]]).filter(([,fields])=>fields.length);
+  assert.ok(named.some(([name])=>name==="driver-hub-gear"));
+  for(const [name,fields] of named) {
     for(const field of fields)assert.match(field,/min="\{\{(@root\.)?grenadeDelayMin\}\}"/,name);
   }
 });
@@ -125,8 +125,8 @@ test("damage wording is true of each edition and Classic's is unchanged",()=>{
 // At 35 mph the short phase falls due in phase 8; phase 2 is the first that moves.
 const ODD={phase:2};
 test("no sheet template writes a turn's phases as a fixed number",()=>{
-  for(const name of ["record-sheet","driver-hub-gear","driver-hub-health","tactical-bar"])
-    assert.doesNotMatch(readFileSync(new URL(`../templates/${name}.hbs`,import.meta.url),"utf8"),/\b(five|ten|fifteen|5|10|15)[ -]phases?\b/i,name);
+  for(const [name,text] of shippedTemplates())
+    assert.doesNotMatch(text,/\b(five|ten|fifteen|5|10|15)[ -]phases?\b/i,name);
 });
 
 // --- Movement ---------------------------------------------------------------------------------------------------------

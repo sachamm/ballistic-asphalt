@@ -21,6 +21,7 @@ class BaseSheet {
 globalThis.foundry={applications:{api:{HandlebarsApplicationMixin:Base=>Base},sheets:{ActorSheetV2:BaseSheet,ItemSheetV2:BaseSheet}},utils:{getProperty:(object,path)=>path.split(".").reduce((value,key)=>value?.[key],object),expandObject:flat=>{const result={};for(const [path,value]of Object.entries(flat)){const parts=path.split(".");let target=result;for(const part of parts.slice(0,-1))target=target[part]??={};target[parts.at(-1)]=value;}return result;}}};
 globalThis.game={i18n:{localize:key=>key}};
 const {BallisticActorSheet,BallisticItemSheet}=await import("../module/sheets/record-sheet.mjs");
+const {WeaponSheet,ComponentSheet}=await import("../module/sheets/item-sheets.mjs");
 test("closing an editable record waits for the final focused field to save",async()=>{
   for(const Sheet of [BallisticActorSheet,BallisticItemSheet]){
     const sheet=new Sheet(),closing=sheet.close();assert.deepEqual(sheet.events,["submit"]);
@@ -1476,8 +1477,9 @@ test("clearing a search that matched nothing remembers the preset then shown",as
     assert.deepEqual([sheet._controlValues.get("equipmentSearch"),sheet._controlValues.get("preset")],["",select.value]);
   }finally{game.settings=previous.settings;globalThis.Option=previous.Option;}
 });
-test("a sheet whose record was deleted closes without trying to save its draft",async()=>{
-  for(const Sheet of [BallisticActorSheet,BallisticItemSheet]){
+test("a sheet whose record was deleted closes without trying to save its draft",async t=>{
+  const {settings}=game;t.after(()=>{game.settings=settings;});game.settings={get:()=>undefined};
+  for(const Sheet of [BallisticActorSheet,BallisticItemSheet,WeaponSheet,ComponentSheet]){
     const world=new Map([["kept",{}]]);
     const gone=new Sheet();gone.document={id:"gone",name:"Deleted",system:{},collection:world};
     // A failing save used to keep the window open with no way to close it.
@@ -1521,8 +1523,6 @@ test("a re-render reopens the reader's sections before the scroll position is pu
 });
 
 test("the vehicle ground-square control sends the selected speed reference only when enabled",()=>{
-  const template=readFileSync(new URL("../templates/record-sheet.hbs",import.meta.url),"utf8");
-  assert.match(template,/data-input="targetType"[^\n]*data-input="burstReference"[^\n]*data-input="groundX"/);
   const sent=[],prior=game.user;
   const uses=BallisticActorSheet.prototype._usesSceneTarget;
   assert.equal(uses.call({},"attack",{targetType:"ground",burstReference:true}),true);

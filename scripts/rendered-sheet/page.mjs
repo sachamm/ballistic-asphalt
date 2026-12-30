@@ -6,7 +6,6 @@ import {createRequire} from "node:module";
 import {readFileSync} from "node:fs";
 import {dirname,join,resolve} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {FIXTURES} from "./fixtures.mjs";
 import {WINDOWS} from "./window-fixtures.mjs";
 import {pseudoLocalize} from "./pseudo-locale.mjs";
 
@@ -226,9 +225,6 @@ export function sheetPages(handlebarsDir,{pseudoLocale:defaultPseudoLocale=false
   const css=stylesheets.map(file=>readFileSync(join(root,file),"utf8")).join("\n");
   const pageScript=`${readFileSync(join(root,"scripts/rendered-sheet/color.mjs"),"utf8").replace(/^export /gm,"")}\n${readFileSync(join(root,"scripts/rendered-sheet/page-audit.js"),"utf8")}`;
 
-  // The sheet's script fills the sweep list; stand-in rows let the check measure it.
-  const sweepRows=["Walker 1 of 2","Walker 2 of 2, with a long descriptive counter name"].map((label,index)=>`<label><input type="checkbox" data-sweep-candidate="c${index}"${index?"":" checked"}> ${label}</label>`).join("");
-  const filled=html=>html.replace(/(<div data-sweep-candidates[^>]*>)(<\/div>)/,(match,open,close)=>open+sweepRows+close);
   const runWithPseudo=(pseudo,fn)=>{const prev=activePseudo;activePseudo=Boolean(pseudo);try{return fn();}finally{activePseudo=prev;}};
 
   const renderFixture=(entry,options)=>{
@@ -252,20 +248,14 @@ export function sheetPages(handlebarsDir,{pseudoLocale:defaultPseudoLocale=false
     return buildPageHtml(body,{...options,pseudoLocale:false},spec,css);
   };
 
-  // A name is a record-sheet context (fixtures.mjs) or another window (window-fixtures.mjs).
+  // A name is one of the windows in window-fixtures.mjs.
   const render=(nameOrEntry,options)=>{
     if(nameOrEntry&&typeof nameOrEntry==="object")return renderFixture(nameOrEntry,options);
-    const pseudo=Boolean(options?.pseudoLocale??defaultPseudoLocale);
-    if(Object.hasOwn(FIXTURES,nameOrEntry)) {
-      const body=runWithPseudo(pseudo,()=>filled(template("record-sheet.hbs",pseudo)(FIXTURES[nameOrEntry]())));
-      const spec=pseudo?{title:pseudoLocalize("Synthetic record")}:{};
-      return buildPageHtml(body,{...options,pseudoLocale:false},spec,css);
-    }
     const entry=Object.hasOwn(WINDOWS,nameOrEntry)?WINDOWS[nameOrEntry]:null;
     if(!entry)throw new Error(`Unknown fixture: ${nameOrEntry}`);
     return renderFixture(entry,options);
   };
-  // The designer's own live-totals code, run in the page by the designer check.
-  const designerScript=readFileSync(join(root,"module/sheets/design-totals.mjs"),"utf8").replace(/^export /gm,"");
-  return {pageScript,designerScript,render,renderFixture,stylesheets};
+  // The tab lists' own key handling, run in the page by the tab-key check.
+  const tabScript=`const {navigateTabs}=(()=>{${readFileSync(join(root,"module/sheets/apg-tabs.mjs"),"utf8").replace(/^export /gm,"")}\nreturn {navigateTabs};})();`;
+  return {pageScript,tabScript,render,renderFixture,stylesheets};
 }

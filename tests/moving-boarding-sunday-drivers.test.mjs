@@ -15,7 +15,7 @@ import {
 } from "../module/rules/sunday-drivers-gm.mjs";
 import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {resetGameplay,scene,driver,vehicle,token,command,saved,RegionDocument} from "./support/gameplay-fixture.mjs";
-import {actorTemplateFiles,driverTemplates} from "./support/driver-templates.mjs";
+import {driverTemplates,shippedTemplates} from "./support/driver-templates.mjs";
 
 const COMP="compendium-2e-1990";
 const SD=SUNDAY_DRIVERS_PUBLICATION;
@@ -448,7 +448,7 @@ test("the actor windows keep balanced Handlebars blocks and the Driver Hub expos
   const src=driverTemplates();
   assert.match(src,/data-moving-boarding/);
   assert.match(src,/data-sunday-drivers-gm/);
-  for(const [name,text] of actorTemplateFiles()) {
+  for(const [name,text] of shippedTemplates()) {
     const stack=[];
     for(const match of text.matchAll(/\{\{(#|\/)(if|unless|each|with)\b/g)) {
       const [,kind,tag]=match;
