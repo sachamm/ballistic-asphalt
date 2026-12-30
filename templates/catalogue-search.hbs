@@ -1,0 +1,8 @@
+{{! SPDX-License-Identifier: GPL-3.0-only }}
+{{!-- Drawn once: filtering redraws the results only, so typing is never interrupted. --}}
+<div class="ba-catalogue-search" role="search">
+  <label class="ba-sr-only" for="{{sheetId}}-search">{{localize 'BA.Catalogue.Search'}}</label>
+  <input class="ba-field" type="search" id="{{sheetId}}-search" data-catalogue-search value="{{query}}" placeholder="{{localize 'BA.Catalogue.Search'}}" autocomplete="off">
+  <p class="ba-sr-only" data-sheet-announcer role="status" aria-live="polite" aria-atomic="true"></p>
+  <p class="ba-sr-only" data-sheet-alert role="alert" aria-atomic="true"></p>
+</div>

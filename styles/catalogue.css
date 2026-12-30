@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Equipment Catalogue window: non-sticky tab bar, sticky search & footer (static on short/narrow),
    cards, badges, deltas, compare strip and arc/mount inline SVG glyphs. */
-.ballistic-asphalt .ba-catalogue { container-type: inline-size; display: grid; gap: 0.65rem; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; scroll-padding-block: 4rem; }
+/* Positioned, so that visually hidden text scrolls and clips with the window. */
+.ballistic-asphalt .ba-catalogue { position: relative; container-type: inline-size; display: flex; flex-direction: column; gap: 0.65rem; overflow-y: auto; min-width: 0; background: var(--ba-surface-canvas); color: var(--ba-text-primary); padding: 0.75rem; scroll-padding-block: 4rem 6.5rem; }
 .ballistic-asphalt .ba-catalogue-search { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.4rem 0.5rem; background: var(--ba-surface-raised); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
 .ballistic-asphalt .ba-catalogue-footer { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.6rem; background: var(--ba-surface-raised); border-top: 2px solid var(--ba-border-strong); }
 .ballistic-asphalt .ba-catalogue-list { display: grid; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
@@ -12,6 +13,38 @@
 .ballistic-asphalt .ba-cat-delta--warn { color: var(--ba-cat-delta-warn); font-weight: bold; font-variant-numeric: tabular-nums; }
 .ballistic-asphalt .ba-cat-delta--crit { color: var(--ba-cat-delta-crit); font-weight: bold; font-variant-numeric: tabular-nums; }
 .ballistic-asphalt .ba-catalogue-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.5rem; padding: 0.5rem; background: var(--ba-surface-inset); border: 1px solid var(--ba-border-subtle); border-radius: 4px; }
+.ballistic-asphalt .ba-catalogue > * { flex: 0 0 auto; min-width: 0; }
+.ballistic-asphalt .ba-catalogue :is(h2, h3) { margin: 0; border: 0; color: inherit; font-size: 1rem; }
+.ballistic-asphalt .ba-catalogue p { margin: 0; }
+.ballistic-asphalt .ba-catalogue-head,
+.ballistic-asphalt .ba-catalogue-results,
+.ballistic-asphalt .ba-catalogue-block { display: grid; gap: 0.5rem; min-width: 0; }
+.ballistic-asphalt .ba-catalogue-head .ba-tablist { margin: 0; }
+.ballistic-asphalt .ba-catalogue-search input { flex: 1 1 12rem; min-width: 0; }
+.ballistic-asphalt .ba-catalogue-state,
+.ballistic-asphalt .ba-catalogue-block,
+.ballistic-asphalt .ba-catalogue-queue { padding: 0.5rem 0.6rem; background: var(--ba-surface-inset); border: 1px solid var(--ba-border-strong); border-radius: 4px; }
+.ballistic-asphalt .ba-catalogue-queue { margin: 0; padding-inline-start: 2rem; }
+.ballistic-asphalt .ba-catalogue-compare { margin: 0; list-style: none; }
+.ballistic-asphalt .ba-catalogue-compare > li { display: grid; gap: 0.35rem; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.ballistic-asphalt .ba-catalogue-row,
+.ballistic-asphalt .ba-catalogue-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; min-width: 0; }
+.ballistic-asphalt .ba-catalogue-title h3 { flex: 1 1 8rem; min-width: 0; }
+.ballistic-asphalt .ba-catalogue-glyph { display: inline-flex; flex: 0 0 auto; }
+.ballistic-asphalt .ba-catalogue-stats { display: flex; flex-wrap: wrap; gap: 0.15rem 0.85rem; margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.ballistic-asphalt .ba-catalogue-source { font-size: 0.85rem; }
+.ballistic-asphalt .ba-catalogue-variants { display: grid; gap: 0.5rem; margin: 0; padding: 0; padding-inline-start: 0.75rem; border-inline-start: 2px solid var(--ba-border-strong); list-style: none; }
+.ballistic-asphalt .ba-catalogue-variants[hidden] { display: none; }
+.ballistic-asphalt .ba-catalogue-variants > li { display: grid; gap: 0.35rem; padding: 0.35rem; min-width: 0; }
+.ballistic-asphalt .ba-catalogue [data-selected="true"] { outline: 2px solid var(--ba-border-strong); outline-offset: -2px; }
+.ballistic-asphalt .ba-catalogue-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; padding: 0.4rem; min-width: 0; border: 1px solid var(--ba-border-subtle); }
+.ballistic-asphalt .ba-catalogue-options select,
+.ballistic-asphalt .ba-catalogue-footer select { flex: 0 1 auto; width: auto; max-width: 100%; }
+.ballistic-asphalt .ba-catalogue-chosen { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.ballistic-asphalt .ba-catalogue-footer { flex-wrap: nowrap; }
+.ballistic-asphalt .ba-catalogue-footer .ba-btn { flex: 0 0 auto; }
+.ballistic-asphalt .ba-catalogue-preview { position: absolute; inset-inline: 0; bottom: 100%; padding: 0.4rem 0.6rem; background: var(--ba-surface-raised); color: var(--ba-text-primary); border: 1px solid var(--ba-border-strong); }
+.ballistic-asphalt .ba-catalogue-preview[hidden] { display: none; }
 /* Inline SVG arc/mount glyphs (styled via CSS classes, remapped in forced-colors.css). */
 .ballistic-asphalt .ba-cat-glyph { display: inline-block; width: 1.5rem; height: 1.5rem; flex: 0 0 auto; vertical-align: middle; }
 .ballistic-asphalt .ba-cat-glyph__hull { fill: var(--ba-svg-hull-fill); stroke: var(--ba-svg-hull-stroke); stroke-width: 1.5; }
@@ -20,9 +53,13 @@
 @media (max-height: 36rem) {
   .ballistic-asphalt .ba-catalogue-search,
   .ballistic-asphalt .ba-catalogue-footer { position: static; }
+  .ballistic-asphalt .ba-catalogue-footer { flex-wrap: wrap; }
+  .ballistic-asphalt .ba-catalogue-preview { position: static; flex: 1 0 100%; }
 }
 @container (max-width: 32rem) {
   .ballistic-asphalt .ba-catalogue-search,
   .ballistic-asphalt .ba-catalogue-footer { position: static; }
+  .ballistic-asphalt .ba-catalogue-footer { flex-wrap: wrap; }
+  .ballistic-asphalt .ba-catalogue-preview { position: static; flex: 1 0 100%; }
   .ballistic-asphalt .ba-catalogue-compare { grid-template-columns: minmax(0, 1fr); }
 }

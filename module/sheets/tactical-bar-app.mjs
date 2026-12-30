@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {HOOK_REGISTRY_EVENTS, SheetLifecycleMixin, announceLiveText} from "./sheet-lifecycle.mjs";
+import {enabled, focus, navigateTabs} from "./apg-tabs.mjs";
 import {TACTICAL_BAR_APP_ID, TACTICAL_BAR_TEMPLATE, buildTacticalBarContext} from "./tactical-bar-vm.mjs";
 import {CommandGate, SalvoComposer, OverrideLedger} from "./tactical-bar-state.mjs";
 import {
@@ -18,7 +19,6 @@ const layoutHooks = new Set(["renderCameraViews", "closeCameraViews", "renderCha
   "collapseSceneNavigation", "renderSceneNavigation", "clientSettingChanged"]);
 const owner = "[data-ba-app-root]";
 const controls = "button, input, select, textarea, summary, [tabindex]";
-const enabled = el => el && !el.disabled && !el.matches(":disabled") && !el.closest('[hidden], [inert], [aria-disabled="true"]');
 const identity = el => JSON.stringify([el.tagName, el.name, el.closest("details")?.className,
   Object.entries(el.dataset).filter(([key]) => key !== "keyboardFocus").sort()]);
 const report = error => {
@@ -34,34 +34,6 @@ function drawerData(input) {
     targetedTokenUuid: input.targetSnapshot?.tokenUuid, targetedActorUuid: input.targetSnapshot?.uuid,
     phaseEndWaiting: input.phaseEndWaiting
   };
-}
-
-function focus(el) {
-  if (!enabled(el)) return false;
-  el.focus({preventScroll: true});
-  if (el.ownerDocument.activeElement !== el) return false;
-  if (el.matches('[role="tab"]')) {
-    for (const tab of el.closest('[role="tablist"]').querySelectorAll('[role="tab"]')) {
-      tab.tabIndex = tab === el ? 0 : -1;
-    }
-  }
-  el.scrollIntoView?.({block: "nearest", inline: "nearest"});
-  return true;
-}
-
-function navigateTabs(event, tab) {
-  const list = tab.closest('[role="tablist"]');
-  if (!list) return;
-  const tabs = [...list.querySelectorAll('[role="tab"]')].filter(enabled);
-  const vertical = list.getAttribute("aria-orientation") === "vertical";
-  const rtl = list.ownerDocument.defaultView.getComputedStyle(list).direction === "rtl";
-  const step = vertical ? {ArrowUp: -1, ArrowDown: 1} : {ArrowLeft: rtl ? 1 : -1, ArrowRight: rtl ? -1 : 1};
-  const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
-    : (tabs.indexOf(tab) + step[event.key] + tabs.length) % tabs.length;
-  if (!tabs[index]) return;
-  event.preventDefault();
-  event.stopPropagation();
-  focus(tabs[index]);
 }
 
 export function createTacticalBarClass(Base) {
