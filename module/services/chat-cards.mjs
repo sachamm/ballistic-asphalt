@@ -137,7 +137,7 @@ export function workshopChangesCard(entry,{escape=escapeCardText}={}) {
   const readiness=typeof data.readiness==="string"&&data.readiness.trim()?data.readiness.trim():"";
   return `<article class="ballistic-asphalt ba-result ba-card ba-card--service ba-card--workshop" data-workshop-action="${escape(actionKey)}">`
     +`<h3><span class="ba-card__kicker">Ballistic Asphalt</span> · Workshop</h3>`
-    +`<p class="ba-card__summary">${escape(`${actionLabel} for ${vehicle} by ${actor}.`)}</p>`
+    +`<p class="ba-card__summary">${escape(data.status==="partial"?`Recovery required: only part of a change to ${vehicle} by ${actor} was saved.`:`${actionLabel} for ${vehicle} by ${actor}.`)}</p>`
     +`<ul class="ba-card__changes">${changeList.map(item=>`<li>${escape(item)}</li>`).join("")}</ul>`
     +(totals.length?paragraphs(totals,escape,' class="ba-card__totals"'):"")
     +(readiness?`<footer class="ba-card__readiness">${escape(readiness)}</footer>`:"")

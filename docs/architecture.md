@@ -761,3 +761,34 @@ and is never found under the key it was saved with.
 - The document doubles in `tests/support/gameplay-fixture.mjs` save as Foundry
   does. Write a new double's saves with its `saveAsFoundry` or `mergePath`,
   never by assigning the value to its path.
+
+## Workshop changes, receipts and rosters (#965)
+
+Work the Driver hub and the Equipment Catalogue send goes through the GM query
+route and its one queue, between encounters only.
+
+- A change that needs more than one write is described as data first: which Items
+  are created, and which fields go from what to what. That receipt is saved under
+  `flags.ballistic-asphalt.operations.<operationId>` on the target Actor before
+  the first change (`module/services/operation-receipts.mjs`). A later page load
+  compares the live records with it. All of it or none of it saved closes the
+  receipt; anything between blocks further changes, deployment and encounter
+  start until someone finishes it, or the GM accepts the record as it is.
+  Nothing is repeated automatically.
+- `actorVersion` covers an Actor's source and all its Items, without flags. A
+  request names the version it was prepared against and is refused if it changed.
+- `requestGmQueryResult` returns the GM's own answer with the report card.
+  `unconfirmed` (no answer came, and the work may have been done) is kept apart
+  from `failed` (refused, nothing saved).
+- `module/sheets/workshop-coordinator.mjs` sends one install per target at a
+  time, each against the version the previous answer named. Anything but
+  `complete` cancels the installs not yet sent.
+- Linking a vehicle or crew member needs edit access to the record and to both
+  Drivers involved (`driver-pointers.mjs`). A change of seats needs it for the
+  vehicle and everyone seated, displaced or removed (`seat-guard.mjs`). The same
+  rules run on direct updates, new copies and imports. A person may keep places
+  in several vehicles but be aboard only one.
+- Deleting a Driver clears the links to them. `repairRoster` previews what is
+  still broken, and leaves what the requester may not change for the GM.
+- The world setting "Players create their own Drivers and vehicles" lets players make and place their
+  own Drivers and vehicles through the GM's client.

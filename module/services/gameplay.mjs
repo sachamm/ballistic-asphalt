@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {requireCraftFit} from "../rules/craft-equipment.mjs";
+import {createOwnedDriverAsset,deployOwnedToken,registerPlayerCreation} from "./owned-assets.mjs";
+import {installDriverPreset,reconcileDriverOperation} from "./driver-install.mjs";
+import {assertNoOpenOperation,blockingReceipt,operationBlocks} from "./operation-receipts.mjs";
+import {seatRefusal,seatsOf} from "./seat-guard.mjs";
+import {checkSeatPlan,recoverDeletedDriver,repairRoster,swapSeats} from "./driver-roster.mjs";
 import {WORKSHOP_POLICY_CHOICES,WORKSHOP_POLICY_DEFAULT,WORKSHOP_POLICY_SETTING} from "./workshop-access.mjs";
 import {electronicsPower,reserveItem} from "../rules/laser-reserve.mjs";
 import {reflectiveMetal} from "../rules/metal-finish.mjs";
@@ -333,7 +338,7 @@ import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate}
 import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from "./command-lock.mjs";
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
-import {pendingCard,resultCard,refusalCard,refusalText,cardTiming} from "./chat-cards.mjs";
+import {pendingCard,resultCard,refusalCard,refusalText,cardTiming,workshopChangesCard} from "./chat-cards.mjs";
 import {showMovementOverlay,clearMovementOverlay,movementOverlayLabel} from "../sheets/movement-overlay.mjs";
 import {runViewerSafePreview} from "../sheets/preview-core.mjs";
 import {travelHeadingOf} from "../rules/collision-geometry.mjs";
@@ -704,7 +709,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension"]);
+const GM_QUERY_ACTIONS=new Set(["scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -728,7 +733,7 @@ export async function resolveGmQuery(data,{user}={}) {
 const unanswered=error=>/operation has timed out|has disconnected/i.test(String(error?.message??""));
 async function askGM(gm,name,data,uncertain) {
   try{return await gm.query(name,data,{timeout:120000});}
-  catch(error){if(unanswered(error))throw new Error(uncertain,{cause:error});throw error;}
+  catch(error){if(unanswered(error))throw Object.assign(new Error(uncertain,{cause:error}),{unanswered:true});throw error;}
 }
 export async function requestGmQuery(action,actorUuid,payload={}) {
   const gm=game.users.activeGM;
@@ -835,8 +840,12 @@ function gmQueryOutcome(result) {
   }
   return {status:"complete",refusal:false,report:result};
 }
-// The requester's own report card, already resolved, so the GM's command hook leaves it alone.
-export async function requestGmQueryReport(action,actorUuid,payload={}) {
+// One GM query with its answer and its report card: {status, result, message, messageError}. `result` is the GM's own
+// answer, so a caller reads what comes next (result.resultingActorVersion) from it, never from the card. status tells a
+// refusal ("failed", "blocked": the GM's client answered, or nothing was sent) from "unconfirmed": no answer came, and the
+// work may still have been done. A refusal is an answer here, not an exception. A change the GM's client already
+// reported (result.messageId) gets no second card. `quiet` leaves the notice of a refusal to a caller that shows its own.
+export async function requestGmQueryResult(action,actorUuid,payload={},{quiet=false}={}) {
   let result,failure;
   // The phase the request was sent in, for an attack card's footer.
   const timing=cardTiming(encounter());
@@ -844,13 +853,29 @@ export async function requestGmQueryReport(action,actorUuid,payload={}) {
   const outcome=failure?null:gmQueryOutcome(result);
   const refusalMessage=failure?refusalText(failure):outcome?.refusal?outcome.report:null;
   const text=failure?(failure?.message??String(failure)):String(outcome.report);
-  const message=await ChatMessage.create({
+  const status=failure?failure.unanswered===true?"unconfirmed":"failed":outcome.status;
+  if(failure)result={status,text:refusalMessage};
+  if(refusalMessage===null&&result?.messageId)return {status,result,message:game.messages?.get?.(result.messageId)??null};
+  let message=null,messageError;
+  try{message=await ChatMessage.create({
     ...(action==="scanRadar"?{whisper:[game.user.id]}:{}),
     content:refusalMessage!==null?refusalCard(refusalMessage,{escape}):resultCard(outcome.report,{action,timing,escape}),
     flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":outcome.status}}
-  });
-  if(refusalMessage!==null)ui.notifications.error(text);
+  });}catch(error){messageError=error;console.error("Ballistic Asphalt query report",error);}
+  if(refusalMessage!==null&&!quiet)ui.notifications.error(text);
+  return {status,result,message,messageError};
+}
+// The requester's own report card, already resolved, so the GM's command hook leaves it alone.
+export async function requestGmQueryReport(action,actorUuid,payload={}) {
+  const {message,messageError}=await requestGmQueryResult(action,actorUuid,payload);
+  if(messageError)throw messageError;
   return message;
+}
+// The public record of a change to a Driver or vehicle made between encounters, posted once by the GM's client that made
+// it. The change is already saved, so a card that can't be posted is only logged; the requester then posts a report.
+async function postWorkshopCard(entry) {
+  try{return (await ChatMessage.create({content:workshopChangesCard(entry,{escape}),flags:{[ID]:{workshop:{action:entry.action},status:entry.status??"complete"}}}))?.id??"";}
+  catch(error){console.error("Ballistic Asphalt Workshop card",error);return "";}
 }
 
 export async function requestAction(action, actorUuid, payload = {}) {
@@ -939,6 +964,7 @@ export function registerGameplay() {
   // Open sheets list only the publications the world allows (#27).
   // The Catalog jump rules' switch is listed only while its book is allowed, so it is registered again on a change.
   registerRulesetSettings({encounter,onChange:refreshSettings});
+  registerPlayerCreation(refreshSettings);
   registerPublicationSettings(()=>{try{registerCatalogJumps(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the jump rules setting was not registered again",error);}try{registerLowTechCampaign(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the low-tech campaign setting was not registered again",error);}try{registerWeightEncumbrance(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the weight encumbrance setting was not registered again",error);}try{registerCriticalHits(refreshSettings);}catch(error){console.warn("ballistic-asphalt | the critical hits setting was not registered again",error);}refreshSettings();});
   registerRamConcussion();registerOpenGroundCover(refreshSettings);
   registerCatalogJumps(refreshSettings);registerLowTechCampaign(refreshSettings);registerWeightEncumbrance(refreshSettings);registerCriticalHits(refreshSettings);
@@ -1057,6 +1083,12 @@ export function registerGameplay() {
     }
   }});
   for(const type of ["Actor","Item","Token","Wall","Drawing"])for(const action of ["create","delete"])Hooks.on(`${action}${type}`,(document,options)=>{noteOutsideEdit(document,options);clearPreview();});
+  // A deleted Driver's team and vehicles are released on the GM's queue, during an encounter too (spec §4.2, #965).
+  Hooks.on("deleteActor",actor=>{
+    if(actor?.type!=="driver"||actor.isToken||!primaryGM())return;
+    serialGM(()=>recoverDeletedDriver(actor.id)).then(left=>{if(left.length)gmNotice(`${actor.name} was deleted, but these records still name them: ${left.join(", ")}. Use Repair Roster on their Driver or vehicle.`);})
+      .catch(error=>console.error("Ballistic Asphalt deleted Driver recovery",error));
+  });
   // The encounter setting is watched too; its own saves carry the same id.
   for(const change of ["create","update"])Hooks.on(`${change}Setting`,(setting,...rest)=>{if(setting?.key===`${ID}.encounter`)noteOutsideEdit({uuid:ENCOUNTER_WATCH},change==="update"?rest[1]:rest[0]);});
   // A Region's behaviors decide whether an obstacle can be carried: their
@@ -3647,6 +3679,13 @@ function startCandidateActors(startScene=canvas.scene??null) {
   return [...new Map(candidates.map(actor=>[actor.uuid,actor])).values()].filter(actor=>!actor.system.destroyed);
 }
 
+// A participant, or someone aboard one, whose last change was only partly saved keeps an encounter from starting (#965).
+function openOperation(actors,state) {
+  const people=[...actors,...actors.filter(actor=>actor.type==="vehicle").flatMap(actor=>occupants(actor,state))];
+  for(const person of new Set(people)){const receipt=person.type==="driver"?blockingReceipt(person):null;if(receipt)return operationBlocks(person.name,receipt.label);}
+  return "";
+}
+
 /**
  * Shared proposed-participant encounter admission projection (Spec §3.1, R5-B1).
  * Evaluates physical occupancy and shared equipment strictly against proposed participants;
@@ -3657,8 +3696,10 @@ export function startEncounterAdmission({scene=canvas.scene??null,state=encounte
   const proposedState={active:false,id:"",turn:1,phase:1,participants:candidates.map(actor=>actor.uuid),collisionContacts:[]};
   const diagnostic=analyzeParticipantConflicts({participants:candidates,state:proposedState,occupantsOf:occupants});
   const repairPreview=buildRepairRosterPreview({participants:candidates,state:proposedState,occupantsOf:occupants,choices,sceneId:scene?.id??null});
+  const unfinishedOperation=openOperation(candidates,proposedState);
   return {
-    ok:diagnostic.ok,
+    ok:diagnostic.ok&&!unfinishedOperation,
+    unfinishedOperation,
     active:Boolean(state?.active),
     sceneId:scene?.id??null,
     candidates,
@@ -3731,6 +3772,8 @@ async function startEncounter(user) {
     const first=occupancyCheck.doubleOccupancy[0];
     throw new Error(`${first.personName} resolves as a physical occupant of ${first.vehicleNames.join(" and ")}. Choose a starting vehicle in Repair Roster before starting the encounter.`);
   }
+  const unfinished=openOperation(actors,proposedState);
+  if(unfinished)throw new Error(unfinished);
   // No phase end is in progress in a new encounter; cleared before anything
   // is reset, so a failure here changes nothing.
   await clearPhaseDebris();
@@ -4571,6 +4614,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   if(action==="start") return startEncounter(user);
   if(action==="practice")return createPractice(user,payload);
+  if(action==="createOwnedDriverAsset")return createOwnedDriverAsset(payload,user);
   if(action==="next") return runPhaseLocked(()=>advancePhase(user,payload));
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
@@ -4594,6 +4638,13 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(["programAutopilot","takeControl","switchDriver"].includes(action))throw new Error("Disconnect remote guidance before changing controls.");
     if(current.active)authorizeGuidance(actor,user);
   }
+  // Personal equipment, counters and rosters: a Driver's commands come before the vehicle-only owned() check below.
+  if(action==="installCataloguePreset")return installDriverPreset(actor,payload,current,user,{postCard:postWorkshopCard});
+  if(action==="reconcileInstall")return reconcileDriverOperation(actor,payload,current,user,{postCard:postWorkshopCard});
+  if(action==="deployOwnedToken")return deployOwnedToken(actor,payload,current,user);
+  // A Driver with a partly saved change takes no other change until it is reconciled (#965).
+  if(actor?.type==="driver"&&!current.active)assertNoOpenOperation(actor);
+  if(action==="repairRoster")return repairRoster(actor,payload,current,user);
   // One guard for every weapon command, before any of them runs.
   assertMayUseWeapons(actor,action,payload,{actors:game.actors});
   assertNotSteering(actor,action,payload,encounter());
@@ -4954,21 +5005,31 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(state.active)throw new Error("Assign crew between encounters.");
     const person=game.actors.get(payload.person);if(!person||person.type!=="driver"||!person.testUserPermission(user,"OBSERVER"))throw new Error("Choose an accessible driver record.");
     requireNotFrozen(person);
+    const rider=actor.system.sidecar?.passengerId??"",reserved=notes=>notes.length?` ${notes.join("; ")}.`:"";
     const role=choice(payload.role,["driver","gunner","tripodGunner","passenger","sidecarPassenger"],"crew role");
     const crew=actor.system.crew.filter(member=>member.actorId!==person.id&&!(role==="driver"&&member.role==="driver")).map(member=>({...member.toObject?.()??member}));
     if(role==="sidecarPassenger") {
       if(!actor.system.design.sidecar)throw new Error("Attach a sidecar before assigning a sidecar passenger.");
       if(fittedTurret(actor.system))throw new Error("A turret sidecar has no passenger seat.");
+      const notes=checkSeatPlan(actor,{crew,passengerId:person.id},user);
       await actor.update({"system.crew":crew,"system.sidecar.passengerId":person.id});
-      return `${person.name} assigned as sidecarPassenger.`;
+      return `${person.name} assigned as sidecarPassenger.${reserved(notes)}`;
     }
     // Classic p. 51: a single passenger rides behind a cycle's driver.
     if(role==="passenger"&&vehicleFamily(actor.system.design.body)==="cycle"&&crew.filter(member=>member.role==="passenger").length>=CYCLE_PILLION)throw new Error("A cycle carries one passenger behind its driver.");
     crew.push({actorId:person.id,role});
+    const notes=checkSeatPlan(actor,{crew,passengerId:rider===person.id?"":rider},user);
     const clearSidecar=actor.system.sidecar?.passengerId===person.id?{"system.sidecar.passengerId":""}:{};
-    await actor.update({"system.crew":crew,...clearSidecar});return `${person.name} assigned as ${role}.`;
+    await actor.update({"system.crew":crew,...clearSidecar});return `${person.name} assigned as ${role}.${reserved(notes)}`;
   }
-  if(action==="removeCrew") {if(state.active)throw new Error("Assign crew between encounters.");const clearSidecar=actor.system.sidecar?.passengerId===payload.person?{"system.sidecar.passengerId":""}:{};await actor.update({"system.crew":actor.system.crew.filter(member=>member.actorId!==payload.person).map(member=>({...member.toObject?.()??member})),...clearSidecar});return "Crew assignment removed.";}
+  if(action==="swapSeats")return swapSeats(actor,payload,state,user);
+  if(action==="removeCrew") {
+    if(state.active)throw new Error("Assign crew between encounters.");
+    const seats=actor.system.crew.map(member=>({actorId:member.actorId,role:member.role})),rider=actor.system.sidecar?.passengerId??"";
+    const refusal=seatRefusal(seatsOf(actor.system),seatsOf({crew:seats.filter(member=>member.actorId!==payload.person),sidecar:{passengerId:rider===payload.person?"":rider}}),user);
+    if(refusal)throw new Error(refusal);
+    const clearSidecar=actor.system.sidecar?.passengerId===payload.person?{"system.sidecar.passengerId":""}:{};await actor.update({"system.crew":actor.system.crew.filter(member=>member.actorId!==payload.person).map(member=>({...member.toObject?.()??member})),...clearSidecar});return "Crew assignment removed.";
+  }
   if(action==="damage") {requireGM(user);return damageVehicle(actor,payload,state);}
   // The struck vehicle's driver picks the corner it turns about while it is pushed (Classic pp. 19-20).
   if(action==="conformPivot") {

@@ -17,6 +17,35 @@ import {armoredVestCompatible} from "../rules/personal-vests.mjs";
 import {chargeCampaign} from "./funds.mjs";
 import {savePerson,tryPerson,itemPatch,addPersonItem,removePersonItem} from "./person-update.mjs";
 import {worldRuleset} from "./ruleset.mjs";
+// A catalogue entry as this character would add it: allowed in the world, with its options set, and within the carried load.
+export function personalPresetItem(actor,payload) {
+  const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
+  if(divingGear(preset))Object.assign(preset.system,fullTank(worldRuleset()));
+  if(preset.system.kind==="personalGrenade"&&!isFireBomb(preset)) {
+    const wantImpact=payload.impactFuse===true||payload.grenadeFuse==="impact";
+    const wantRadio=payload.radioTrigger===true||payload.grenadeFuse==="radio";
+    if(wantImpact&&wantRadio)throw new Error("Choose either an impact fuse or a radio trigger, not both.");
+    if(wantRadio) {
+      const allowed=worldPublications();
+      requireAllowedSource("Radio trigger for grenade",GRENADE_RADIO_TRIGGER_SOURCE,allowed);
+      requireAllowedSource("Radio detonator",RADIO_SOURCE,allowed);
+    }
+    const config=grenadeFuseConfig({fuse:wantRadio?"radio":wantImpact?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost,ruleset:worldRuleset()});
+    preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;
+  }
+  if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins","diverSled"].includes(preset.system.kind)&&payload.initialMode==="worn") {
+    if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
+    if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
+    preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="diverSled"?(["surface","diving"].includes(actor.system.waterExposure?.mode)?2:6):["personalBackpack","personalSwimFins"].includes(preset.system.kind)?0:3;
+  }
+  if(characterUsesWeightEncumbrance(actor.system)) {
+    const refusal=weightAdditionRefusal(actor,preset);
+    if(refusal)throw new Error(refusal);
+  } else if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system)) {
+    throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
+  }
+  return preset;
+}
 export async function personalEquipment(actor,action,payload,state,user) {
   if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to change the loadout.");
   if(state.active)throw new Error("Change personal loadouts between encounters.");
@@ -74,31 +103,7 @@ export async function personalEquipment(actor,action,payload,state,user) {
     if(item.system.kind==="personalSwimFins"&&item.system.wearMode==="worn")throw new Error("Remove these swim fins before removing their loadout record.");
     await removePersonItem(actor,item);return `${actor.name}: ${item.name} removed from the loadout; no sale proceeds credited.`;
   }
-  const preset=foundry.utils.deepClone(requireAllowedPreset(PERSONAL_PRESETS[choice(payload.preset,Object.keys(PERSONAL_PRESETS),"personal equipment")],worldPublications()));
-  if(divingGear(preset))Object.assign(preset.system,fullTank(worldRuleset()));
-  if(preset.system.kind==="personalGrenade"&&!isFireBomb(preset)) {
-    const wantImpact=payload.impactFuse===true||payload.grenadeFuse==="impact";
-    const wantRadio=payload.radioTrigger===true||payload.grenadeFuse==="radio";
-    if(wantImpact&&wantRadio)throw new Error("Choose either an impact fuse or a radio trigger, not both.");
-    if(wantRadio) {
-      const allowed=worldPublications();
-      requireAllowedSource("Radio trigger for grenade",GRENADE_RADIO_TRIGGER_SOURCE,allowed);
-      requireAllowedSource("Radio detonator",RADIO_SOURCE,allowed);
-    }
-    const config=grenadeFuseConfig({fuse:wantRadio?"radio":wantImpact?"impact":"timer",delay:payload.grenadeDelay??1,baseCost:preset.system.cost,ruleset:worldRuleset()});
-    preset.system.grenadeDelay=config.delay;preset.system.grenadeFuse=config.fuse;preset.system.cost=config.totalCost;
-  }
-  if(["personalBackpack","personalVest","personalPortableMedikit","personalFieldRadio","personalSwimFins","diverSled"].includes(preset.system.kind)&&payload.initialMode==="worn") {
-    if(actor.items.some(item=>item.system.kind===preset.system.kind&&item.system.wearMode==="worn"))throw new Error("This profile permits one worn item of this kind.");
-    if(preset.system.vestArmored&&!armoredVestCompatible(actor.system))throw new Error("An armored vest cannot be worn over heavy or impact body armor.");
-    preset.system.wearMode="worn";preset.system.ge=preset.system.kind==="diverSled"?(["surface","diving"].includes(actor.system.waterExposure?.mode)?2:6):["personalBackpack","personalSwimFins"].includes(preset.system.kind)?0:3;
-  }
-  if(characterUsesWeightEncumbrance(actor.system)) {
-    const refusal=weightAdditionRefusal(actor,preset);
-    if(refusal)throw new Error(refusal);
-  } else if(personalLoad([...actor.items.contents,preset],personalCarryLimit(actor.system))>personalCarryLimit(actor.system)) {
-    throw new Error(`This loadout exceeds the ${personalCarryLimit(actor.system)===6?"six":5}-GE carrying limit.`);
-  }
+  const preset=personalPresetItem(actor,payload);
   const price=personalLoadedPrice(preset);
   if(action==="buyPersonal")await chargeCampaign(actor,{cost:price,kind:"personalPurchase",name:preset.name,insufficient:`Insufficient campaign funds; loaded cost is $${price}.`});
   await addPersonItem(actor,preset,action==="buyPersonal"?price:0);return `${actor.name}: ${preset.name} added${action==="buyPersonal"?` for $${price}`:" during loadout setup"}.`;

@@ -138,13 +138,21 @@ test("swapping worn armor keeps the old armor's condition in the same update, or
 test("armor recorded without an item: a change that is not saved leaves no extra item, however often it is repeated",async()=>{
   const p=person();p.system.bodyArmor={value:4,max:6};p.system.bodyArmorType="legacy";const armor=await add(p,"improvedArmor");
   const update=p.update,count=()=>p.items.length;
+  // Its receipt (#965) is saved first; refused, nothing else is tried.
   p.update=refuse.cancel;
+  assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the record of this change could not be saved \(the update was refused\); nothing changed\.$/);
+  assert.equal(count(),1);
+  // Refuses the character's own changes, but not a receipt.
+  p.update=function(change,...rest){return Object.keys(change).every(key=>key.startsWith("flags."))?update.call(this,change,...rest):undefined;};
   for(let i=0;i<2;i++)assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the change of body armor could not be saved \(the update was refused\); nothing changed\.$/);
   assert.equal(count(),1);assert.equal(p.system.bodyArmor.value,4);
   // The clean-up fails too: the leftover item is named.
   const remove=p.deleteEmbeddedDocuments;p.deleteEmbeddedDocuments=async()=>{};
   assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the change of body armor could not be saved \(the update was refused\)\. A "Previously recorded body armor" item was added and could not be removed again: the GM deletes it/);
-  assert.equal(count(),2);p.deleteEmbeddedDocuments=remove;await p.deleteEmbeddedDocuments("Item",[p.items.at(-1).id]);
+  assert.equal(count(),2);p.deleteEmbeddedDocuments=remove;
+  // Half saved, so the character takes no other change until the GM has dealt with it.
+  assert.match((await failure(command("setupPersonal",p,{preset:"smg"}))).message,/an earlier change \(the change of body armor\) was only partly saved/);
+  await p.deleteEmbeddedDocuments("Item",[p.items.at(-1).id]);
   // The old record cannot be made into an item: nothing is overwritten.
   const create=p.createEmbeddedDocuments;p.createEmbeddedDocuments=async()=>[];p.update=update;
   assert.match((await failure(command("wearPersonalArmor",p,{itemId:armor.id}))).message,/the record of the armor being taken off could not be saved \(its creation was refused\); nothing changed\./);
