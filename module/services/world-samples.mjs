@@ -41,6 +41,7 @@ const DEFAULT_CONDITIONS = Object.freeze({surface: "paved", weather: "dry", bank
 
 export const SAMPLES_SEEDED_SETTING = "samplesSeeded";
 const SKIPPED_EXISTING_MARKER = "skipped-existing";
+const STARTER_BACKGROUND = "nue/defaultscene/fvtt-background.webp";
 const DEFAULT_ACTOR_ART = new Set([
   "systems/ballistic-asphalt/assets/pedestrian.svg",
   "icons/svg/mystery-man.svg",
@@ -137,14 +138,18 @@ function collectionCount(value) {
   return 0;
 }
 
+function isStarterBackground(src) {
+  return src == null || src === "" || src === STARTER_BACKGROUND || src === `/${STARTER_BACKGROUND}`;
+}
+
 function isDefaultStarterScene(scene) {
   if (scene?.name !== "Foundry Virtual Tabletop") return false;
   if (collectionCount(scene.tokens) > 0 || collectionCount(scene.regions) > 0 || collectionCount(scene.walls) > 0) {
     return false;
   }
   const levels = scene.levels?.contents ?? (Array.isArray(scene.levels) ? scene.levels : []);
-  if (scene.background?.src || levels.some(level => Boolean(level?.background?.src))) return false;
-  return true;
+  if (levels.length > 0) return levels.every(level => isStarterBackground(level?.background?.src));
+  return isStarterBackground(scene._source?.background?.src ?? scene.background?.src);
 }
 
 function isFreshWorld(actorList, sceneList, fallbackRuleset) {
