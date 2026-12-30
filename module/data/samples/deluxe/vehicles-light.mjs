@@ -30,7 +30,14 @@ function deepFreeze(value) {
   return Object.freeze(value);
 }
 
-export const DELUXE_LIGHT_VEHICLES = deepFreeze([
+function attachTokenImage(list) {
+  return list.map(vehicle => ({
+    ...vehicle,
+    tokenImage: `systems/ballistic-asphalt/assets/samples/deluxe/tokens/vehicles/${vehicle.key}.png`
+  }));
+}
+
+export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
   {
     "key": "v-sub-commuter-d5",
     "name": "Mesa Pocket 4",
@@ -1840,7 +1847,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze([
       ]
     }
   }
-]);
+]));
 
 export const DELUXE_LIGHT_VEHICLE_BY_KEY = Object.freeze(
   Object.fromEntries(DELUXE_LIGHT_VEHICLES.map(vehicle => [vehicle.key, vehicle]))

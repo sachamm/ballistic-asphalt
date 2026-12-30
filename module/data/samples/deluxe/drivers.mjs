@@ -8,7 +8,14 @@ function deepFreeze(value) {
   return Object.freeze(value);
 }
 
-export const DELUXE_DRIVERS = deepFreeze([
+function attachTokenImage(list) {
+  return list.map(driver => ({
+    ...driver,
+    tokenImage: `systems/ballistic-asphalt/assets/samples/deluxe/tokens/drivers/${driver.key}.png`
+  }));
+}
+
+export const DELUXE_DRIVERS = deepFreeze(attachTokenImage([
   {
     "key": "d-rookie-nadia-okafor",
     "name": "Nadia Okafor",
@@ -2667,7 +2674,7 @@ export const DELUXE_DRIVERS = deepFreeze([
     ],
     "backstory": "Gideon Kessler spent more than seven years calibrating heavy ordnance for Sentinel Fleet Systems at Proving Grounds Motor Pool before taking private unlimited-class gunnery contracts. His icy ballistic discipline earned a formidable reputation and a healthy war chest that keeps his test rigs topped with live munitions.\n\nWhether sighting from a Bulwark-40 dumper or an executive Highline coach, Gideon reads range and deflection instinctively, disabling enemy tires and weapon ports before raiders close to ramming distance. On foot he carries an anti-tank tube and limpet mine to crack stalled armor.\n\nAn unauthorized convoy just lifted prototype targeting hardware from Capital Depot, and Gideon is recruiting a tractor crew to intercept it."
   }
-]);
+]));
 
 export const DELUXE_DRIVER_BY_KEY = Object.freeze(
   Object.fromEntries(DELUXE_DRIVERS.map(driver => [driver.key, driver]))

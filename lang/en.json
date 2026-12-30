@@ -5,6 +5,7 @@
   },
   "BA": {
     "ReadOnly": {"Label":"Read-only record details"},
+    "GridStyle": {"QuarterInch":"1\" Grid (1/4\" Minor Lines)"},
     "Profile": {"Legacy":"Legacy alpha · unverified rules · public information","Unsupported":"Unsupported rules or schema version. Editing is disabled; preserve/export the record for GM review."},
     "Drafts": {
       "Resolve": "A saved value changed while you were editing. Choose which value to keep before saving.",

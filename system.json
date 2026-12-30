@@ -7,6 +7,11 @@
     "minimum": "14",
     "verified": "14.371"
   },
+  "grid": {
+    "type": 1,
+    "distance": 15,
+    "units": "ft"
+  },
   "authors": [
     {
       "name": "Sacha"
