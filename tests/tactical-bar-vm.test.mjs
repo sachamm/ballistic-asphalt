@@ -815,7 +815,7 @@ test("Template actions, focus, announcer and accessible names",()=>{
 	for(const svgMatch of HBS.matchAll(/<svg\b[^>]*>[\s\S]*?<\/svg>/gi)) {
 		match(svgMatch[0],/aria-hidden="true"/);
 		match(svgMatch[0],/focusable="false"/);
-		doesNotMatch(svgMatch[0],/currentColor|#[0-9a-f]{3,6}|<script|\son[a-z]+=/i);
+		doesNotMatch(svgMatch[0],/currentColor|#[0-9a-f]{3,6}\b|<script|\son[a-z]+=/i);
 	}
 
 	for(const btnMatch of HBS.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)) {

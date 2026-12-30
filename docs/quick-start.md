@@ -49,6 +49,16 @@ saved-data and vault boundaries.
    use **Preview on map** and commit the move. Rotation zero faces the top of the map;
    positive turn/drift values go right. Fractional movement remains straight,
    except for a pivot at 5 mph.
+   While **Move** is open, handles around your counter do the same on the map:
+   drag **Straight** or a **Bend**, or press **Skid** to step through its lengths.
+   They only set the bar's fields and preview; you still commit in the bar. Escape
+   gives up a drag. Zoomed out, or beside another counter, they shrink to one chevron
+   and then to a label.
+   To do without them, turn off **Movement handles on the map** in the system's settings.
+   Near a ramp, slope, ditch, water, climb, ceiling or drop, and while the counter
+   is off the ground, the bar shows a small **Side view** with the same facts in
+   words. A player is shown a drop only once their vehicle is over it. **Hide side
+   view** puts it away until something else calls for it.
    Controlled skids add a quarter-inch-step distance to a bend or swerve; use
    **Resolve forced state** to perform the skid on the next movement phase.
 6. After movement, target the opposing token using Foundry's target tool. Open

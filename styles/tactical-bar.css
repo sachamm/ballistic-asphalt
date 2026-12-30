@@ -118,6 +118,11 @@ body.ba-bar-docked [data-ba-dock-panel] .ba-drawer-part { overflow: visible; }
 .ballistic-asphalt .ba-elevation__danger { fill: none; stroke: var(--ba-elevation-danger); stroke-width: 2.5; }
 .ballistic-asphalt .ba-elevation__ok { fill: none; stroke: var(--ba-elevation-ok); stroke-width: 2; }
 .ballistic-asphalt .ba-elevation__label { color: var(--ba-text-primary); font-variant-numeric: tabular-nums; margin: 0.35rem 0 0; }
+.ballistic-asphalt .ba-elevation-inset { flex: 0 0 auto; margin: 0.35rem 0.5rem; }
+.ballistic-asphalt .ba-elevation-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem; margin-block-end: 0.35rem; }
+.ballistic-asphalt .ba-elevation-readout { padding: 0; list-style: none; }
+/* The panel is mounted outside the part that carries the density class, so a compact button says so itself. */
+.ballistic-asphalt .ba-elevation-dismiss--compact { min-height: 2rem; min-width: 2rem; padding: 0.25rem 0.5rem; }
 /* Tactical Bar view-model, Inactive GM Launcher, Action Tray sections and docked space recovery. */
 body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-tactical-bar-part { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }

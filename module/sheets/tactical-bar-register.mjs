@@ -2,6 +2,7 @@
 // Puts the Tactical Bar into the running system (#950): one bar with live context and the real dispatcher, opened by
 // itself, from the Scene Controls, from the settings menu and from the keyboard, and the guard on dragged counters.
 import {encounter} from "../services/gameplay.mjs";
+import {showCanvasGizmo} from "./canvas-gizmo.mjs";
 import {showCollisionOverlay} from "./collision-overlay.mjs";
 import {TacticalBarApp} from "./tactical-bar-app.mjs";
 import {TACTICAL_BAR_APP_ID} from "./tactical-bar-vm.mjs";
@@ -36,7 +37,7 @@ export function createTacticalBar({App=TacticalBarApp,getInput=createTacticalBar
     followActingCounter(ui,{state:state(),canvas:globalThis.canvas,user:globalThis.game?.user});
     return getInput({ui,app});
   };
-  return App.getInstance({getInput:live,dispatch,clearPreview:clearTacticalPreview,
+  return App.getInstance({getInput:live,dispatch,clearPreview:clearTacticalPreview,showGizmo:showCanvasGizmo,
     showCollision:overlay=>showCollisionOverlay(overlay,{origin:TACTICAL_BAR_APP_ID})});
 }
 

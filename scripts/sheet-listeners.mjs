@@ -42,7 +42,7 @@ export function pointerListeners(text) {
   const source = listenerSource(text);
   const found = [];
   for (const {method, target, args: [event, handler]} of registrations(source)) {
-    if (!/^"(?:click|auxclick|dblclick|contextmenu|wheel|mouse\w+|pointer\w+|drag\w*|drop|touch\w+)"$/.test(event)) continue;
+    if (!/^"(?:click|auxclick|dblclick|contextmenu|wheel|mouse\w+|(?:global)?pointer\w+|drag\w*|drop|touch\w+)"$/.test(event)) continue;
     found.push({method, target, event: event.slice(1, -1), handler});
   }
   return found;

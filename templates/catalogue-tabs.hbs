@@ -1,6 +1,6 @@
 {{! SPDX-License-Identifier: GPL-3.0-only }}
 <div class="ba-catalogue-head">
-  <h2 id="{{sheetId}}-heading">{{target.heading}}</h2>
+  <h2 id="{{sheetId}}-heading"{{#if vehicle}} data-vehicle-heading{{/if}}>{{target.heading}}</h2>
   <div class="ba-tablist" role="tablist" aria-label="{{localize 'BA.Catalogue.TabList'}}"{{#if vertical}} aria-orientation="vertical"{{/if}}>
     {{#each tabs}}<button type="button" role="tab" id="{{domId}}" data-action="chooseTab" data-tab-id="{{id}}" data-keyboard-focus="true" aria-selected="{{#if selected}}true{{else}}false{{/if}}" aria-controls="{{../panelId}}" tabindex="{{tabIndex}}">{{label}}</button>{{/each}}
   </div>

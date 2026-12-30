@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
 import {buildTacticalBarContext as bar} from "../module/sheets/tactical-bar-vm.mjs";
 import {OverrideLedger} from "../module/sheets/tactical-bar-state.mjs";
+import {nearestGap} from "../module/sheets/canvas-gizmo.mjs";
+import {contactKey} from "../module/rules/collision-contact.mjs";
 import {rammerContact} from "../module/sheets/tactical-bar-inputs.mjs";
 
 function setup(isGM=false) {
@@ -555,4 +557,71 @@ test("a rear oil jet drops relative to its counter with or without a target",asy
     assert.ok(row.available,row.disabledReason);
     assert.equal(row.range,undefined);
   }
+});
+
+test("the map's handles know the other counters this viewer sees and the line to the target, and nothing hidden (#980)",async()=>{
+  const {get,actor,place,target,car,driver}=setup();
+  const lurker=place(actor("c","vehicle",false),700);
+  lurker.document.hidden=true;
+  const unseen=place(actor("e","vehicle",false),800);
+  unseen.isVisible=false;
+  place(driver,500);
+  car.items.contents=[{id:"w",uuid:"Actor.a.Item.w",type:"weapon",name:"Gun",parent:car,system:{kind:"laser",mount:"front",location:"equipment",durability:{value:3,max:3}}}];
+  const {gizmo}=await get();
+  assert.deepEqual(gizmo.others,[{pose:{x:3.25,y:2.5,rotation:0},length:1,width:.5}],"seated crew, hidden and unseen counters are left out");
+  assert.deepEqual([gizmo.sightline.from,gizmo.sightline.to,gizmo.sightline.inArc],[{x:3.25,y:5.5},{x:3.25,y:2.5},true]);
+  target.document.y=900;
+  assert.equal((await get()).gizmo.sightline.inArc,false);
+  target.isVisible=false;
+  const alone=(await get()).gizmo;
+  assert.deepEqual(alone,{others:[],sightline:null});
+});
+
+test("the handles and the side view are given the acting counter's own place and record (#980)",async()=>{
+  const {get,car,driver,place,canvas,source,scene}=setup();
+  car.system.turnState={heli:{airborne:true,altitude:3}};
+  const riding=await get();
+  assert.equal(riding.scene.id,scene.id);
+  assert.equal(riding.actingToken.uuid,source.document.uuid);
+  const {pose,scale,length,width}=riding.actingToken;
+  assert.deepEqual([pose.x,pose.y,pose.rotation,scale,length,width],[3.25,5.5,0,100,1,.5]);
+  assert.deepEqual([riding.elevation.counter,riding.elevation.flight,riding.elevation.climbing],[source.document.uuid,{kind:"heli",feet:45},null]);
+  driver.system.onFoot=true;
+  driver.system.pedestrian={pace:"walk",climb:{encounter:"e",height:7.5,top:15}};
+  const foot=place(driver,800);
+  canvas.tokens.controlled=[foot];
+  const climbing=await get();
+  assert.equal(climbing.actingToken.uuid,foot.document.uuid);
+  assert.deepEqual([climbing.elevation.counter,climbing.elevation.flight,climbing.elevation.climbing],[foot.document.uuid,null,{height:7.5,top:15}]);
+});
+
+test("a push shows where each choice of pivot would leave the struck vehicle (#980)",async()=>{
+  const {get,state,car,enemy,source,target}=setup();
+  // The enemy, heading down the map, has struck this car's front end.
+  target.document.y=402;
+  target.document.x=330;
+  target.document.toObject=function(){return {x:this.x,y:this.y,width:.5,height:1,rotation:180};};
+  const shape=(y,rotation)=>({pose:{x:3.25,y,rotation},length:1,width:.5,scale:100});
+  const contact=contactKey(car.uuid,enemy.uuid);
+  state.collisionContacts=[{key:contact,actors:[enemy.uuid,car.uuid],tokens:[target.document.uuid,source.document.uuid],turn:1,phase:1,status:"applied",
+    impact:{type:"head-on",sideA:"front",sideB:"front",mover:"A",finish:true,push:true,over:null,shapes:[shape(4.5,180),shape(5.5,0)]}}];
+  const {pushGhosts,pendingPush,gizmo,actingToken}=await get();
+  assert.equal(nearestGap({...actingToken,others:gizmo.others}),0,"the rammer touches, and is one of the other counters");
+  assert.ok(pendingPush.dueThisPhase);
+  assert.deepEqual(pushGhosts.map(ghost=>ghost.pivot),pendingPush.choices);
+  assert.equal(pushGhosts.filter(ghost=>ghost.selected).length,1);
+  const [straight]=pushGhosts;
+  assert.ok(straight.pose.y>5.9&&straight.pose.y<6.1,`${straight.pose.y}`);
+  assert.ok(pushGhosts.slice(1).some(ghost=>ghost.pose.rotation!==0),JSON.stringify(pushGhosts));
+  // A hovercraft pushes the way it is carried, not the way it faces.
+  enemy.system.design.body="hoverSmall";
+  enemy.system.turnState={hover:{vectorHeading:180}};
+  assert.deepEqual((await get()).pushGhosts,pushGhosts);
+  enemy.system.turnState={hover:{vectorHeading:150}};
+  const [askew]=(await get()).pushGhosts;
+  assert.ok(Math.abs(straight.pose.y-askew.pose.y-.5*(1-Math.cos(Math.PI/6)))<1e-6,`${straight.pose.y} ${askew.pose.y}`);
+  target.isVisible=false;
+  const unseen=await get();
+  assert.equal(unseen.actor.uuid,car.uuid,"without the rammer the bar is still built");
+  assert.deepEqual(unseen.pushGhosts??[],[]);
 });

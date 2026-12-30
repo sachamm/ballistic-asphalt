@@ -3,8 +3,10 @@
 // the three tool windows and the chat cards the system posts. Like
 // fixtures.mjs, everything here is invented for layout and style checks; no
 // rule is evaluated and nothing is evidence of game behavior.
+import {buildSideElevation} from "../../module/sheets/view-models/side-elevation-vm.mjs";
 import {readFileSync} from "node:fs";
 import {PERSONAL_PRESETS} from "../../module/data/personal-equipment.mjs";
+import {INSTALLABLE_PRESETS} from "../../module/data/equipment.mjs";
 import {PUBLICATIONS} from "../../module/rules/publications.mjs";
 import {catalogueView,takesFuse} from "../../module/sheets/view-models/catalogue-vm.mjs";
 import {blueprintPublicView,blueprintView} from "../../module/sheets/view-models/blueprint-view-vm.mjs";
@@ -139,12 +141,26 @@ const fireTray=()=>{
     weapon("oil","Synthetic oil jet",{disabled:true,showReason:true,disabledReason:"Out of ammunition."})]}}};
 };
 
+// The Move tray with everything the side view can show, as the bar's own view model draws it.
+const sideView=(isCompact=false)=>{
+  const at=(kind,from,to,extra={})=>({id:kind+from,kind,from,to,...extra});
+  const elevation=buildSideElevation({counter:"t",length:1,reach:3,flight:isCompact?{kind:"heli",feet:45}:null,climbing:null,features:[
+    at("slope",-.5,.4,{turn:180}),at("ramp",.7,1.3,{angle:30}),at("water",1.5,2,{depthFeet:2}),at("ditch",2.2,2.6,{widthFeet:6,hasRamp:true}),
+    at("ceiling",1,2.4,{heightFeet:20}),at("climb",2.8,3,{climbFeet:12}),at("edge",3.2,3.2,{heightFeet:15,down:true})]});
+  const base=tacticalBar();
+  return {...base,isCompact,tray:{...base.tray,elevation}};
+};
+
 // The Equipment Catalogue draws its own view model over a short list of the system's presets.
 const STRINGS=JSON.parse(readFileSync(new URL("../../lang/en.json",import.meta.url),"utf8"));
 const t=(key,data={})=>key.split(".").reduce((value,part)=>value?.[part],STRINGS).replace(/\{(\w+)\}/g,(match,name)=>data[name]??match);
 const CATALOGUE_PRESETS=Object.fromEntries(Object.entries(PERSONAL_PRESETS).filter(([,preset],index)=>index%16===0||preset.system.kind==="personalGrenade").slice(0,18));
 const catalogue=input=>()=>catalogueView({t,sheetId:id(input.name),presets:CATALOGUE_PRESETS,publications:new Set(Object.keys(PUBLICATIONS)),delay:2,radioAllowed:true,target:{state:"ready",name:"Synthetic driver with a fairly long name"},...input});
 const GRENADE=Object.keys(CATALOGUE_PRESETS).find(key=>takesFuse(PERSONAL_PRESETS[key]));
+const vehicleCatalogue=(name,target)=>catalogue({name,target,targetType:"vehicle",
+  presets:Object.fromEntries(["gun","gunTraining","heavyCannon","safetySeat","secondPlantCar1","cargoPlantCar1"].map(key=>[key,INSTALLABLE_PRESETS[key]])),
+  expanded:new Set(["gun"]),selected:"gunTraining",pinned:["gun","gunTraining"],destinationId:"facing:rear",
+  bays:[{value:"facing:rear",label:"Rear"},{value:"cargo",label:"Cargo"}]});
 const CATALOGUE={parts:["tabs","search","results","footer"].map(name=>`catalogue-${name}.hbs`),partsClasses:"ba-catalogue",classes:"ballistic-asphalt",form:false,hostSized:true,title:"Equipment Catalogue"};
 const queued=(label,status,text="")=>({operationId:label,label,status,text});
 
@@ -215,8 +231,13 @@ export const WINDOWS={
   "equipment catalogue":{...CATALOGUE,width:620,context:catalogue({name:"catalogue",selected:GRENADE,fuse:"timer",expanded:new Set(Object.keys(CATALOGUE_PRESETS)),pinned:Object.keys(CATALOGUE_PRESETS).slice(0,3),queue:{busy:true,entries:[queued("Synthetic radio","sending"),queued("Synthetic goggles","queued")]}})},
   "equipment catalogue: a stopped install, narrow":{...CATALOGUE,width:420,context:catalogue({name:"catalogue-stopped",vertical:true,selected:Object.keys(CATALOGUE_PRESETS)[0],queue:{block:{text:`Synthetic driver: adding a radio was only partly saved. ${LONG}`},canAccept:true,entries:[queued("Synthetic radio","partial",LONG),queued("Synthetic goggles","cancelled","Not sent: an earlier install did not finish.")]}})},
   "equipment catalogue: nothing found, target closed":{...CATALOGUE,width:620,context:catalogue({name:"catalogue-closed",query:"zzz",target:{state:"closed",name:""}})},
+  "vehicle catalogue: immediate":{...CATALOGUE,width:620,context:vehicleCatalogue("vehicle-catalogue",{state:"ready",name:"Synthetic coupe"})},
+  "vehicle catalogue: staging, narrow":{...CATALOGUE,width:420,context:vehicleCatalogue("vehicle-stage",{state:"draft",staging:true,name:"Synthetic van"})},
+  "vehicle catalogue: browse only":{...CATALOGUE,width:620,context:vehicleCatalogue("vehicle-browse",{state:"observer"})},
   "tactical bar":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:tacticalBar},
   "tactical bar: fire tray with a firing arc":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:fireTray},
+  "tactical bar: side view":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar",form:false,frameless:true,atBottom:true,width:680,context:()=>sideView()},
+  "tactical bar: side view, compact":{template:"tactical-bar.hbs",classes:"ballistic-asphalt ba-tactical-bar ba-density-compact",form:false,frameless:true,atBottom:true,width:480,context:()=>sideView(true)},
   "participant drawer":{template:"participant-drawer.hbs",classes:"ballistic-asphalt ba-participant-drawer",form:false,frameless:true,width:300,context:()=>participantDrawer()},
   "item sheet: weapon (GM)":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({burstReference:"Burst effect: 1-inch radius, half damage to vehicles.",hardwareStatus:"raised",bodyPriced:true,bodyPrice:{cost:1200,weight:150}})},
   "item sheet: aerodynamic part, locked in an encounter":{template:"record-sheet.hbs",classes:RECORD_SHEET,form:true,width:560,context:()=>item({encounterActive:true,aerodynamicItem:true,aeroMaterials:options("Plastic","Fireproof"),aeroMetal:true,bodyPriced:true,guardNeedsConfiguration:true,turretElevation:"Turret elevation: raised by 1 foot."})},

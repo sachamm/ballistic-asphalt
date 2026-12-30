@@ -172,14 +172,19 @@ test("direct sheet listeners require a signal in their own options", () => {
 test("registry subscriptions must keep their matching disposal callbacks", () => {
   for (const [file, cleanup] of [
     ["sheet-lifecycle", "target.removeEventListener(type,handler,options)"],
-    ["sheet-lifecycle", 'list.removeEventListener("change",handler)'],
-    ["equipment-catalogue", 'this.coordinator.removeEventListener("notice",notice)']
+    ["sheet-lifecycle", 'list.removeEventListener("change",handler)']
   ]) {
     const name = "module/sheets/" + file + ".mjs";
     const source = readFileSync(new URL("../" + name, import.meta.url), "utf8");
     assert.deepEqual(sheetListenerIssues(name, source), []);
     assert.equal(sheetListenerIssues(name, source.replace(cleanup, "")).length, 1, cleanup);
   }
+});
+
+test("catalogue subscriptions share the lifetime of the hook registry",()=>{
+  const name="module/sheets/equipment-catalogue.mjs",source=readFileSync(new URL("../"+name,import.meta.url),"utf8");
+  assert.match(source,/registry\.track\(\(\)=>\{controller\.abort\(\)/);
+  assert.equal(sheetListenerIssues(name,source.replace('("notice",notice,{signal})','("notice",notice)')).length,1);
 });
 
 function summaryKeys(hbs) {

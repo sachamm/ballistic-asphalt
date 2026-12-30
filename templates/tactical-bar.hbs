@@ -134,6 +134,18 @@
 					</div>
 				{{/if}}
 
+				{{#if tray.elevation}}{{#unless tray.elevation.dismissed}}
+					<section class="ba-elevation-inset" data-side-elevation aria-labelledby="{{sheetId}}-elevation-heading">
+						<div class="ba-elevation-header">
+							<h3 id="{{sheetId}}-elevation-heading" class="ba-tray-subheading">{{localize 'BA.Elevation.Title'}}</h3>
+							<button type="button" class="ba-btn ba-elevation-dismiss{{#if isCompact}} ba-elevation-dismiss--compact{{/if}}" data-action="barDismissElevation" data-keyboard-focus="true">{{localize 'BA.Elevation.Dismiss'}}</button>
+						</div>
+						<svg class="ba-elevation-svg" viewBox="{{tray.elevation.viewBox}}" aria-hidden="true" focusable="false">{{#each tray.elevation.shapes}}<path class="ba-elevation__{{role}}" d="{{d}}"></path>{{/each}}</svg>
+						<ul class="ba-elevation__label ba-elevation-readout">{{#each tray.elevation.lines}}<li>{{localize key feet=feet degrees=degrees}}: {{localize whereKey distance=distance top=top}}</li>{{/each}}</ul>
+						<p class="ba-elevation__label">{{localize 'BA.Elevation.Sketch'}}</p>
+					</section>
+				{{/unless}}{{/if}}
+
 				{{#if tray.isSpeed}}
 					<div class="ba-tray-section" data-tray-section="speed">
 						<h3 class="ba-tray-subheading">Speed &amp; Braking</h3>

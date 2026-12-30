@@ -143,28 +143,62 @@ export const DELUXE_DRIVER_ROSTER = Object.freeze([
   Object.freeze({ key: "d-ace-gideon-kessler", name: "Gideon Kessler", tier: "ace", primarySkill: "gunnery", ruleset: "deluxe-1985" })
 ]);
 
+export const MAP_SIZE_TIERS = Object.freeze({
+  standard: Object.freeze({ key: "standard", label: 'Standard (32"–64")', minWidth: 3200, maxWidth: 6400, minHeight: 2200, maxHeight: 4200 }),
+  large: Object.freeze({ key: "large", label: 'Large (60"×44")', width: 6000, height: 4400 }),
+  panoramic: Object.freeze({ key: "panoramic", label: 'Panoramic (80"×40")', width: 8000, height: 4000 }),
+  grandSquare: Object.freeze({ key: "grandSquare", label: 'Grand Square (64"×64")', width: 6400, height: 6400 }),
+  colossal: Object.freeze({ key: "colossal", label: 'Colossal (80"×64")', width: 8000, height: 6400 })
+});
+
+export const MAP_SIZE_ORDER = Object.freeze(["standard", "large", "panoramic", "grandSquare", "colossal"]);
+
 export const DELUXE_MAP_ROSTER = Object.freeze([
   // Arenas (4)
-  Object.freeze({ key: "m-arena-foundry-bowl", name: "Foundry Bowl", category: "arena", wave: "R1-3A", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-arena-crossfire-pit", name: "Crossfire Pit", category: "arena", wave: "R1-3A", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-arena-split-oval", name: "Split-Deck Oval", category: "arena", wave: "R1-3A", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-arena-scrapyard-gauntlet", name: "Scrapyard Gauntlet", category: "arena", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-foundry-bowl", name: "Foundry Bowl", category: "arena", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-crossfire-pit", name: "Crossfire Pit", category: "arena", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-split-oval", name: "Split-Deck Oval", category: "arena", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-scrapyard-gauntlet", name: "Scrapyard Gauntlet", category: "arena", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
   // Road Encounters (3)
-  Object.freeze({ key: "m-road-overpass-ambush", name: "Interstate Overpass Ambush", category: "road", wave: "R1-3A", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-road-canyon-switchback", name: "Canyon Switchback Pass", category: "road", wave: "R1-3A", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-road-strip-crossroads", name: "Suburban Strip Crossroads", category: "road", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-overpass-ambush", name: "Interstate Overpass Ambush", category: "road", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-canyon-switchback", name: "Canyon Switchback Pass", category: "road", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-strip-crossroads", name: "Suburban Strip Crossroads", category: "road", sizeTier: "standard", wave: "R1-3A", ruleset: "deluxe-1985" }),
   // Truck Stops (2)
-  Object.freeze({ key: "m-stop-iron-mesa", name: "Iron Mesa Fuel & Rig Plaza", category: "truckStop", wave: "R1-3B", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-stop-crossroads-oasis", name: "Crossroads Oasis Compound", category: "truckStop", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-iron-mesa", name: "Iron Mesa Fuel & Rig Plaza", category: "truckStop", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-crossroads-oasis", name: "Crossroads Oasis Compound", category: "truckStop", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
   // Military Bases (3)
-  Object.freeze({ key: "m-mil-fort-redoubt", name: "Fort Redoubt Checkpoint", category: "military", wave: "R1-3B", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-mil-heliport-depot", name: "Heliport Supply Depot", category: "military", wave: "R1-3B", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-mil-proving-grounds", name: "Proving Grounds Motor Pool", category: "military", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-fort-redoubt", name: "Fort Redoubt Checkpoint", category: "military", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-heliport-depot", name: "Heliport Supply Depot", category: "military", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-proving-grounds", name: "Proving Grounds Motor Pool", category: "military", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
   // Off-Road Scenes (4)
-  Object.freeze({ key: "m-off-dry-wash", name: "Dry Wash Badlands", category: "offroad", wave: "R1-3B", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-off-timberline-creek", name: "Timberline Creek Crossing", category: "offroad", wave: "R1-3B", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-off-alkali-flats", name: "Alkali Flats & Sinkholes", category: "offroad", wave: "R1-3B", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "m-off-quarry-ridge", name: "Quarry Rim Ridge Trail", category: "offroad", wave: "R1-3B", ruleset: "deluxe-1985" })
+  Object.freeze({ key: "m-off-dry-wash", name: "Dry Wash Badlands", category: "offroad", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-timberline-creek", name: "Timberline Creek Crossing", category: "offroad", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-alkali-flats", name: "Alkali Flats & Sinkholes", category: "offroad", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-quarry-ridge", name: "Quarry Rim Ridge Trail", category: "offroad", sizeTier: "standard", wave: "R1-3B", ruleset: "deluxe-1985" }),
+  // Wave R1-4: Large (60"×44", 6000×4400) (5)
+  Object.freeze({ key: "m-city-market-grid", name: "Foundry Market Grid", category: "city", sizeTier: "large", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-twin-ring", name: "Twin-Ring Foundry Bowl", category: "arena", sizeTier: "large", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-redstone-depot", name: "Redstone Freight Depot", category: "truckStop", sizeTier: "large", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-pinewood-basin", name: "Pinewood Logging Basin", category: "offroad", sizeTier: "large", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-ironclad-garrison", name: "Ironclad Motor Garrison", category: "military", sizeTier: "large", wave: "R1-4", ruleset: "deluxe-1985" }),
+  // Wave R1-4: Panoramic (80"×40", 8000×4000) (5)
+  Object.freeze({ key: "m-city-harborfront-ave", name: "Harborfront Avenue", category: "city", sizeTier: "panoramic", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-thunder-strip", name: "Mile-Long Thunder Strip", category: "arena", sizeTier: "panoramic", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-corridor-plaza", name: "Interstate Corridor Plaza", category: "truckStop", sizeTier: "panoramic", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-redrock-canyon", name: "Redrock Canyon Run", category: "offroad", sizeTier: "panoramic", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-twin-viaduct", name: "Twin-Span Viaduct", category: "road", sizeTier: "panoramic", wave: "R1-4", ruleset: "deluxe-1985" }),
+  // Wave R1-4: Grand Square (64"×64", 6400×6400) (5)
+  Object.freeze({ key: "m-city-civic-plaza", name: "Civic Plaza District", category: "city", sizeTier: "grandSquare", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-quad-vault", name: "Quad-Vault Megadome", category: "arena", sizeTier: "grandSquare", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-four-corners", name: "Four-Corners Rig Terminal", category: "truckStop", sizeTier: "grandSquare", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-marshwater-delta", name: "Marshwater Delta Flats", category: "offroad", sizeTier: "grandSquare", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-mil-starpoint-airfield", name: "Starpoint Airfield Base", category: "military", sizeTier: "grandSquare", wave: "R1-4", ruleset: "deluxe-1985" }),
+  // Wave R1-4: Colossal (80"×64", 8000×6400) (5)
+  Object.freeze({ key: "m-city-metro-midtown", name: "Metro Midtown Sector", category: "city", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-arena-grand-coliseum", name: "Grand Circuit Coliseum", category: "arena", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-stop-continental-hub", name: "Continental Freight Hub", category: "truckStop", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-off-badlands-valley", name: "Highline Badlands Valley", category: "offroad", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "m-road-cloverleaf-exchange", name: "Crossroads Cloverleaf Exchange", category: "road", sizeTier: "colossal", wave: "R1-4", ruleset: "deluxe-1985" })
 ]);
 
 export const DELUXE_VEHICLE_KEYS = Object.freeze(DELUXE_VEHICLE_ROSTER.map(entry => entry.key));
