@@ -6,13 +6,23 @@ import {DELUXE_EXPANDED_MAPS, DELUXE_MAPS, DELUXE_MAP_BY_KEY} from "../module/da
 import {DELUXE_MAP_ROSTER, MAP_SIZE_ORDER, MAP_SIZE_TIERS} from "../module/data/samples/deluxe/catalog-roster.mjs";
 import {edgeFromWall} from "../module/rules/edges.mjs";
 import {pointInPolygon, polygonsOverlapInterior} from "../module/rules/terrain.mjs";
-import {sceneTerrainRegions} from "../module/rules/terrain-scene.mjs";
+import {pedestrianTerrainAt} from "../module/rules/pedestrian-water.mjs";
+import {sceneTerrainRegions, surfaceAtPoint, waterAtPoint, waterUnder} from "../module/rules/terrain-scene.mjs";
 import {tabletopScale} from "../module/services/scene-walls.mjs";
 import {readJpegSize} from "./samples-map-checks.mjs";
 
 const R14_TIERS = ["large", "panoramic", "grandSquare", "colossal"];
 const R15_TIERS = ["mega", "grandCorridor", "titan"];
 const EXPANDED_TIERS = [...R14_TIERS, ...R15_TIERS];
+
+function terrainRegions(map) {
+  const sources = map.regions.map((r, i) => ({
+    id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
+  })).filter(r => r.terrain);
+  const {regions, unsupported} = sceneTerrainRegions(sources, map.grid.size);
+  assert.deepEqual(unsupported, [], map.key);
+  return regions;
+}
 
 function rectToPoly(r, scale) {
   const {x, y, width, height} = r.shapes[0];
@@ -165,14 +175,11 @@ test("every edge wall drop normal points away from the drivable paved surface", 
   }
 });
 
-test("shallow river fords on ultra-large off-road maps span deep channels without overlap and resolve to 1 ft", () => {
-  for (const key of ["m-off-timber-gorge", "m-off-riverlands-frontier"]) {
+test("shallow river fords span deep channels without gaps or overlap and resolve to 1 ft", () => {
+  for (const key of ["m-off-pinewood-basin", "m-off-marshwater-delta", "m-off-timber-gorge", "m-off-riverlands-frontier"]) {
     const map = DELUXE_MAP_BY_KEY[key];
     const scale = map.grid.size;
-    const sources = map.regions.map((r, i) => ({
-      id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
-    })).filter(r => r.terrain);
-    const {regions} = sceneTerrainRegions(sources, scale);
+    const regions = terrainRegions(map);
     const deep = regions.filter(r => r.kind === "water" && r.depthFeet > 1);
     const fords = regions.filter(r => r.kind === "water" && r.depthFeet <= 1);
     assert.ok(fords.length >= 2, `${key} must define at least two shallow fords`);
@@ -189,15 +196,45 @@ test("shallow river fords on ultra-large off-road maps span deep channels withou
           assert.equal(pointInPolygon(east, deepRegion.points), false, `${key} ${ford.name} east edge enters deep water at y=${Math.round(sy * scale)}`);
         }
       }
-      for (const deepRegion of deep) {
-        assert.equal(polygonsOverlapInterior(ford.points, deepRegion.points), false, `${key} ${ford.name} must not overlap ${deepRegion.name}`);
-      }
       const center = {x: (x + width / 2) / scale, y: (y + height / 2) / scale};
-      const waterAtCenter = regions.filter(r => r.kind === "water" && pointInPolygon(center, r.points));
-      assert.ok(waterAtCenter.length >= 1, `${key} ${ford.name} center must lie in water`);
-      assert.equal(Math.max(...waterAtCenter.map(r => r.depthFeet)), 1, `${key} ${ford.name} center must resolve to 1 ft depth`);
+      const label = `${key} ${ford.name}`;
+      assert.deepEqual(waterAtPoint(regions, center).map(w => w.depthFeet), [1], label);
+      assert.equal(pedestrianTerrainAt(regions, center).depthFeet, 1, label);
+      const vehicle = waterUnder(regions, [{...center, rotation: 90}], {length: 1, width: 0.5});
+      assert.deepEqual(vehicle.map(w => w.depthFeet), [1], label);
+      for (const py of [y - 1, y + height + 1]) {
+        const adjacent = waterAtPoint(regions, {x: center.x, y: py / scale});
+        assert.deepEqual(adjacent.map(w => w.depthFeet), [4], `${label} must join deep water at y=${py}`);
+      }
     }
   }
+});
+
+test("Twin-Span Viaduct has continuous 30-foot drops around the crossover gaps", () => {
+  const map = DELUXE_MAP_BY_KEY["m-road-twin-viaduct"];
+  const decks = map.regions.filter(r => r.name.endsWith("crossover deck")).map(r => r.shapes[0]).sort((a, b) => a.x - b.x);
+  assert.equal(decks.length, 3);
+  function checkDrop(c, nx, ny) {
+    const wall = map.walls.find(w => w.c.every((v, i) => v === c[i]));
+    const edge = wall && edgeFromWall({...wall, flag: wall.flags?.["ballistic-asphalt"]?.edge}, map.grid.size);
+    assert.equal(edge?.height, 2, `missing 2-inch drop along ${c}`);
+    assert.ok(Math.abs(edge.normal.x - nx) < 1e-9 && Math.abs(edge.normal.y - ny) < 1e-9, `wrong drop direction along ${c}`);
+  }
+  const north = map.regions.find(r => r.name === "North deck span").shapes[0];
+  const top = north.y + north.height;
+  const bottom = map.regions.find(r => r.name === "South deck span").shapes[0].y;
+  let gapStart = 0;
+  for (const {x, y, width, height} of decks) {
+    assert.equal(y, top);
+    assert.equal(y + height, bottom);
+    checkDrop([gapStart, top, x, top], 0, 1);
+    checkDrop([gapStart, bottom, x, bottom], 0, -1);
+    checkDrop([x, top, x, bottom], -1, 0);
+    gapStart = x + width;
+    checkDrop([gapStart, top, gapStart, bottom], 1, 0);
+  }
+  checkDrop([gapStart, top, map.width, top], 0, 1);
+  checkDrop([gapStart, bottom, map.width, bottom], 0, -1);
 });
 
 test("Redrock Canyon Causeway crossover decks guard every side lip facing the chasm", () => {
@@ -234,34 +271,56 @@ test("grid.size 50 ultra-large scenes convert pixels to exact inches via tableto
   assert.equal(regions[0].points[2].y, (y + height) / 50);
 });
 
-test("R1-5 maps keep paved piers/shoulders dry and gravel crossings clear of deep water", () => {
-  for (const map of DELUXE_EXPANDED_MAPS.filter(m => R15_TIERS.includes(m.sizeTier))) {
-    const scale = map.grid.size;
-    const sources = map.regions.map((r, i) => ({
-      id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
-    })).filter(r => r.terrain);
-    const {regions} = sceneTerrainRegions(sources, scale);
+test("Pinewood haul roads and both Badlands seasonal creek crossings retain gravel under 1 ft of water", () => {
+  for (const [key, crossings] of [
+    ["m-off-pinewood-basin", [[3240, 1560], [3140, 3360]]],
+    ["m-off-badlands-valley", [[4000, 1150], [3650, 3500]]]
+  ]) {
+    const map = DELUXE_MAP_BY_KEY[key];
+    const regions = terrainRegions(map);
+    for (const [x, y] of crossings) {
+      const center = {x: x / map.grid.size, y: y / map.grid.size};
+      const label = `${key} crossing at (${x}, ${y})`;
+      assert.equal(surfaceAtPoint(regions, center).surface, "gravel", label);
+      assert.deepEqual(waterAtPoint(regions, center).map(w => w.depthFeet), [1], label);
+    }
+  }
+});
+
+test("Harborfront loading piers stay dry with 12 ft of water between and beyond them", () => {
+  const map = DELUXE_MAP_BY_KEY["m-city-harborfront-ave"];
+  const regions = terrainRegions(map);
+  for (const x of [1700, 4000, 6300]) {
+    const center = {x: x / map.grid.size, y: 3530 / map.grid.size};
+    assert.equal(surfaceAtPoint(regions, center).surface, "paved");
+    assert.deepEqual(waterUnder(regions, [{...center, rotation: 0}], {length: 1, width: 0.5}), [], `pier at x=${x}`);
+  }
+  for (const [x, y] of [[600, 3530], [2850, 3530], [5150, 3530], [7400, 3530], [4000, 3900]]) {
+    const water = waterAtPoint(regions, {x: x / map.grid.size, y: y / map.grid.size});
+    assert.deepEqual(water.map(w => w.depthFeet), [12], `harbor water at (${x}, ${y})`);
+  }
+});
+
+test("expanded maps keep pavement dry and gravel and shallow crossings clear of deep water", () => {
+  for (const map of DELUXE_EXPANDED_MAPS) {
+    const regions = terrainRegions(map);
     const water = regions.filter(r => r.kind === "water");
     const dryLand = regions.filter(r => ["paved", "shoulder"].includes(r.kind));
-    const gravel = regions.filter(r => r.kind === "gravel");
+    const crossings = regions.filter(r => r.kind === "gravel" || (r.kind === "water" && r.depthFeet <= 1));
     for (const w of water) {
       for (const l of dryLand) {
         assert.equal(polygonsOverlapInterior(w.points, l.points), false, `${map.key}: ${l.name} must not overlap water ${w.name}`);
       }
       if (w.depthFeet > 1) {
-        for (const g of gravel) {
-          assert.equal(polygonsOverlapInterior(w.points, g.points), false, `${map.key}: ${g.name} must not overlap deep water ${w.name}`);
+        for (const crossing of crossings) {
+          assert.equal(polygonsOverlapInterior(w.points, crossing.points), false, `${map.key}: ${crossing.name} must not overlap deep water ${w.name}`);
         }
       }
     }
   }
   const canal = DELUXE_MAP_BY_KEY["m-city-canal-boulevard"];
   const cScale = canal.grid.size;
-  const cSources = canal.regions.map((r, i) => ({
-    id: String(i), name: r.name, shapes: r.shapes, terrain: r.flags?.["ballistic-asphalt"]?.terrain
-  })).filter(r => r.terrain);
-  const {regions: cRegions} = sceneTerrainRegions(cSources, cScale);
-  const cWater = cRegions.filter(r => r.kind === "water");
+  const cWater = terrainRegions(canal).filter(r => r.kind === "water");
   for (const px of [1410, 3500, 5590]) {
     const pt = {x: px / cScale, y: 3060 / cScale};
     assert.deepEqual(cWater.filter(w => pointInPolygon(pt, w.points)), [], `canal pier center (${px}, 3060) must be dry`);

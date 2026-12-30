@@ -167,20 +167,24 @@ corners.scenario = {
 
 // 4. Marshwater Delta Flats (offroad, 6400×6400)
 const delta = base("m-off-marshwater-delta", "Marshwater Delta Flats", "offroad", "offroad");
-polyRegion(delta, "West deep slough", [
-  [0, 1400], [1800, 1900], [2100, 3200], [1500, 4900], [0, 5200],
-  [0, 4500], [1050, 4300], [1500, 3200], [1250, 2300], [0, 2000]
+polyRegion(delta, "NW deep slough", [
+  [0, 1400], [1800, 1900], [2045, 2960], [1433, 2960], [1250, 2300], [0, 2000]
 ], {kind: "water", depthFeet: 4}, "#163f63");
-polyRegion(delta, "East deep slough", [
-  [6400, 1200], [4600, 1750], [4300, 3200], [4900, 4650], [6400, 5000],
-  [6400, 4300], [5350, 4050], [4900, 3200], [5100, 2250], [6400, 1900]
+polyRegion(delta, "SW deep slough", [
+  [1402, 3440], [2015, 3440], [1500, 4900], [0, 5200], [0, 4500], [1050, 4300]
+], {kind: "water", depthFeet: 4}, "#163f63");
+polyRegion(delta, "NE deep slough", [
+  [6400, 1200], [4600, 1750], [4350, 2960], [4951, 2960], [5100, 2250], [6400, 1900]
+], {kind: "water", depthFeet: 4}, "#163f63");
+polyRegion(delta, "SE deep slough", [
+  [5027, 3440], [4399, 3440], [4900, 4650], [6400, 5000], [6400, 4300], [5350, 4050]
 ], {kind: "water", depthFeet: 4}, "#163f63");
 // Braided gravel causeways crossing north, center, and south without overlapping the deep sloughs
 rectRegion(delta, "North gravel causeway", 0, 700, W, 420, {kind: "gravel"}, "#a8a29e");
 rectRegion(delta, "Center gravel causeway", 2160, 2980, 2080, 440, {kind: "gravel"}, "#a8a29e");
 rectRegion(delta, "South gravel causeway", 0, 5280, W, 420, {kind: "gravel"}, "#a8a29e");
 rectRegion(delta, "Center island shallow ford W", 1400, 2960, 760, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
-rectRegion(delta, "Center island shallow ford E", 4240, 2960, 760, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
+rectRegion(delta, "Center island shallow ford E", 4240, 2960, 800, 480, {kind: "water", depthFeet: 1}, "#38bdf8");
 rectRegion(delta, "NW dry rubble spit", 2300, 1650, 640, 460, {kind: "rubble"}, "#78716c");
 rectRegion(delta, "SE dry rubble spit", 3460, 4290, 640, 460, {kind: "rubble"}, "#78716c");
 solidRect(delta, "High-ground pump house", 2920, 2320, 560, 360, {...heavy, dp: 45, heightFeet: 18}, "#5c6066", 20);
