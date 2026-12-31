@@ -189,35 +189,43 @@ function isPrimaryGM() {
   return activeGM ? activeGM.id === game.user?.id : game?.user?.isGM === true;
 }
 
+// Scene identity and optional publication requirements belong to the map, not the world.
+async function loadSampleMaps() {
+  const [{DELUXE_MAPS}, {CLASSIC_MAPS}] = await Promise.all([
+    import("../data/samples/deluxe/maps.mjs"),
+    import("../data/samples/classic/maps.mjs")
+  ]);
+  return [...DELUXE_MAPS, ...CLASSIC_MAPS];
+}
+
 export async function loadSampleCatalog(ruleset) {
   const resolved = resolveRuleset(ruleset);
   if (resolved === DELUXE_RULESET) {
-    const [{DELUXE_DRIVERS}, {DELUXE_LIGHT_VEHICLES, resolveLightVehicleItem}, {DELUXE_HEAVY_VEHICLES}, {DELUXE_MAPS}] = await Promise.all([
+    const [{DELUXE_DRIVERS}, {DELUXE_LIGHT_VEHICLES, resolveLightVehicleItem}, {DELUXE_HEAVY_VEHICLES}, maps] = await Promise.all([
       import("../data/samples/deluxe/drivers.mjs"),
       import("../data/samples/deluxe/vehicles-light.mjs"),
       import("../data/samples/deluxe/vehicles-heavy.mjs"),
-      import("../data/samples/deluxe/maps.mjs")
+      loadSampleMaps()
     ]);
     return {
       ruleset: resolved,
       drivers: DELUXE_DRIVERS,
       vehicles: [...DELUXE_LIGHT_VEHICLES, ...DELUXE_HEAVY_VEHICLES],
-      maps: DELUXE_MAPS,
+      maps,
       resolveVehicleItem: resolveLightVehicleItem
     };
   }
-  const [{CLASSIC_DRIVERS}, {CLASSIC_VEHICLES}, {resolveClassicVehicleItem}, {CLASSIC_MAPS}, {DELUXE_EXPANDED_MAPS}] = await Promise.all([
+  const [{CLASSIC_DRIVERS}, {CLASSIC_VEHICLES}, {resolveClassicVehicleItem}, maps] = await Promise.all([
     import("../data/samples/classic/drivers.mjs"),
     import("../data/samples/classic/vehicles.mjs"),
     import("../data/samples/classic/vehicle-items.mjs"),
-    import("../data/samples/classic/maps.mjs"),
-    import("../data/samples/deluxe/maps.mjs")
+    loadSampleMaps()
   ]);
   return {
     ruleset: resolved,
     drivers: CLASSIC_DRIVERS,
     vehicles: CLASSIC_VEHICLES,
-    maps: [...CLASSIC_MAPS, ...DELUXE_EXPANDED_MAPS],
+    maps,
     resolveVehicleItem: resolveClassicVehicleItem
   };
 }
