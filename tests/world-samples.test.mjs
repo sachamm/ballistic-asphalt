@@ -252,7 +252,7 @@ test("seedWorldSamples populates folders, restores portraits and wornArmor, prev
       ruleset: "deluxe-1985",
       driversCreated: 25,
       vehiclesCreated: 49,
-      mapsCreated: 54,
+      mapsCreated: 70,
       foldersCreated: 22,
       actorsUpgraded: 0,
       scenesUpgraded: 0
@@ -279,7 +279,7 @@ test("seedWorldSamples populates folders, restores portraits and wornArmor, prev
     const vehicles = mock.actors.filter(a => a.type === "vehicle");
     assert.equal(drivers.length, 25);
     assert.equal(vehicles.length, 49);
-    assert.equal(mock.scenes.length, 54);
+    assert.equal(mock.scenes.length, 70);
     assert.ok(drivers.every(d => d.folder === charFolder.id && /\.jpg$/i.test(d.img)));
     assert.ok(vehicles.every(v => divFolders.some(f => f.id === v.folder) && /\.jpg$/i.test(v.img) && /\.png$/i.test(v.prototypeToken.texture.src) && v.system.initialized === true));
     assert.ok(drivers.every(d => /\.png$/i.test(d.prototypeToken.texture.src)));
@@ -288,7 +288,7 @@ test("seedWorldSamples populates folders, restores portraits and wornArmor, prev
       const folder = sizeFolders.find(f => f.name === name);
       return mock.scenes.filter(s => s.folder === folder.id).length;
     };
-    assert.equal(bySizeFolder(mapSizeFolderName("standard")), 16);
+    assert.equal(bySizeFolder(mapSizeFolderName("standard")), 32);
     for (const tier of ["large", "panoramic", "grandSquare", "colossal"]) {
       assert.equal(bySizeFolder(mapSizeFolderName(tier)), 5, tier);
     }
@@ -315,7 +315,7 @@ test("seedWorldSamples populates folders, restores portraits and wornArmor, prev
     assert.deepEqual(afterDelete, {skipped: "already-seeded", ruleset: "deluxe-1985"});
     assert.equal(mock.actors.filter(a => a.type === "driver").length, 24);
     assert.equal(mock.actors.filter(a => a.type === "vehicle").length, 48);
-    assert.equal(mock.scenes.length, 53);
+    assert.equal(mock.scenes.length, 69);
 
     // Partial-interruption recovery when samplesSeeded is still blank recreates only missing entries and reuses folders.
     await mock.settings.set(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`, "");
@@ -332,17 +332,17 @@ test("seedWorldSamples populates folders, restores portraits and wornArmor, prev
     });
     assert.equal(mock.actors.filter(a => a.type === "driver").length, 25);
     assert.equal(mock.actors.filter(a => a.type === "vehicle").length, 49);
-    assert.equal(mock.scenes.length, 54);
+    assert.equal(mock.scenes.length, 70);
     assert.equal(mock.folders.length, 22);
 
-    // Explicit Classic seeding adds Classic records cleanly and deduplicates the 38 shared expanded maps.
+    // Explicit Classic seeding adds Classic records cleanly and deduplicates all 70 shared maps.
     const classic = await seedWorldSamples({ruleset: "classic-2014", force: true});
     assert.deepEqual(classic, {
       seeded: true,
       ruleset: "classic-2014",
       driversCreated: 25,
       vehiclesCreated: 56,
-      mapsCreated: 16,
+      mapsCreated: 0,
       foldersCreated: 0,
       actorsUpgraded: 0,
       scenesUpgraded: 0
@@ -418,7 +418,7 @@ test("seedWorldSamples fails closed on incomplete batches and serializes concurr
     assert.equal(recovered.seeded, true);
     assert.equal(partial.actors.filter(a => a.type === "driver").length, 25);
     assert.equal(partial.actors.filter(a => a.type === "vehicle").length, 49);
-    assert.equal(partial.scenes.length, 54);
+    assert.equal(partial.scenes.length, 70);
     assert.match(damagedDriver.img, /\.jpg$/i);
     assert.match(damagedDriver.prototypeToken.texture.src, /\.png$/i);
     assert.ok(damagedDriver.system.wornArmor);
@@ -472,7 +472,12 @@ for (const [worldRuleset, src] of [
     assert.equal(result.seeded, true);
     assert.equal(result.driversCreated, catalog.drivers.length);
     assert.equal(result.vehiclesCreated, catalog.vehicles.length);
-    assert.equal(result.mapsCreated, catalog.maps.length);
+    assert.equal(result.mapsCreated, 70);
+    const flags = mock.scenes.slice(1).map(scene => scene.flags["ballistic-asphalt"]);
+    assert.equal(new Set(flags.map(f => f.sampleKey)).size, 70);
+    assert.equal(flags.filter(f => f.sampleRuleset === "classic-2014").length, 16);
+    assert.equal(flags.filter(f => f.sampleRuleset === "deluxe-1985").length, 54);
+    assert.deepEqual(flags.find(f => f.sampleKey === "cm-road-gravity-run").requiredPublications, ["dueltrack-1986"]);
     assert.equal(mock.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), worldRuleset);
   });
 }
@@ -515,9 +520,9 @@ test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter
     const menuResult = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
     assert.equal(menuResult.seeded, true);
     assert.equal(existingActorWorld.actors.length, 75);
-    assert.equal(existingActorWorld.scenes.length, 54);
+    assert.equal(existingActorWorld.scenes.length, 70);
     assert.equal(existingActorWorld.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
-    assert.match(notices.info.at(-1), /Added 25 sample characters, 49 sample cars, and 54 sample maps/);
+    assert.match(notices.info.at(-1), /Added 25 sample characters, 49 sample cars, and 70 sample maps/);
   } finally {
     globalThis.ui = prevUi;
     existingActorWorld.restore();
@@ -556,7 +561,7 @@ test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter
     assert.equal(interruptedManual.actors.filter(a => a.type === "driver").length, 25);
     assert.equal(interruptedManual.actors.filter(a => a.type === "vehicle").length, 50);
     assert.equal(interruptedManual.actors.filter(a => a.type === "vehicle" && a.flags?.["ballistic-asphalt"]?.sampleKey).length, 49);
-    assert.equal(interruptedManual.scenes.length, 54);
+    assert.equal(interruptedManual.scenes.length, 70);
     assert.equal(interruptedManual.settings.get(`ballistic-asphalt.${SAMPLES_SEEDED_SETTING}`), "deluxe-1985");
   } finally {
     globalThis.ui = prevUiManual;
@@ -593,7 +598,7 @@ test("seedWorldSamples protects existing worlds, seeds fresh worlds with starter
     assert.equal(res.seeded, true);
     assert.equal(res.driversCreated, 24);
     assert.equal(freshWorld.actors.filter(a => a.type === "driver").length, 25);
-    assert.equal(freshWorld.scenes.length, 55);
+    assert.equal(freshWorld.scenes.length, 71);
   } finally {
     freshWorld.restore();
   }
@@ -696,6 +701,27 @@ test("runSampleLibraryMenu upgrades default-SVG sample tokens and unmigrated sol
   }
 });
 
+for (const worldRuleset of ["classic-2014", "deluxe-1985"]) {
+  test(`refreshing a prior 54-map ${worldRuleset} world adds only the other 16 standard maps`, async t => {
+    const mock = createFoundryMock({worldRuleset});
+    t.after(mock.restore);
+    await seedWorldSamples();
+    const standard = mock.folders.find(f => f.name === mapSizeFolderName("standard"));
+    const retained = mock.scenes.filter(scene => {
+      const flags = scene.flags["ballistic-asphalt"];
+      return flags.sampleRuleset === worldRuleset || scene.folder !== standard.id;
+    });
+    assert.equal(retained.length, 54);
+    mock.scenes.splice(0, mock.scenes.length, ...retained);
+    retained[0].name = "GM custom name";
+    const result = await seedWorldSamples({force: true});
+    assert.equal(result.mapsCreated, 16);
+    assert.equal(retained[0].name, "GM custom name");
+    assert.equal(new Set(mock.scenes.map(s => s.flags["ballistic-asphalt"].sampleKey)).size, 70);
+    assert.equal((await seedWorldSamples({force: true})).mapsCreated, 0);
+  });
+}
+
 test("refreshing an existing world creates size sub-folders for new expanded maps without moving user-placed standard scenes", async () => {
   const mock = createFoundryMock({worldRuleset: "deluxe-1985", initialSeeded: "deluxe-1985"});
   const prevUi = globalThis.ui;
@@ -704,22 +730,22 @@ test("refreshing an existing world creates size sub-folders for new expanded map
     const mapsFolder = (await globalThis.Folder.createDocuments([{type: "Scene", name: SAMPLE_FOLDERS.maps, folder: null, sorting: "m", sort: 10000}]))[0];
     const catalog = await loadSampleCatalog("deluxe-1985");
     const stdMaps = catalog.maps.filter(m => !m.sizeTier);
-    assert.equal(stdMaps.length, 16);
+    assert.equal(stdMaps.length, 32);
     for (const [idx, m] of stdMaps.entries()) {
       mock.scenes.push({
         id: `old-${idx}`, name: m.name, folder: mapsFolder.id,
-        flags: {"ballistic-asphalt": {sampleKey: m.key, sampleRuleset: "deluxe-1985", quarterInchGridMigrated: true}},
+        flags: {"ballistic-asphalt": {sampleKey: m.key, sampleRuleset: m.ruleset, quarterInchGridMigrated: true}},
         grid: {type: 1, size: 100, distance: 15, units: "ft", style: "quarterInch", color: "#dbe6f2", alpha: 0.32, thickness: 2}
       });
     }
     const res = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
     assert.equal(res.mapsCreated, 38);
-    assert.equal(mock.scenes.length, 54);
-    assert.ok(mock.scenes.slice(0, 16).every(s => s.folder === mapsFolder.id), "existing standard scenes must not be moved");
+    assert.equal(mock.scenes.length, 70);
+    assert.ok(mock.scenes.slice(0, 32).every(s => s.folder === mapsFolder.id), "existing standard scenes must not be moved");
     const subFolders = mock.folders.filter(f => f.type === "Scene" && f.folder?.id === mapsFolder.id);
     assert.equal(subFolders.length, 7, "must not create an empty Standard sub-folder when all standard scenes already exist");
     assert.equal(subFolders.some(f => f.name === mapSizeFolderName("standard")), false);
-    assert.ok(mock.scenes.slice(16).every(s => subFolders.some(f => f.id === s.folder)), "new expanded scenes must land in size sub-folders");
+    assert.ok(mock.scenes.slice(32).every(s => subFolders.some(f => f.id === s.folder)), "new expanded scenes must land in size sub-folders");
     const sorted = [...subFolders].sort((a, b) => a.sort - b.sort);
     assert.deepEqual(sorted.map(f => f.sort), [20000, 30000, 40000, 50000, 60000, 70000, 80000]);
   } finally {
@@ -740,19 +766,19 @@ test("incremental world refresh assigns canonical MAP_SIZE_ORDER sort keys for n
     );
     const catalog = await loadSampleCatalog("deluxe-1985");
     const priorMaps = catalog.maps.filter(m => !["mega", "grandCorridor", "titan"].includes(m.sizeTier));
-    assert.equal(priorMaps.length, 36);
+    assert.equal(priorMaps.length, 52);
     for (const [idx, m] of priorMaps.entries()) {
       const tier = m.sizeTier ?? "standard";
       const folderDoc = priorFolders[priorTiers.indexOf(tier)];
       mock.scenes.push({
         id: `prior-${idx}`, name: m.name, folder: folderDoc.id,
-        flags: {"ballistic-asphalt": {sampleKey: m.key, sampleRuleset: "deluxe-1985", quarterInchGridMigrated: true}},
+        flags: {"ballistic-asphalt": {sampleKey: m.key, sampleRuleset: m.ruleset, quarterInchGridMigrated: true}},
         grid: {type: 1, size: 100, distance: 15, units: "ft", style: "quarterInch", color: "#dbe6f2", alpha: 0.32, thickness: 2}
       });
     }
     const res = await runSampleLibraryMenu({getEncounter: () => ({active: false})});
     assert.equal(res.mapsCreated, 18);
-    assert.equal(mock.scenes.length, 54);
+    assert.equal(mock.scenes.length, 70);
     const allSizeFolders = mock.folders
       .filter(f => f.type === "Scene" && f.folder?.id === mapsFolder.id)
       .sort((a, b) => a.sort - b.sort);
