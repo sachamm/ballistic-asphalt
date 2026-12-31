@@ -283,3 +283,135 @@ test("detach commands send empty identifiers through each parent workflow",async
     assert.equal(sent.action,command);assert.equal(sent.payload[key],"");
   }
 });
+
+const {PRESETS}=await import("../module/data/equipment.mjs");
+function vehicleItem(Type,system) {
+  const parent=actor();
+  parent.system.design={body:"pickup",wheels:4};
+  const app=sheet(Type,system,parent);
+  const regions={"[data-sheet-alert]":{textContent:""},"[data-sheet-announcer]":{textContent:""}};
+  app.element={querySelector:key=>regions[key],querySelectorAll:()=>[]};
+  return app;
+}
+const keys=app=>app._configurations().map(view=>view.key);
+async function configure(app,key,values={}) {
+  const root={dataset:{itemConfig:key},querySelector:selector=>{
+    const field=selector.split('"')[1],value=values[field];
+    return {value:String(value??""),checked:value===true};
+  }};
+  await app.constructor.DEFAULT_OPTIONS.actions.applyConfiguration.call(app,null,{closest:()=>root});
+  return requests.at(-1)?.flags["ballistic-asphalt"].command;
+}
+
+test("item commands use typed settings and the current embedded item",async()=>{
+  for(const [Type,data,key,values,expected=values] of [
+    [WeaponSheet,{spaces:1},"configureWeaponCover",{fitted:true}],
+    [WeaponSheet,{spaces:1,weaponCover:true},"setWeaponCover",{closed:false}],
+    [WeaponSheet,{kind:"laser"},"configureLaserGuidance",{guided:true}],
+    [WeaponSheet,{repairClass:"rocket"},"configureRadarSeeking",{seeking:true}],
+    [WeaponSheet,{},"configureComponentArmor",{points:"4"},{points:4}],
+    [WeaponSheet,{},"configureFireInsulation",{insulated:true}],
+    [ComponentSheet,{kind:"iff"},"setIffCode",{code:"blue"}],
+    [ComponentSheet,{kind:"wheelguard"},"configureWheelguard",{corner:"rear-left",plastic:3,metalPoints:1},{corner:"rear-left",plastic:3,metal:1}],
+    [ComponentSheet,{kind:"wheelHub",guardCorner:"front-left"},"configureWheelHub",{metal:true,points:1,decoy:false},{corner:"front-left",metal:true,points:1,decoy:false}],
+    [ComponentSheet,{kind:"weaponPod",mount:"left"},"configureWeaponPods",{size:2,armor:3,ejection:true,rocketOnly:false},{mount:"sides",size:2,armor:3,ejection:true,rocketOnly:false}],
+    [ComponentSheet,{kind:"rocketBooster",durability:{value:2,max:2}},"configureRocket",{mount:"rear",weight:200,burn:50,podSide:""}],
+    [ComponentSheet,{location:"cargo",onRack:true},"loadRack",{to:"inside"}]
+  ]){
+    requests.length=0;
+    const app=vehicleItem(Type,data);
+    assert.ok(keys(app).includes(key),key);
+    const sent=await configure(app,key,values);
+    assert.equal(sent?.action,key,warnings.join(" "));
+    assert.equal(sent.actorUuid,app.document.parent.uuid);
+    const {phase,...payload}=sent.payload;
+    assert.deepEqual(payload,{...expected,itemId:"item"});
+    assert.match(app.element.querySelector("[data-sheet-announcer]").textContent,/requested/);
+  }
+});
+
+test("feed loading preserves order and validates the chosen magazine before sending",async()=>{
+  const app=vehicleItem(WeaponSheet,{kind:"grenadeLauncher",ammunition:{value:0,max:10},
+    magazines:[{id:"extra",ammunition:{value:0,max:10}}]});
+  assert.ok(!keys(app).includes("loadRounds"));
+  for(const [magazineId,rounds] of [["missing","smoke"],["extra","unknown"]]){
+    await configure(app,"loadGrenadeLauncher",{magazineId,rounds});
+    assert.equal(requests.length,0);
+    assert.ok(app.element.querySelector("[data-sheet-alert]").textContent);
+  }
+  const sent=await configure(app,"loadGrenadeLauncher",{magazineId:"extra",rounds:"smoke, fragmentation:impact"});
+  assert.deepEqual(sent.payload.rounds,["smoke","fragmentation:impact"]);
+  assert.equal(sent.payload.magazineId,"extra");
+  assert.equal(app.element.querySelector("[data-sheet-alert]").textContent,"");
+  const launcher=vehicleItem(WeaponSheet,PRESETS.launcher.system);
+  assert.ok(!keys(launcher).includes("loadGrenadeLauncher"));
+  const mixed=await configure(launcher,"loadRounds",{magazineId:"",rounds:"plain x2, flare"});
+  assert.equal(mixed.action,"loadRounds");
+  assert.deepEqual(mixed.payload.rounds,["launcher","launcher","launcherFlare"]);
+});
+
+test("range settings use the existing between-encounter routes",async()=>{
+  const app=vehicleItem(WeaponSheet,{...PRESETS.launcherDistanceSmoke.system,atadRange:1});
+  sheet(ComponentSheet,{kind:"atad"},app.document.parent,"unit");
+  const atad=await configure(app,"setAtadRange",{range:4.5});
+  assert.equal(atad.action,"connectAtad");
+  assert.equal(atad.payload.connected,true);
+  assert.equal(atad.payload.range,4.5);
+  let query;
+  game.users.activeGM.query=async(name,data)=>{query=data;return "Saved";};
+  await configure(app,"setRocketRange",{round:JSON.stringify(["",1]),range:6});
+  assert.equal(query.action,"refitGear");
+  assert.equal(query.payload.job,"setRocketRange");
+  assert.equal(query.payload.index,1);
+  assert.equal(query.payload.feed,"");
+  assert.equal(query.payload.range,6);
+  game.users.activeGM.query=async()=>({status:"blocked",text:"Range refused"});
+  await configure(app,"setRocketRange",{round:JSON.stringify(["",1]),range:5});
+  assert.equal(app.element.querySelector("[data-sheet-alert]").textContent,"Range refused");
+});
+
+test("configuration is unavailable on unrelated, read-only, concealed and locked sheets",async()=>{
+  assert.deepEqual(keys(sheet(ComponentSheet,{kind:"iff"})),[]);
+  assert.deepEqual(keys(vehicleItem(ComponentSheet,{kind:"ammoBox"})),[]);
+  assert.deepEqual(keys(vehicleItem(WeaponSheet,{personal:true})),[]);
+  const app=vehicleItem(WeaponSheet,{kind:"laser"});
+  assert.ok((await app._prepareContext({})).configurations.length);
+  for(const change of [
+    a=>a.isEditable=false,a=>a.document.parent.visible=false,a=>a.document.parent.system.initialized=true,
+    a=>a.document.parent.testUserPermission=()=>false,()=>active=true,()=>game.user.id="observer"
+  ]){
+    const other=vehicleItem(WeaponSheet,{kind:"laser"});
+    change(other);
+    assert.deepEqual(keys(other),[]);
+    await configure(other,"configureLaserGuidance",{guided:true});
+    assert.equal(requests.length,0);
+    active=false;game.user.id="owner";
+  }
+  game.user.isGM=true;active=true;
+  assert.deepEqual(keys(app),[]);
+});
+
+test("a save cannot race an encounter, a changed fitting, removal or loss of ownership",async()=>{
+  for(const change of [a=>a.document.system.kind="other",a=>a.document.parent.items.clear(),
+    a=>a.document.parent.system.initialized=true,()=>game.user.id="observer",()=>active=true]){
+    const app=vehicleItem(WeaponSheet,{kind:"laser"});
+    app.submit=async()=>change(app);
+    await configure(app,"configureLaserGuidance",{guided:true});
+    assert.equal(requests.length,0);
+    active=false;game.user.id="owner";
+  }
+});
+
+test("configuration inputs are labeled and separate from record submission, errors reach the alert",async()=>{
+  const block=read("templates/item-sheet.hbs").split("{{#if configurations.length}}")[1].split("<fieldset data-item-editor>")[0];
+  assert.match(block,/<label>{{label}}/);
+  assert.doesNotMatch(block,/ name=/);
+  assert.match(block,/type="button" data-action="applyConfiguration" data-keyboard-focus="true"/);
+  const app=vehicleItem(WeaponSheet,{});
+  await configure(app,"configureComponentArmor",{points:""});
+  assert.match(app.element.querySelector("[data-sheet-alert]").textContent,/Armor points/);
+  app.submit=async()=>{throw new Error("Save refused");};
+  await configure(app,"configureComponentArmor",{points:2});
+  assert.equal(app.element.querySelector("[data-sheet-alert]").textContent,"Save refused");
+  assert.equal(requests.length,0);
+});
