@@ -36,12 +36,12 @@ Exact physical printings still need to be recorded when comparing page reference
 
 | Publication | Reference / implementation status |
 | --- | --- |
-| Original Car Wars / Pocket Box | Reprint bundles listed; edition audit pending. |
+| Original Car Wars / Pocket Box | The 1981 rules were dropped from acquisition scope by Sacha on December 31, 2026 ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)). Fourth Edition (1990) and *Classic* (2014) supersede them. |
 | Car Wars Classic | Publisher's 2014 PDF available; partially implemented. Check earlier printings separately. |
 | Car Wars Deluxe Edition | Digital edition listed; physical printing and rules audit pending. |
-| Car Wars Compendium, first and second editions | Second edition (1990) [reconciled with Classic](reconciliation/compendium-1990.md). No reference for the first edition. |
+| Car Wars Compendium, first and second editions | Second edition (1990) [reconciled with Classic](reconciliation/compendium-1990.md). The first edition (1989) was dropped from acquisition scope by Sacha on December 31, 2026 ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)). The second edition (1990) supersedes it. |
 | Truck Stop | Listed; reference and rules audit pending. |
-| Crash City | Listed; reference and rules audit pending. |
+| Crash City | The second edition was dropped from acquisition scope by Sacha on December 31, 2026 ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)). *Sunday Drivers* (2nd ed., 1982) covers the rules. Only the maps appear to differ. |
 | Dueltrack, including Chassis & Crossbow | Listed; reference and rules audit pending. |
 | Boat Wars | Listed; reference and rules audit pending. |
 | Car Wars Aeroduel | Listed; reference and rules audit pending. |

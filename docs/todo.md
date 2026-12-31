@@ -323,7 +323,8 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   text extraction status and checksums outside Git.
 - [ ] Fill the [remaining reference gaps](third-party-references.md):
   Aeroduel, Boat Wars and a working Vehicle Guide 3 first, then Best of ADQ and atlases 5/7. Expansion Sets 7/8
-  can wait; original Pocket Box, first Compendium and Crash City can be dropped.
+  can wait. Original Pocket Box (1981), first-edition Compendium (1989) and Crash City (2nd ed.)
+  were dropped from acquisition scope by Sacha on December 31, 2026 ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)).
 - [x] Centralize external reference copies at
   `C:\Users\sacha\Projects\references\ballistic-asphalt`; a reference copy of
   Catalog from Hell is held outside Git (see [external references](reference-ingestion.md)).
