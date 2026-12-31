@@ -50,6 +50,9 @@ function itemWindow(type,mode,extra={}) {
       parentLabel:weapon?"Open Vehicle Blueprint":"Open Driver Hub",weapon,hostLocked:locked||!editable,
       host:{name:"Primary rifle",hasSelection:true,options:options("Primary rifle","Spare rifle"),command:"attachBayonet"},
       itemFlags:[{name:"onSidecar",label:"Mount on sidecar",checked:false},...(weapon?[{name:"sponson",label:"Sponson mount",checked:true}]:[])]});
+    if(weapon&&editable&&!locked)view.configurations=[{key:"loadGrenadeLauncher",label:"Replace grenade load",
+      hint:"Separate grenades with commas.",fields:[{key:"magazineId",label:"Feed",options:options("Feed 1","Feed 2")},{key:"rounds",label:"Rounds in firing order"}]},
+      {key:"configureWeaponCover",label:"Fit or remove cover",fields:[{key:"fitted",label:"Cover fitted",checkbox:true}]}];
     view.groups[0].fields.push({label:"Mount",name:"system.mount",value:"front",options:options("Front","Back turret","Legacy mount")});
     view.groups[2].fields.pop();
     for(const group of view.groups)for(const field of group.fields){field.display=field.value;field.locked=Boolean(locked||field.locked);}

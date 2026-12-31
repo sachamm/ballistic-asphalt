@@ -48,6 +48,33 @@
   </p>{{/if}}
 
   {{#if editable}}
+    {{#if configurations.length}}
+      <details class="ba-panel">
+        <summary data-keyboard-focus="true">{{localize "BA.Item.Config.title"}}</summary>
+        {{#each configurations}}
+          <fieldset data-item-config="{{key}}">
+            <legend>{{label}}</legend>
+            {{#if hint}}<p>{{hint}}</p>{{/if}}
+            <div class="ba-controls">
+              {{#each fields}}
+                <label>{{label}}
+                  {{#if options}}
+                    <select class="ba-field" data-config-field="{{key}}" data-focus-key="{{../key}}-{{key}}">
+                      {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+                    </select>
+                  {{else if checkbox}}
+                    <input type="checkbox" data-config-field="{{key}}" data-focus-key="{{../key}}-{{key}}" {{#if checked}}checked{{/if}}>
+                  {{else}}
+                    <input class="ba-field" type="text" data-config-field="{{key}}" data-focus-key="{{../key}}-{{key}}" value="{{value}}" {{#if numeric}}inputmode="decimal"{{/if}}>
+                  {{/if}}
+                </label>
+              {{/each}}
+              <button type="button" data-action="applyConfiguration" data-keyboard-focus="true" data-focus-key="{{key}}">{{label}}</button>
+            </div>
+          </fieldset>
+        {{/each}}
+      </details>
+    {{/if}}
     <fieldset data-item-editor>
       <label class="record-name">{{localize "BA.Name"}}<input class="ba-field" type="text" name="name" value="{{name}}" required></label>
       <div class="record-groups">

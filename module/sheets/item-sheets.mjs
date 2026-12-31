@@ -10,9 +10,9 @@ import {validateRulesContext} from "../rules/profiles.mjs";
 import {sourceLabel} from "../rules/publications.mjs";
 import {PORT_CLASSES} from "../rules/weapon-declaration.mjs";
 import {burstSpecification} from "../rules/weapon-effects.mjs";
-import {designFor,encounter,phaseKey,requestAction,requestGmQueryReport,usesGmQuery} from "../services/gameplay.mjs";
+import {designFor,encounter,phaseKey,requestAction,requestGmQueryResult,requestGmQueryReport,usesGmQuery} from "../services/gameplay.mjs";
 import {worldPublications} from "../services/publications.mjs";
-import {itemGroups,personalItemGroups} from "./item-fields.mjs";
+import {configurationPayload,itemConfigurations,itemGroups,personalItemGroups} from "./item-fields.mjs";
 import {RecordFormMixin,recordFormActions} from "./record-form.mjs";
 import {SheetLifecycleMixin,announceLiveText} from "./sheet-lifecycle.mjs";
 import {turretElevationText} from "./turret-elevation.mjs";
@@ -99,6 +99,7 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
       ...recordFormActions,
       openParent(){const parent=this.document.parent;if(parent?.visible!==false)return parent?.sheet?.render({force:true});},
       openHost(){return this._openHost();},
+      applyConfiguration(event,target){return this._applyConfiguration(target);},
       async assignHost(){
         try{await this._assignHost();}
         catch(error){
@@ -147,6 +148,7 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
 
   _onChangeForm(config,event) {
     if(!this._mayWrite())return;
+    if(event.target?.dataset?.configField)return;
     if(event.target?.matches?.("[data-host-item-id]")){
       const button=this.element.querySelector("[data-action=openHost]");
       if(button)button.disabled=!event.target.value;
@@ -154,6 +156,43 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
       return;
     }
     return super._onChangeForm(config,event);
+  }
+
+  _configurations() {
+    const item=this.document,parent=item.parent;
+    if(!this._mayWrite()||this._disposed||this._closing||encounter().active||!editableStats(item)
+      ||parent?.type!=="vehicle"||parent.visible===false||!supported(parent)||!parent.testUserPermission(game.user,"OWNER")
+      ||parent.items.get(item.id)!==item)return [];
+    return itemConfigurations(item);
+  }
+
+  async _applyConfiguration(target) {
+    if(this._assigning)return;
+    const root=target.closest("[data-item-config]"),item=this.document;
+    const current=()=>this._configurations().find(view=>view.key===root?.dataset.itemConfig);
+    const view=current();
+    if(!view)return;
+    this._assigning=true;
+    const alert=this.element?.querySelector?.("[data-sheet-alert]");
+    if(alert)alert.textContent="";
+    try {
+      const payload=configurationPayload(view,root,item.system);
+      await this.submit();
+      if(this.document!==item||this._isDocumentDeleted()||JSON.stringify(current())!==JSON.stringify(view))return;
+      const args=[view.command,item.parent.uuid,{...payload,itemId:item.id,phase:phaseKey(encounter())}];
+      if(usesGmQuery(view.command)){
+        const {status,result,messageError}=await requestGmQueryResult(...args,{quiet:true});
+        if(messageError)throw messageError;
+        if(status!=="complete")throw new Error(result?.text||t("BA.Item.Config.stale"));
+      }else await requestAction(...args);
+      if(this._mayWrite()&&!this._disposed)announceLiveText(this.element,t("BA.Item.Config.requested"));
+    }catch(error){
+      if(this._mayWrite()&&!this._disposed){
+        const message=error.message||t("BA.Item.Config.stale");
+        announceLiveText(this.element,message,{selector:"[data-sheet-alert]"});
+        ui.notifications?.warn(message);
+      }
+    }finally{this._assigning=false;}
   }
 
   _selectedHost() {
@@ -218,7 +257,7 @@ class ItemSheetBase extends RecordFormMixin(SheetLifecycleMixin(HandlebarsApplic
       profileLabel:this._rulesSupported?"BA.Profile.Legacy":"BA.Profile.Unsupported",name:item.name,notes:data.notes,
       rulesReference:sourceLabel(item.getFlag?.("ballistic-asphalt","source")),
       parentLabel:parent&&parent.visible!==false?t(parent.type==="vehicle"?"BA.Item.Blueprint":"BA.Item.Hub"):null,
-      host,hostLocked,
+      host,hostLocked,configurations:this._configurations(),
       itemFlags:flags.map(name=>({name,label:t("BA.Item.Field."+name),checked:Boolean(data[name])})),
       fakeTurret:data.kind==="fakeTurret",fakePorts:fakeWeapon?optionsFor(choices.portClass,data.portClass):null,
       hardwareStatus:configuration&&!data.personal?t(data.durability?.value>0?"BA.Item.Installed":"BA.Item.Disabled"):null,
