@@ -18,7 +18,7 @@ import {liveBomb} from "../rules/ramming-bomb.mjs";
 import {ejectable} from "../rules/combat-accessories.mjs";
 import {cargoDoorStatus} from "../rules/cargo-door.mjs";
 import {convertibleStatus} from "../rules/convertible-top.mjs";
-import {sunroofStatus} from "../rules/sunroof.mjs";
+import {roofRole,sunroofStatus} from "../rules/sunroof.mjs";
 import {panelStatus} from "../rules/solar-panel.mjs";
 import {fullBottles} from "../rules/engine-boost.mjs";
 import {controlsAvailable} from "../rules/personal-effects.mjs";
@@ -142,15 +142,21 @@ function movementTools(input,offer,ready) {
 }
 
 
+// These services accept an occupant without the vehicle weapon-control role.
+const passengerActions=new Set(["sunroof","moveConvertible","fireEjectionSeat","jettisonSidecar",
+  "orderComputerGunner","switchBumper","operateChute"]);
+
 function equipmentTools(input,offer,{movementComplete,person}) {
   const {actor,state,items=[],user,targetSnapshot:target,nightCombat,mines=[]}=input;
   const {design={},turnState:t={}}=actor.system;
   const active=items.filter(({system:d})=>d&&d.location!=="cargo"&&(!d.onSidecar||actor.system.sidecar?.attached)&&d.durability?.value!==0);
   const has=kind=>active.some(i=>i.system.kind===kind);
   const used=person?.system.lastFired===state.id+":"+state.turn;
+  const passenger=person&&barredPassenger(actor.system,person.id);
   const operate=(id,label,payload={},fields=[],key=id)=>{
     const def=ENCOUNTER_ACTION_CATALOG[key];
     if(!person||used&&def?.spendsFiringAction!==false)return;
+    if(passenger&&!passengerActions.has(id))return;
     if(def?.timing==="before-movement"&&state.movementStarted)return;
     if((def?.timing==="after-movement"||id==="detonateMines")&&!movementComplete)return;
     offer(id,label,{person:person.id,...payload},fields);
@@ -182,7 +188,11 @@ function equipmentTools(input,offer,{movementComplete,person}) {
   if(has("sunroof")) {
     const roof=sunroofStatus(active,state,options);
     if(!roof.moving)operate("sunroof",roof.open?"Close sunroof":"Open sunroof",{operation:roof.open?"close":"open"},[],"sunroofHatch");
-    if(roof.open&&!roof.moving)for(const operation of ["stand","sit"])operate("sunroof",operation==="stand"?"Stand in sunroof":"Sit down",{operation},[],"sunroofStance");
+    if(roof.open&&!roof.moving&&person&&roofRole(actor.system,person.id)) {
+      const seat=person.system.sunroofSeat;
+      const standing=seat?.vehicle===actor.uuid&&seat.encounter===state.id;
+      operate("sunroof",standing?"Sit down":"Stand in sunroof",{operation:standing?"sit":"stand"},[],"sunroofStance");
+    }
   }
   if(t.heli&&design.retractableLandingGear&&t.heli.airborne&&["extended","retracted"].includes(t.heli.gearState)) {
     const up=t.heli.gearState==="retracted";
@@ -232,7 +242,10 @@ function equipmentTools(input,offer,{movementComplete,person}) {
           ...(d.kind==="depthCharge"?[number("range","Range (2–6 inches)",target?.range,2,"any"),modifier]:[])]);
         if(d.kind==="depthCharge"&&!d.naval.floating)run("fireNaval","Reset depth",{resetDepth:true},[number("depth","Depth",d.naval?.depth,0,"any")]);
         break;
-      case "ejectionSeat":run("fireEjectionSeat","Eject");break;
+      case "ejectionSeat":
+        if(person&&d.assignedCrew===person.id&&!d.ejectionState?.spent&&d.ejectionState?.pending?.encounter!==state.id)
+          run("fireEjectionSeat","Eject");
+        break;
       case "computerGunner":
         if(target)run("orderComputerGunner","Target "+target.name,{targetUuid:target.uuid});
         run("orderComputerGunner","Stop orders",{stop:true});
@@ -297,7 +310,7 @@ export function specializedRows(input,{summary,operator,crew,locked,mode,hiddenB
   movementTools(input,offer,movementComplete);
   if(mode!=="forced-state") {
     group="Vehicle systems";
-    const person=crew&&controlsAvailable(crew.system)&&!barredPassenger(actor.system,crew.id)?crew:null;
+    const person=crew&&controlsAvailable(crew.system,{ruleset:input.ruleset??state.rules?.ruleset})?crew:null;
     equipmentTools(input,offer,{movementComplete,person});
   }
   return rows;

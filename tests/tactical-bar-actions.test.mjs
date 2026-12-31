@@ -1027,3 +1027,43 @@ test("equipment follows crew reselection, grouped panels and magazine availabili
   await special(f,"moveCargoDoor")();
   equal(f.calls.at(-1)[2].person,"gunner");
 });
+
+test("a passenger can use the sunroof and their assigned seat without gaining weapon controls",async()=>{
+  const f=equipped(fitting("sunroof",{sunroofMove:{encounter:"e",open:true,due:0}}),
+    fitting("ejectionSeat",{assignedCrew:"p"}),fitting("cargoDoor"),fitting("rocketBooster",{weight:20}));
+  const passenger={...f.driver,id:"p",uuid:"Actor.p",system:{...f.driver.system}};
+  f.input.actors.push(passenger);
+  f.input.crewActors.push(passenger);
+  f.car.system.crew.push({actorId:"p",role:"passenger"});
+  const door=special(f,"moveCargoDoor");
+  ok(!f.ids().includes("fireEjectionSeat"));
+  f.ui.actingCrewId="p";
+  equal((await door()).ok,false);
+  ok(!f.ids().includes("fireRockets"));
+  const stance=()=>f.rows().find(r=>r.id==="sunroof"&&r.payload.operation!=="close");
+  equal(stance().payload.operation,"stand");
+  await f.click("barSpecialized",{specialKey:stance().key},{closest:()=>null});
+  deepEqual(f.calls[0],["sunroof","Actor.v",{person:"p",operation:"stand",phase,tokenUuid:source}]);
+  passenger.system.sunroofSeat={vehicle:f.car.uuid,encounter:"e"};
+  equal(stance().payload.operation,"sit");
+  await special(f,"fireEjectionSeat")();
+  deepEqual(f.calls.at(-1),["fireEjectionSeat","Actor.v",{itemId:"ejectionSeat",person:"p",phase,tokenUuid:source}]);
+  f.input.items[1].system.ejectionState={spent:true};
+  ok(!f.ids().includes("fireEjectionSeat"));
+});
+
+test("stunned crew use the resolved edition for equipment on render and dispatch",async()=>{
+  const f=equipped(fitting("cargoDoor"));
+  f.driver.system.personalEffects={stunned:2};
+  ok(!f.ids().includes("moveCargoDoor"));
+  f.input.state.rules=rulesOf("deluxe-1985");
+  const open=special(f,"moveCargoDoor");
+  await open();
+  equal(f.calls.length,1);
+  f.input.ruleset="classic-2014";
+  equal((await open()).ok,false);
+  f.input.ruleset="deluxe-1985";
+  f.driver.system.personalEffects.unconscious=1;
+  equal((await open()).ok,false);
+  equal(f.calls.length,1);
+});
