@@ -56,7 +56,7 @@ pages to printed pages.
 ## Titles without a full reference
 
 "Preview" means the publisher's free sample of a few pages, which never counts as the book.
-Checked December 25, 2026.
+Checked December 25, 2026; acquisition scope updated December 31, 2026 ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)).
 
 | Title | Reference | Need |
 | --- | --- | --- |
@@ -68,13 +68,21 @@ Checked December 25, 2026.
 | Road Atlas 7: Mountain West | Preview, 7 PDF pages | Medium. Mini-scenarios; the rest is mostly setting and GURPS. |
 | Expansion Set 7: Off-Road Duelling | Preview, 4 PDF pages | Can wait. Maps, counters and scenarios; Deluxe and the Compendium have the off-road rules. |
 | Expansion Set 8: Chopper Challenge | Preview, 4 PDF pages | Can wait. Maps, counters and scenarios; Deluxe and the Compendium have the helicopter rules. |
-| Crash City, second edition | Preview, 6 PDF pages, and the full Sunday Drivers rulebook | Can be dropped. Only the maps appear to be missing. |
-| Compendium, first edition (1989) | The second edition (1990) | Can be dropped. The second edition replaces it. |
-| Original Pocket Box rules (1981) | The Fourth Edition (1990) and Classic (2014) | Can be dropped unless a rules history is wanted. |
 
-The publisher sells PDFs of every title above except the Best of ADQ (print only), the
-first-edition Compendium and the original Pocket Box rules. Its current Classic PDF is the
-1990 Fourth Edition, not the original.
+The publisher sells PDFs of every title above except the Best of ADQ, volume 1 (print only).
+
+### Dropped from acquisition scope
+
+Sacha explicitly dropped these three titles from acquisition scope on December 31, 2026 ([#24](https://github.com/sachamm/ballistic-asphalt/issues/24)).
+
+| Title | Existing reference or replacement | Reason |
+| --- | --- | --- |
+| Crash City, second edition | Full *Sunday Drivers* rulebook (2nd ed., 1982) and a 6-page publisher preview of *Crash City* | *Sunday Drivers* covers the rules. Only the maps appear to differ. |
+| Compendium, first edition (1989) | Full *Car Wars Compendium*, second edition (1990) | The second edition supersedes the first. |
+| Original Pocket Box rules (1981) | Full Fourth Edition (1990) and *Classic* (2014) | Both editions supersede the original rules for implementation. |
+
+The publisher does not sell PDFs of the first-edition Compendium or the original
+Pocket Box rules. Its current Classic PDF is the 1990 Fourth Edition.
 
 ## Implementation use
 
