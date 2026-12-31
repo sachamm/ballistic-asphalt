@@ -107,3 +107,11 @@
 .ballistic-asphalt .ba-blueprint__bay.ba-bay--hover { outline: 2px solid var(--ba-bay-hover-edge); }
 .ballistic-asphalt .ba-blueprint__bay.ba-bay--drag-valid { border: 2px solid var(--ba-drag-valid-edge); background: var(--ba-drag-valid-bg); color: var(--ba-drag-valid-text); }
 .ballistic-asphalt .ba-blueprint__bay.ba-bay--drag-invalid { border: 2px dashed var(--ba-drag-invalid-edge); background: var(--ba-drag-invalid-bg); color: var(--ba-drag-invalid-text); }
+
+.ba-blueprint__config summary { cursor: pointer; padding: .4rem; font-weight: 600; }
+.ba-blueprint__config details { padding-inline-start: .65rem; }
+.ba-blueprint__config fieldset, .ba-blueprint__config label { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.ba-blueprint__config label { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.ba-blueprint__config .ba-field { max-width: 100%; }
+.ballistic-asphalt .ba-blueprint__config input[type="checkbox"] { width: 2rem; height: 2rem; margin: 0; }
+.ballistic-asphalt .ba-blueprint__config summary:focus-visible { outline: 3px solid var(--ba-button-edge); outline-offset: -3px; }

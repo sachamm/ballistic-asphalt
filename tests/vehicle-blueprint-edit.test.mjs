@@ -427,3 +427,77 @@ for(const answer of ["Stay","Discard","SaveClose","revoked","read-only"])test("d
   assert.equal(app.rendered,answer==="Stay");assert.equal(app.submits,0);
   assert.equal(coordinator.hasDraft(actor.uuid),answer==="Stay");
 });
+
+function configure(row,values){
+  const root={dataset:{configRow:row.key},querySelectorAll:()=>Object.entries(values).map(([key,value])=>({
+    dataset:{configField:key},value:String(value),checked:value===true,valueAsNumber:Number(value)
+  }))};
+  return VehicleBlueprintSheet.DEFAULT_OPTIONS.actions.configureVehicle.call(app,{}, {closest:()=>root});
+}
+
+test("saved setup uses GM queries for crew and never sends controls from public, locked, encounter or draft pages",async()=>{
+  const row=view().configuration.find(r=>r.action==="crew"),values={person:actor.system.crew[0].actorId,role:"gunner"};
+  await configure(row,values);
+  assert.equal(requests[0].action,"crew");
+  assert.deepEqual(requests[0].payload,values);
+  level=2;await app.render();await settle();
+  assert.equal(page(),"public");
+  assert.equal(view().configuration,undefined);
+  assert.equal(app._publicView().configuration,undefined);
+  await configure(row,values);
+  level=3;editable=false;await app.render();await configure(row,values);
+  assert.equal(view().configuration,undefined);
+  editable=true;
+  const get=game.settings.get;
+  let active=true;
+  game.settings.get=(scope,key)=>key==="encounter"?{...get(scope,key),active}:get(scope,key);
+  await app.render();await configure(row,values);
+  assert.equal(view().configuration,undefined);
+  active=false;await app.render();await edit();await configure(row,values);
+  assert.equal(view().configuration,undefined);
+  assert.equal(requests.length,1);
+});
+
+test("stock replacement requires confirmation and a permitted design, then submits a pending command",async()=>{
+  const messages=[];
+  ChatMessage.create=async data=>{messages.push(data);return data;};
+  const row=view().configuration.find(r=>r.action==="stockDesign");
+  const design=row.fields[0].options[0].value;
+  await configure(row,{design,replace:false});
+  assert.match(app.element.alert.textContent,/confirm/);
+  await configure(row,{design:"absent",replace:true});
+  assert.equal(messages.length,0);
+  await configure(row,{design,replace:true,paid:true});
+  assert.equal(messages.length,1);
+  const {command,status}=messages[0].flags["ballistic-asphalt"];
+  assert.equal(status,"pending");assert.equal(command.action,"stockDesign");
+  assert.deepEqual(command.payload,{design});assert.equal(command.actorUuid,actor.uuid);
+  assert.equal(requests.length,0);
+  actor.system.initialized=true;await app.render();
+  await configure(row,{design,replace:true});
+  assert.equal(messages.length,1);
+});
+
+test("a draft or permission change during command redraw prevents dispatch",async()=>{
+  const row=view().configuration.find(r=>r.action==="crew");
+  const running=configure(row,{person:actor.system.crew[0].actorId,role:"driver"});
+  editable=false;await running;
+  assert.equal(requests.length,0);
+  assert.match(app.element.alert.textContent,/permissions/);
+});
+
+test("only installed items offer setup, with saved checkboxes and a named keyboard action",async()=>{
+  await actor.createEmbeddedDocuments("Item",["equipment","cargo"].map(location=>({type:"component",name:location,
+    system:{kind:"safetySeat",location,assignedCrew:actor.system.crew[0].actorId,seatHarness:true}})));
+  await app.render();
+  const rows=view().configuration.filter(r=>r.action==="configureSeat");
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].fields[0].options[0].selected,true);
+  assert.equal(rows[0].fields[1].checked,true);
+  const html=readFileSync(new URL("../templates/vehicle-blueprint-view.hbs",import.meta.url),"utf8");
+  assert.match(html,/<summary data-keyboard-focus="true">{{title}}/);
+  assert.match(html,/<legend>{{title}}/);
+  assert.match(html,/data-keyboard-focus="true" data-action="configureVehicle"/);
+  const exterior=readFileSync(new URL("../templates/vehicle-blueprint-public.hbs",import.meta.url),"utf8");
+  assert.doesNotMatch(exterior,/configuration|configureVehicle|data-config/);
+});

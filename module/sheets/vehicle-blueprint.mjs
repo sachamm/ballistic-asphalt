@@ -18,7 +18,8 @@ import {burnedWreckRefusal} from "../rules/burned-wreck.mjs";
 import {canInspectEquipment} from "../rules/equipment.mjs";
 import {mechanicRefusal} from "../rules/refit-access.mjs";
 import {counterDimensions} from "../rules/vehicles.mjs";
-import {designFor,encounter,requestGmQueryResult,tokenPose} from "../services/gameplay.mjs";
+import {designFor,encounter,requestAction,requestGmQueryResult,tokenPose,usesGmQuery} from "../services/gameplay.mjs";
+import {configurationRows,readConfiguration} from "./view-models/blueprint-config.mjs";
 import {mayCreate} from "../services/owned-assets.mjs";
 import {pendingPaidArmorPreview} from "../services/workshop.mjs";
 import {arcInsetSvg,wireframeFittings} from "./blueprint-svg.mjs";
@@ -44,6 +45,7 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
   static DEFAULT_OPTIONS={
     tag:"section",classes:[ID,"ba-blueprint-window"],position:{width:920,height:720},viewPermission:2,window:{resizable:true,contentClasses:["ba-blueprint"]},
     actions:{
+      configureVehicle:function(event,target){return this._configureVehicle(target);},
       selectItem:function(event,{dataset}){return this._select({kind:"item",id:dataset.itemId});},
       selectFacing:function(event,{dataset}){return this._select({kind:"facing",key:dataset.facing});},
       openItem:function(event,{dataset}){if(this._private())this.document.items.get(dataset.itemId)?.sheet.render({force:true});},
@@ -130,7 +132,38 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       busy:this._busy,status:this._status,failed:this._failed});
     if(this.isEditable&&workshopCoordinator.buildRecovery(actor.uuid))view.editLabel=t(B+"Resume");
     else if(access.allowed&&this.isEditable)view.editLabel=t(B+(this._return?"Return":"Edit"));
+    if(this._canConfigure())view.configuration=this._configuration(vm.totals.spaces);
     return view;
+  }
+  _canConfigure(){
+    const actor=this.document;
+    return this._private()&&this.isEditable&&game.users?.activeGM&&!encounter().active&&
+      vehicleAccess(actor).allowed&&!workshopCoordinator.hasDraft(actor.uuid)&&!workshopCoordinator.blockOf(actor.uuid)&&
+      !burnedWreckRefusal(actor.system,"refit");
+  }
+  _configuration(spaces){
+    return configurationRows({actor:this.document,actors:game.actors.contents,user:game.user,
+      publications:worldPublications(),ruleset:worldRuleset(),spaces,t});
+  }
+  _configureVehicle(target){
+    if(this._busy||!this._canConfigure())return;
+    const root=target.closest("[data-config-row]"),key=root?.dataset.configRow;
+    const version=actorVersion(this.document);
+    let spaces;
+    try{spaces=designFor(this.document).spaces;}catch{/* Other configuration can repair a broken design. */}
+    const row=this._configuration(spaces).find(r=>r.key===key);
+    if(!row)return;
+    let payload;
+    try{payload=readConfiguration(row,root,t);}
+    catch(error){this._alert(error.message);return;}
+    return this._run(async()=>{
+      if(!this._canConfigure()||version!==actorVersion(this.document)||!this._configuration(spaces).some(r=>r.key===key))
+        throw new Error(t(L+"Config.changed"));
+      if(usesGmQuery(row.action))return this._ask(row.action,payload);
+      const message=await requestAction(row.action,this.document.uuid,payload);
+      if(!message)throw new Error(t("BA.Hub.NoAnswer"));
+      return t(L+"Config.sent");
+    });
   }
   // A selected Item or facing that is no longer there is let go.
   _kept(vm,items) {

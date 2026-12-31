@@ -17,6 +17,36 @@
     {{#if workshop.reason}}<p>{{workshop.reason}}</p>{{/if}}{{#if deploy.refusal}}<p id="{{sheetId}}-deploy-why">{{deploy.refusal}}</p>{{/if}}
     {{#if status}}<p class="{{#if failed}}ba-danger{{/if}}" data-blueprint-status>{{status}}</p>{{/if}}
   </header>
+  {{#if configuration.length}}
+    <details class="ba-blueprint__bay ba-blueprint__config"{{#if configOpen}} open{{/if}}>
+      <summary data-keyboard-focus="true">{{localize 'BA.Blueprint.Config.heading'}}</summary>
+      <p>{{localize 'BA.Blueprint.Config.note'}}</p>
+      {{#each configuration}}
+        <details data-config-row="{{key}}"{{#if open}} open{{/if}}>
+          <summary data-keyboard-focus="true">{{title}}</summary>
+          <fieldset class="ba-blueprint__actions"{{#if ../busy}} disabled{{/if}}>
+            <legend>{{title}}</legend>
+            {{#each fields}}
+              {{#if many}}
+                <fieldset><legend>{{label}}</legend>
+                  {{#each options}}<label><input class="ba-field" type="checkbox" data-keyboard-focus="true" data-config-field="{{../key}}" value="{{value}}"{{#if selected}} checked{{/if}}> {{label}}</label>{{else}}{{localize 'BA.Blueprint.None'}}{{/each}}
+                </fieldset>
+              {{else}}
+                <label>{{label}}
+                  {{#if select}}<select class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
+                  {{else if flag}}<input class="ba-field" type="checkbox" data-keyboard-focus="true" data-config-field="{{key}}"{{#if checked}} checked{{/if}}>
+                  {{else if number}}<input type="number" required min="0" step="any" class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}" value="{{value}}">
+                  {{else}}<input type="text" required class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}">
+                  {{/if}}
+                </label>
+              {{/if}}
+            {{/each}}
+            <button type="button" class="ba-btn" data-keyboard-focus="true" data-action="configureVehicle">{{localize 'BA.Blueprint.Config.apply'}} · {{title}}</button>
+          </fieldset>
+        </details>
+      {{/each}}
+    </details>
+  {{/if}}
   <div class="ba-blueprint__layout">
     <div class="ba-blueprint__visual">{{{svg}}}
       <h3>{{localize 'BA.Blueprint.Armor.Heading'}}</h3>{{> facings}}
