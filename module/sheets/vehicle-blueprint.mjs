@@ -181,6 +181,10 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     }
     this._watch();
     this._checkAccess();
+    if(this._focusAfterReview){
+      this._focusAfterReview=false;
+      if(this._editing())this.element.ownerDocument?.getElementById(this.id+"-heading")?.focus();
+    }
   }
   _watch() {
     const hooks=this.hookRegistry;
@@ -326,9 +330,12 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
     if(!this._writable()||this._busy||this._pending||this._prompt||workshopCoordinator.blockOf(this.document.uuid))return;
     const draft=this._draft;
     try{
-      if(change(draft)===false)return;
+      const reviewing=Boolean(draft.review),changed=change(draft);
+      this._alert("");
+      if(changed===false)return;
       this._status="";this._failed=false;
       if(draft.review)return this._go(1,"review");
+      this._focusAfterReview=reviewing;
       workshopCoordinator.touchDraft(this.document.uuid,this);
     }catch(error){this._alert(error.message);}
   }

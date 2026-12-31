@@ -144,9 +144,13 @@ test("review cancels verbatim or commits together, each step redraws the same dr
   const draft=app._draft,old=draft.changes;
   await change("body","pickup");
   assert.equal(view().review.groups.length,4);
+  const labels=view().review.groups.flatMap(group=>group.entries);
+  assert.ok(labels.some(label=>label.includes("Front")));
+  assert.ok(labels.every(label=>!label.includes("armor.")));
   assert.deepEqual(draft.changes,old);
   await act("cancelBody");assert.deepEqual(draft.changes,old);
   await change("body","pickup");await act("acceptBody");await settle();
+  assert.equal(app.element.focused,app.id+"-heading");
   assert.equal(draft.system.design.body,"pickup");
   for(let step=2;step<=6;step++){
     await act("builderStep",{step});assert.equal(view().step,step);assert.equal(app._draft,draft);
@@ -157,6 +161,15 @@ test("review cancels verbatim or commits together, each step redraws the same dr
   act("undoBuild");assert.equal(draft.system.armor.front.max,20);
   answers.push("Discard");await act("discardBuild");assert.equal(page(),"view");
   assert.equal(coordinator.hasDraft(actor.uuid),false);assert.equal(draft.dirty,false);assert.equal(actorVersion(actor),before);
+});
+
+test("correcting an invalid number clears the live alert even at the original value",async()=>{
+  await edit();
+  const budget=app._draft.system.design.budget;
+  await change("budget",1.5);
+  assert.match(app.element.alert.textContent,/whole number/);
+  await change("budget",budget);
+  assert.equal(app.element.alert.textContent,"");
 });
 
 test("crew movement uses interiorOrder and cannot move the rear plant",async()=>{

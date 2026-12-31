@@ -180,6 +180,20 @@ function problemTarget(message,fields,boards,bays){
   return {step:5,target:bay?.id??"catalogue"};
 }
 
+function reviewLabel(input,entry){
+  const {t,names,vm}=input;
+  if(typeof entry!=="string")return t(B+"Remap",{field:t(B+"Field."+entry.field),from:entry.from,to:entry.to});
+  if(names?.has(entry))return names.get(entry);
+  if(["windShell","sidecar","bedBox"].includes(entry))return t(B+"Field."+entry);
+  const armor=/^(armor|sidecarArmor|bedBoxArmor)\.(\w+)$/.exec(entry);
+  if(armor){
+    const [,section,face]=armor;
+    const board=section==="armor"?t(L+"Armor.Heading"):t(L+"Board."+section.replace("Armor",""));
+    return board+" · "+placeText(t,section==="armor"?vm.body:"midsize",face);
+  }
+  return INSTALLABLE_PRESETS[entry]?.name??entry;
+}
+
 export function blueprintEditView(input){
   const {t,sheetId,name,system,vm,step,access,changes,review,crewName,ruleset,dirty,busy,blocked,recovery,errors}=input;
   const fields=designFields(input),metal=!isDeluxeRuleset(ruleset);
@@ -217,7 +231,6 @@ export function blueprintEditView(input){
     totals:[["weight",vm.totals.weight,vm.totals.maxLoad],["cost",vm.totals.cost],["spaces",input.usedSpaces,input.spaces]]
       .map(([key,n,max])=>({label:t(key==="spaces"?"BA.Spaces":L+"Total."+key),value:n==null?t(L+"Bay.Unavailable"):max==null?String(n):t(L+"Of",{now:formatSpaceFraction(n),max})})),
     review:review?{body:bodyDisplayName(input.proposedBody),groups:["retained","remapped","removed","unresolved"].map(key=>({
-      label:t(B+key),entries:review[key].map(entry=>typeof entry==="string"?input.names?.get(entry)??INSTALLABLE_PRESETS[entry]?.name??entry:
-        t(B+"Remap",{field:words(entry.field),from:entry.from,to:entry.to}))
+      label:t(B+key),entries:review[key].map(entry=>reviewLabel(input,entry))
     }))}:null};
 }
