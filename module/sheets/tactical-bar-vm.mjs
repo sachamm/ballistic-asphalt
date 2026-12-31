@@ -771,11 +771,14 @@ export function buildTacticalBarContext(input={}) {
   const showTraySection=Boolean(active&&(isDocked?(isPanelOpen&&!isDrawerPanel):trayVisible));
   const panelLauncher=Boolean(isDocked&&collapsedDockBar&&!active&&isPanelOpen&&launch.visible);
   const showRestingBarContent=Boolean(!collapsedDockBar&&visible);
+  const specialized=specializedRows(input,{summary,operator,locked,mode:scope.mode,hiddenBlocking,
+    crew:crewList.find(c=>c.id===crewTabs.selectedId)});
+  const specializedGroups=[...new Set(specialized.map(r=>r.group))].map(label=>({label,rows:specialized.filter(r=>r.group===label)}));
   const dockPanelHeading=drawerOpen?"Turn order":(!active?"Encounter Launcher":(section==="gm-queue"?"GM Resolution Queue":`${fullName} — ${MODE_LABELS[scope.mode]??"Actions"}`));
 
   return {
     ruleset:ruleset?rulesetBadge(ruleset):null,
-    specialized:specializedRows(input),
+    specialized,specializedGroups,
     sheetId,hidden:!visible,active,isInactive:!active,isGM,mode:scope.mode,modePriorityLevel:scope.priorityLevel,modePriorityOrder:MODE_PRIORITY_ORDER,
     globalStatusNotice:scope.globalStatusNotice,hasGlobalStatusNotice:Boolean(scope.globalStatusNotice),
     cancelIncompatiblePreviews:Boolean(scope.cancelIncompatiblePreviews),cancelIncompatibleOverrides:Boolean(scope.cancelIncompatibleOverrides),

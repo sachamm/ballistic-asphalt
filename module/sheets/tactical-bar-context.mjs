@@ -48,6 +48,34 @@ import {sideElevationInput} from "./side-elevation.mjs";
 import {oppositeDirections, rammerTicked} from "./tactical-bar-inputs.mjs";
 import {projectOccupantsAndOperator} from "./tactical-bar-state.mjs";
 
+import {fixedObstacleChoices,ditchFallChoices} from "../rules/fixed-obstacle-collision.mjs";
+import {rubbleChoices} from "../rules/rubble-vehicles.mjs";
+import {terrainRegionSources,collisionRegionSources} from "../services/terrain-regions.mjs";
+import {catalogJumpsOn} from "../services/catalog-jumps.mjs";
+import {remoteMineFields} from "./remote-mine-fields.mjs";
+
+function encounterTools(vehicle,source,state,user) {
+  if(!vehicle||!source)return {};
+  const token=source.document,scene=token.parent;
+  const tools={mines:[],nightCombat:Boolean(state.nightCombat)};
+  if(state.remoteMines?.some(record=>record.layer===vehicle.uuid))try {
+    const fields=remoteMineFields({uuid:vehicle.uuid,getActiveTokens:()=>[token]},state);
+    tools.mines=fields.filter(field=>user.isGM||scene?.drawings?.get?.(field.id)?.object?.visible===true);
+  } catch {
+    // A damaged drawing must not prevent unrelated commands.
+  }
+  if(!user.isGM)return tools;
+  try {
+    const regions=collisionRegionSources(scene,token,state);
+    tools.terrain={obstacle:fixedObstacleChoices(regions).options,rubble:rubbleChoices(regions).options,
+      ditch:ditchFallChoices(terrainRegionSources(scene,token)).options};
+  } catch {
+    // An unreadable Region must not block the rest of the bar.
+  }
+  tools.catalogJumps=catalogJumpsOn(state);
+  return tools;
+}
+
 const list=value=>value?.contents??(value instanceof Map?[...value.values()]:Array.from(value??[]));
 const plain=value=>structuredClone(value?.toObject?.()??value);
 const owns=(doc,user)=>Boolean(doc&&user&&(user.isGM||(doc.testUserPermission?.(user,"OWNER")??(user===globalThis.game?.user&&doc.isOwner))));
@@ -424,6 +452,7 @@ export function createTacticalBarInput(deps={}) {
       const departure=vehicle&&{
         uuid:vehicle.uuid,name:vehicle.name,mass:system.tripMass?.mass??system.weight,
         canWeigh:!system.turnState?.crash&&!system.turnState?.special,canTravel:Boolean(system.initialized&&!system.destroyed),
+        tires:plain(system.tires??[]),reserveAirUsed:system.reserveAirUsed,sealBreached:system.sealBreached,
         items:equipment(vehicle),units:vehicle.items?.contents?bodyFreezerPanel(vehicle,user)?.units??[]:[],
         plant:vehicle.items?.contents?secondPlantPanel(vehicle):null,
         transfers:(system.service?.salvaged??[]).filter(p=>p.transfer).map(({name,inventoryId})=>({name,inventoryId}))
@@ -491,7 +520,7 @@ export function createTacticalBarInput(deps={}) {
     const waterNames=vehicle&&source&&filterVisibleRegions(regions,user).length===regions.length?
       services.vehicleWaterNames(source.document):[];
     const weapons=weaponRows(actor,items,state,source,targetSnapshot,ui.fireDraft?.targetType==="ground");
-    return {...base,state:safeState,actor,items,
+    return {...base,state:safeState,actor,items,...encounterTools(vehicle,source,state,user),
       ...(user.isGM&&map.ready?{raceLines:raceLineChoices(map.scene),correction:raceView(state,actor?.uuid)?.correction}:{}),actors:related,participants,obligations,actingToken,targetSnapshot,
       isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),

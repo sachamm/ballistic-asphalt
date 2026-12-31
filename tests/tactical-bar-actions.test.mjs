@@ -846,3 +846,168 @@ test("GM tools respect recovery, active GM and pending requests",async()=>{
   await submit();
   equal(f.calls.length,1);
 });
+
+const fitting=(kind,data={},type="component",id=kind)=>({id,name:kind,type,system:{kind,durability:{value:2},...data}});
+function equipped(...items) {
+  const f=fixture({items,hasActiveGM:true});
+  f.input.actingToken.isOwner=true;
+  f.rows=()=>buildTacticalBarContext({...f.input,...f.ui}).specialized;
+  f.ids=()=>f.rows().map(row=>row.id);
+  return f;
+}
+
+test("map ramp is authoritative when the launch angle is blank, and landing names the saved flight",async()=>{
+  const f=equipped();
+  f.input.user=gm;
+  await special(f,"jumpTakeoff")();
+  deepEqual(f.calls[0],["jumpTakeoff","Actor.v",{tokenUuid:source,phase}]);
+  f.car.system.turnState.airborne={id:"flight"};
+  ok(!f.ids().includes("jumpTakeoff"));
+  const stale=special(f,"jumpLanding");
+  f.car.system.turnState.airborne.id="new";
+  equal((await stale()).ok,false);
+  await special(f,"jumpLanding",{slope:"downward"})();
+  deepEqual(f.calls.at(-1),["jumpLanding","Actor.v",{flight:"new",slope:"downward",tokenUuid:source,phase}]);
+  delete f.car.system.turnState.airborne;
+  f.car.system.turnState.falling={id:"fall"};
+  await special(f,"fallImpact")();
+  equal(f.calls.at(-1)[2].fall,"fall");
+});
+
+test("GM terrain, hazard and wheel requests follow current scene and tire state",async()=>{
+  const f=equipped();
+  f.input.user=gm;
+  f.car.system.tires=[{label:"Front",corner:"frontLeft",value:3}];
+  f.input.terrain={ditch:[{value:"ditch1",label:"Ditch"}],obstacle:[{value:"wall",label:"Wall"}]};
+  const stale=special(f,"ditchFall");
+  f.input.terrain.ditch=[];
+  equal((await stale()).ok,false);
+  await special(f,"obstacleCollision",{type:"sideswipe",side:"left"})();
+  deepEqual(f.calls[0][2],{regionId:"wall",type:"sideswipe",side:"left",tokenUuid:source,phase});
+  await special(f,"smallTreeHazard")();
+  deepEqual(f.calls[1],["hazard","Actor.v",{difficulty:2,smallTree:true,tokenUuid:source,phase}]);
+  const ignite=special(f,"tireFire");
+  f.car.system.tires[0].burning=true;
+  equal((await ignite()).ok,false);
+  await special(f,"wheel")();
+  equal(f.calls.at(-1)[2].present,false);
+  f.input.user={id:"u",isGM:false};
+  for(const id of ["wheel","tireFire","obstacleCollision","damage","fallStart"])ok(!f.ids().includes(id));
+});
+
+test("boosters use an explicit selection and stop at movement start, lost ownership or a spent action",async()=>{
+  const f=equipped(fitting("rocketBooster",{weight:20}),fitting("rocketBooster",{weight:20},"component","second"));
+  const submit=special(f,"fireRockets",{"ids.second":true});
+  equal((await special(f,"fireRockets")()).ok,false);
+  await submit();
+  deepEqual(f.calls,[["fireRockets","Actor.v",{ids:["second"],person:"d",phase,tokenUuid:source}]]);
+  for(const [obj,key,value] of [[f.input.state,"movementStarted",true],[f.input,"isVehicleOwner",false],
+    [f.input.actingToken,"isOwner",false],[f.input.scene,"id","other"],[f.driver.system,"lastFired","e:1"],
+    [f.input,"hasActiveGM",false],[f.input,"crewSelectionStale",true],[f.car.system,"destroyed",true]]) {
+    const old=obj[key];obj[key]=value;
+    equal((await submit()).ok,false,key);
+    obj[key]=old;
+  }
+  f.input.items.pop();
+  equal((await submit()).ok,false);
+  equal(f.calls.length,1);
+});
+
+test("only operational equipment offers actions and after-movement tools require the phase to be clear",async()=>{
+  const f=equipped(fitting("radar",{location:"cargo"}),fitting("cargoDoor"),fitting("overdrive"),
+    fitting("antiTheft",{durability:{value:0}}),fitting("turret",{popUp:true}),fitting("guardActuator",{guardMembers:["g"]}),
+    fitting("weaponLink",{linkMembers:["turret","guardActuator"]}));
+  ok(!f.ids().includes("switchOverdrive"));
+  ok(!f.ids().includes("scanRadar"));
+  ok(!f.ids().includes("switchAntiTheft"));
+  await special(f,"moveCargoDoor")();
+  deepEqual(f.calls[0][2],{itemId:"cargoDoor",person:"d",open:true,phase,tokenUuid:source});
+  await special(f,"deployEquipmentLink")();
+  equal(f.calls.at(-1)[2].raised,true);
+  stopped(f);
+  await special(f,"switchOverdrive")();
+  equal(f.calls.at(-1)[2].on,true);
+  const old=special(f,"deployTurret");
+  f.input.items.find(i=>i.id==="turret").system.turretRaised=true;
+  equal((await old()).ok,false);
+});
+
+test("weapon forms retain selected map coordinates, visible target and current crew",async()=>{
+  const f=stopped(equipped(fitting("grenadeLauncher",{ammunition:{value:2}},"weapon"),fitting("searchlight"),fitting("computerGunner")));
+  f.input.targetSnapshot.pose={x:4.5,y:9};
+  f.input.nightCombat=true;
+  await special(f,"fireGrenadeLauncher")();
+  deepEqual(f.calls[0][2],{person:"d",itemId:"grenadeLauncher",x:4.5,y:9,modifier:0,salvo:1,delay:1,phase,tokenUuid:source});
+  const illuminate=special(f,"operateSearchlight");
+  f.input.targetSnapshot=null;
+  equal((await illuminate()).ok,false);
+  ok(!f.ids().includes("operateSearchlight"));
+  await special(f,"orderComputerGunner")();
+  equal(f.calls.at(-1)[2].stop,true);
+});
+
+test("GM options honor the resolved edition, reject repeated checkpoints and keep blocked drafts",async()=>{
+  const f=fixture({user:gm,hasActiveGM:true,status:"blocked",raceLines:[{value:"a"},{value:"b"}]});
+  equal((await special(f,"startRace",{"checkpoint.0":"b","checkpoint.1":"b"})()).ok,false);
+  equal((await special(f,"setFiringWeather",{weather:"fog"})()).ok,false);
+  f.input.ruleset="deluxe-1985";
+  const key=buildTacticalBarContext(f.input).specialized.find(r=>r.id==="setFiringWeather").key;
+  f.ui.specialDraft={key,values:new Map([["weather","fog"]])};
+  await special(f,"setFiringWeather",{weather:"fog"})();
+  equal(f.calls.at(-1)?.[2].weather,"fog");
+  equal(f.ui.specialDraft?.key,key);
+});
+
+test("GM record utilities use offered units, people and transfer IDs only",async()=>{
+  const departure={uuid:"Actor.v",name:"Car",items:[fitting("crewSeal")],reserveAirUsed:5,tires:[{wheelLost:true}],
+    units:[{id:"u",name:"Cold",people:[{value:"d",label:"Sam"}]},{id:"full",name:"Storage",body:"Pat"}],
+    plant:{feeds:false},transfers:[{inventoryId:"part",name:"Part"}]};
+  const f=fixture({user:gm,hasActiveGM:true,state:{active:false},actor:null,actingToken:null,departure});
+  equal((await special(f,"freezeBody",{person:"other"})()).ok,false);
+  for(const id of ["freezeBody","thawBody","feedElectronics","clearStuckTransfer","wheel","crewAir"])await special(f,id)();
+  deepEqual(f.calls.map(c=>c[2]),[{itemId:"u",person:"d"},{itemId:"full"},{on:true},{target:"stock:part"},
+    {tire:0,present:true},{operation:"refill"}]);
+});
+
+test("scenario settings and race corrections are bound to offered standings",async()=>{
+  const f=fixture({user:gm,hasActiveGM:true,correction:{vehicles:[{value:"car"}],standings:[{value:"finished"}]}});
+  f.input.state.race={laps:1};
+  await special(f,"conditions",{surface:"gravel",bank:"left",weather:"dry"})();
+  deepEqual(f.calls[0][2],{surface:"gravel",bank:"left",weather:"dry",phase,tokenUuid:source});
+  await special(f,"correctRace")();
+  deepEqual(f.calls[1],["correctRace","",{vehicle:"car",standing:"finished",phase}]);
+  await special(f,"endRace")();
+  deepEqual(f.calls[2],["endRace","",{phase}]);
+});
+
+test("spin and skid choices follow the saved forced maneuver",async()=>{
+  const f=equipped();
+  f.car.system.turnState.crash={kind:"spin",started:true};
+  f.input.forcedState={kind:"crash",active:true};
+  await special(f,"recoverSpin")();
+  equal(f.calls[0][0],"recoverSpin");
+  delete f.car.system.turnState.crash;
+  f.car.system.turnState.special={kind:"tStop",fromSpin:true};
+  f.input.forcedState.kind="special";
+  await special(f,"turnIntoSkid")();
+  deepEqual(f.calls.at(-1),["move","Actor.v",{kind:"turnIntoSkid",distance:1,tokenUuid:source,phase}]);
+  await f.click("barCommitMove");
+  equal(f.calls.at(-1)[0],"continueSpecial");
+});
+
+test("water and air controls are restricted to the current vehicle and GM",async()=>{
+  const f=stopped(equipped(fitting("crewSeal"),fitting("hazardDetector"),fitting("torpedo",{ammunition:{value:1},naval:{type:"standard"}},"weapon")));
+  f.input.state.navalRounds=[{id:"own",source:f.car.uuid,name:"Wire",wireGuided:true},{id:"other",source:"Actor.b"}];
+  ok(!f.ids().includes("navalContact"));
+  ok(!f.ids().includes("crewAir"));
+  await special(f,"fireNaval",{bearing:90})();
+  deepEqual(f.calls.at(-1)[2],{itemId:"torpedo",person:"d",bearing:90,resetDepth:false,tokenUuid:source,phase});
+  f.input.user=gm;
+  equal(f.rows().filter(r=>r.id==="navalContact").length,3);
+  await special(f,"navalContact",{depth:0.25})();
+  deepEqual(f.calls.at(-1)[2],{id:"own",depth:0.25,tokenUuid:source,phase});
+  await special(f,"crewAir",{hazard:"gas",minutes:2})();
+  equal(f.calls.at(-1)[2].operation,"exposure");
+  await special(f,"detectHazard",{hazard:"gas",distance:1,linked:true})();
+  equal(f.calls.at(-1)[2].linked,true);
+});

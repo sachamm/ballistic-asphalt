@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {specializedRequest,specializedRows} from "./tactical-bar-specialized.mjs";
+import {specializedRequest} from "./tactical-bar-specialized.mjs";
 import {phaseKey,requestAction,requestBoundaryCollision,requestGmQueryReport,usesGmQuery} from "../services/gameplay.mjs";
 import {validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {actionReportView} from "./action-feedback.mjs";
@@ -9,7 +9,7 @@ import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset} from "../rules/ruleset.m
 import {doorSquare} from "../rules/boarding.mjs";
 import {aimPayload,oppositeDirections,rammerContact} from "./tactical-bar-inputs.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
-import {straightDistance} from "./tactical-bar-vm.mjs";
+import {straightDistance,buildTacticalBarContext} from "./tactical-bar-vm.mjs";
 import {
   CommandGate,KeyboardPointPicker,OverrideLedger,SalvoComposer,BLANK_ZERO_FIELDS,COMMAND_GATE_TIMEOUT_MS,
   isPhaseEndBlockingAction,remoteReceiverControlRefusal,serializeCollisionOverridePayload,
@@ -800,10 +800,10 @@ export function createTacticalBarDispatch(overrides={}) {
       bindReports(args,registries);
       reconcile(ui,input,deps);
       if(action==="barSpecialized") {
-        const request=specializedRequest(specializedRows({...input,commandGate:ui.commandGate}),target);
+        const request=specializedRequest(buildTacticalBarContext({...input,commandGate:ui.commandGate}).specialized,target);
         check(request,"Check the selected counter, phase and action fields.");
         const result=await send(args,request);
-        if(ui.specialDraft?.key===target.dataset.specialKey)delete ui.specialDraft;
+        if(ui.specialDraft?.key===target.dataset.specialKey&&!["failed","blocked","unsupported","unconfirmed"].includes(result?.entry?.status))delete ui.specialDraft;
         reconcile(ui,input,deps);
         return {ok:true,...result};
       }
