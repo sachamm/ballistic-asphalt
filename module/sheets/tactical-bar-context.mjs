@@ -419,7 +419,7 @@ export function createTacticalBarInput(deps={}) {
       collision:null,pendingPush:null,now:Date.now(),actor:null,actingToken:null,targetSnapshot:null,participants:[],actors:[],items:[],crewActors:[],candidates:[]};
     if(!state.active) {
       const selected=user.isGM?only(map.controlled):null;
-      const vehicle=selected&&map.tokens.includes(selected)&&selected.actor.type==="vehicle"?selected.actor:null;
+      const vehicle=selected&&map.tokens.includes(selected)&&selected.actor?.type==="vehicle"?selected.actor:null;
       const system=vehicle?.system;
       const departure=vehicle&&{
         uuid:vehicle.uuid,name:vehicle.name,mass:system.tripMass?.mass??system.weight,

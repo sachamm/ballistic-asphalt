@@ -106,7 +106,7 @@ function renderBar(context) {
 		partials.set(name,body);
 		return "";
 	});
-	const expand=text=>text.replace(/{{> (\w+)}}/g,(_,name)=>expand(partials.get(name)));
+	const expand=text=>text.replace(/{{> (\w+)}}/g,(_,name)=>{ok(partials.has(name),"Unknown partial "+name);return expand(partials.get(name));});
 	const template=expand(source);
 	const tokens=template.replace(/\{\{!--[\s\S]*?--\}\}/g,"").split(/(\{\{[^}]+\}\})/);
 	const root=[],stack=[];
@@ -1042,4 +1042,14 @@ test("the counter list stays while a vehicle without a counter is one of the cho
 	const none=bar({...base,actor:null,actingChoices:[drawn("v1"),drawn("v2")]}).row1.counterPicker;
 	equal(none.show,true);equal(none.chosen,false);ok(none.options.every(row=>!row.selected));
 	match(HBS,/\{\{#if selected\}\} selected\{\{\/if\}\}/);
+});
+
+test("GM tools render in the active tray and controlled vehicle launcher only",()=>{
+	const departure={uuid:"Actor.v",name:"Car",items:[],units:[],transfers:[],canWeigh:true};
+	const inactive={state:{active:false},user:gm,hasActiveGM:true,scene:{id:"s"},departure};
+	match(renderBar(bar(inactive)),/Record departure mass/);
+	doesNotMatch(renderBar(bar({...inactive,user:player})),/Record departure mass/);
+	const active={...inactive,state:{id:"e",active:true,phase:1,turn:1,participants:[]},trayOpen:true,activeTraySection:"gm-queue"};
+	match(renderBar(bar(active)),/Apply firing weather/);
+	doesNotMatch(renderBar(bar(active)),/Record departure mass/);
 });

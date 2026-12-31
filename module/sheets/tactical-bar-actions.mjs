@@ -803,6 +803,7 @@ export function createTacticalBarDispatch(overrides={}) {
         const request=specializedRequest(specializedRows({...input,commandGate:ui.commandGate}),target);
         check(request,"Check the selected counter, phase and action fields.");
         const result=await send(args,request);
+        if(ui.specialDraft?.key===target.dataset.specialKey)delete ui.specialDraft;
         reconcile(ui,input,deps);
         return {ok:true,...result};
       }

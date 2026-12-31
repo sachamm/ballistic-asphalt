@@ -213,8 +213,8 @@ body.ba-bar-docked [data-ba-dock-panel][hidden] { display: none; }
 .ballistic-asphalt .ba-drawer-slot[hidden] { display: none; }
 body.ba-bar-docked [data-ba-dock-bar].is-collapsed { border: 0; padding: 0; height: 2.75rem; }
 
-.ba-specialized { min-width: 0; max-height: 38vh; overflow: auto; }
-.ba-specialized summary { cursor: pointer; padding: .35rem; }
-.ba-special-row { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem; padding: .4rem; }
-.ba-special-row .ba-tray-field { flex: 1 1 8rem; min-width: 0; }
-.ba-special-row :is(input,select) { max-width: 100%; }
+.ballistic-asphalt .ba-specialized { min-width: 0; max-width: 100%; }
+.ballistic-asphalt .ba-specialized summary { cursor: pointer; padding: .35rem; }
+.ballistic-asphalt .ba-special-row { display: flex; flex-wrap: wrap; align-items: end; gap: .4rem; padding: .4rem; }
+.ballistic-asphalt .ba-special-row .ba-tray-field { flex: 1 1 8rem; min-width: 0; }
+.ballistic-asphalt .ba-special-row :is(input,select) { max-width: 100%; scroll-margin-block: 8px; }

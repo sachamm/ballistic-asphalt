@@ -109,7 +109,7 @@ export function createTacticalBarClass(Base) {
       const arcWeaponId = this.ui.arcWeaponId;
       let live = await this.getInput({ui: this.ui, app: this});
       const scope = JSON.stringify([live.user?.id, live.user?.isGM, live.state?.active, live.state?.id,
-        live.actor?.uuid, live.actingToken?.uuid]);
+        live.actor?.uuid, live.actingToken?.uuid, live.departure?.uuid]);
       if (this._actorScope && this._actorScope !== scope) {
         // A changed counter must not inherit the previous counter's aim or drafts.
         this._resetDrafts();
@@ -172,6 +172,18 @@ export function createTacticalBarClass(Base) {
       const base = await super._prepareContext(options);
       const {input, context} = await this._snapshot();
       this._input = input;
+      const draft = this.ui.specialDraft;
+      const row = draft && context.specialized.find(r => r.key === draft.key);
+      if (!row) delete this.ui.specialDraft;
+      else for (const field of row.fields) {
+        if (!draft.values.has(field.key)) continue;
+        const value = draft.values.get(field.key);
+        if (field.options) {
+          if (field.options.some(o => String(o.value) === value)) {
+            for (const option of field.options) option.selected = String(option.value) === value;
+          }
+        } else field.value = value;
+      }
       // Providers can mutate the state object without replacing its reference.
       this._renderedEncounterId = input.state?.id;
       // A side view put away stays away only while the same things call for it; the next jump is a new one.
@@ -273,6 +285,12 @@ export function createTacticalBarClass(Base) {
       };
       bind("click", pointer);
       bind("auxclick", pointer);
+      bind("input", event => {
+        const {specialField, specialOwner} = event.target.dataset;
+        if (!specialField) return;
+        if (this.ui.specialDraft?.key !== specialOwner) this.ui.specialDraft = {key: specialOwner, values: new Map()};
+        this.ui.specialDraft.values.set(specialField, event.target.type === "checkbox" ? event.target.checked : event.target.value);
+      });
       bind("change", event => {
         const target = event.target;
         if (!enabled(target) || !target.matches("input, select, textarea")) return;
@@ -338,7 +356,7 @@ export function createTacticalBarClass(Base) {
     _resetDrafts() {
       this._dropFiringArc();
       for (const key of ["speedDraft", "moveDraft", "launcher", "checklistOpen", "salvo", "collision", "pointPicker", "activeTraySection",
-        "exactOpen", "gateAction", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "invalidFields", "fieldErrors"]) delete this.ui[key];
+        "exactOpen", "specialDraft", "gateAction", "preview", "fireDraft", "grenadeDraft", "paceDraft", "exitDraft", "rammerConfirmed", "invalidFields", "fieldErrors"]) delete this.ui[key];
       this.ui.salvoComposer = new SalvoComposer();
       this.ui.overrideLedger = new OverrideLedger();
     }

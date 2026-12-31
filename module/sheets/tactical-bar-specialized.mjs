@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {SURFACES,WEATHER,BANKS} from "../rules/conditions.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {FIRING_WEATHER} from "../rules/shot-conditions.mjs";
 import {MAX_CHECKPOINTS} from "../rules/race-laps.mjs";
 import {SENSORS,workingSensors} from "../rules/vehicle-sensors.mjs";
@@ -29,19 +30,20 @@ function records({departure:d},add) {
 function scenario({state:s,actor,raceLines=[],correction},add) {
   add("setNightCombat",s.nightCombat?"End night combat":"Start night combat",{enabled:!s.nightCombat});
   add("setBuildingScenario",s.buildingScenario?"Disable building scenario":"Enable building scenario",{enabled:!s.buildingScenario});
-  add("setFiringWeather","Apply firing weather",{},[select("weather","Visibility",FIRING_WEATHER,s.firingWeather??"clear")]);
+  const weather=isDeluxeRuleset(s.rules?.ruleset)?{...FIRING_WEATHER,heavyRain:"Heavy rain (-3)",fog:"Fog (-3)"}:FIRING_WEATHER;
+  add("setFiringWeather","Apply firing weather",{},[select("weather","Visibility",weather,s.firingWeather??"clear")]);
   if(actor?.type==="vehicle") {
     const c=actor.system.conditions??{};
     add("conditions","Set road conditions for "+actor.name,{},[select("surface","Surface",SURFACES,c.surface),
       select("weather","Weather",WEATHER,c.weather),select("bank","Bank",BANKS,c.bank)],actor.uuid);
   }
   if(s.race) {
-    if(correction?.vehicles.length)add("correctRace","Correct laps",{},[select("vehicle","Entrant",correction.vehicles),select("standing","Standing",correction.standings)]);
+    if(correction?.vehicles?.length)add("correctRace","Correct laps",{},[select("vehicle","Entrant",correction.vehicles),select("standing","Standing",correction.standings)]);
     add("endRace","End race");
   } else if(raceLines.length) {
     add("startRace","Start race",{},[select("regionId","Finish line",raceLines),number("laps","Laps",1,1),
       number("heading","Heading (degrees)",0),checkbox("tieBreak","Break ties"),
-      ...Array.from({length:Math.min(MAX_CHECKPOINTS,raceLines.length-1)},(_,i)=>
+      ...Array.from({length:raceLines.length>1?MAX_CHECKPOINTS:0},(_,i)=>
         select("checkpoint."+i,"Checkpoint "+(i+1),[{value:"",label:"None"},...raceLines]))]);
   }
 }
@@ -86,5 +88,6 @@ export function specializedRequest(rows,target) {
       if(value)(payload.sensors??=[]).push(field.key.slice(7));
     } else payload[field.key]=value;
   }
+  if(payload.checkpoints?.some((id,i,list)=>id===payload.regionId||id===list[i-1]))return null;
   return {command,actorUuid,payload};
 }
