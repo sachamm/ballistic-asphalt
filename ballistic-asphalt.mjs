@@ -24,6 +24,7 @@ import {workshopCoordinator} from "./module/sheets/workshop-coordinator.mjs";
 import {isRulesetConfigured} from "./module/services/ruleset.mjs";
 import {SAMPLES_SEEDED_SETTING,registerSampleWorldSettings,runSampleLibraryMenu,seedWorldSamples} from "./module/services/world-samples.mjs";
 import {applyDefaultSceneGrid,registerQuarterInchGridStyle} from "./module/services/quarter-inch-grid.mjs";
+import {registerQuarterInchMovement} from "./module/services/quarter-inch-movement.mjs";
 
 export const SYSTEM_ID = "ballistic-asphalt";
 let tacticalBar;
@@ -37,6 +38,7 @@ Hooks.once("init", () => {
   registerSampleWorldSettings();
   registerCanvasGizmoSetting();
   registerQuarterInchGridStyle();
+  registerQuarterInchMovement(SYSTEM_ID);
   tacticalBar=registerTacticalBar();
   // Before any window registers its own hooks, so a window that redraws on a change reads a fresh index (#965).
   registerDriverIndexHooks();
