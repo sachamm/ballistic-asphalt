@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {specializedRows} from "./tactical-bar-specialized.mjs";
 // Pure zero-Foundry view-model builder for the Tactical Bar, inactive GM Encounter Launcher,
 // contextual Action Tray, docked panel/drawer slot, and space-recovery controls
 // (UI/UX Workbench Spec v10.1 §§2.1-2.5, 3.1-3.4, 4.2, 7.2; #888).
@@ -774,6 +775,7 @@ export function buildTacticalBarContext(input={}) {
 
   return {
     ruleset:ruleset?rulesetBadge(ruleset):null,
+    specialized:specializedRows(input),
     sheetId,hidden:!visible,active,isInactive:!active,isGM,mode:scope.mode,modePriorityLevel:scope.priorityLevel,modePriorityOrder:MODE_PRIORITY_ORDER,
     globalStatusNotice:scope.globalStatusNotice,hasGlobalStatusNotice:Boolean(scope.globalStatusNotice),
     cancelIncompatiblePreviews:Boolean(scope.cancelIncompatiblePreviews),cancelIncompatibleOverrides:Boolean(scope.cancelIncompatibleOverrides),

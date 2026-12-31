@@ -795,3 +795,54 @@ test("a running speed that cannot be read stops the pace command, and a grenade 
   await f.click("barGrenadeAtTarget");
   deepEqual(f.ui.grenadeDraft,{x:4.12,y:7});
 });
+
+function special(f,id,values={}) {
+  const row=buildTacticalBarContext({...f.input,...f.ui}).specialized.find(r=>r.id===id);
+  ok(row,id);
+  const controls=new Map(row.fields.map(field=>[field.key,{
+    value:String(values[field.key]??field.value??field.options?.[0].value??""),checked:Boolean(values[field.key])
+  }]));
+  return ()=>f.click("barSpecialized",{specialKey:row.key},{closest:()=>({
+    querySelector:selector=>controls.get(selector.split('"')[1])
+  })});
+}
+
+test("GM race setup uses only current regions and the current phase",async()=>{
+  const f=fixture({user:gm,hasActiveGM:true,raceLines:[{value:"a"},{value:"b"}]});
+  equal((await special(f,"startRace",{regionId:"removed"})()).ok,false);
+  await special(f,"startRace",{laps:3,"checkpoint.0":"b"})();
+  deepEqual(f.calls,[["startRace","",{regionId:"a",laps:3,heading:0,tieBreak:false,checkpoints:["b"],phase}]]);
+  const old=special(f,"setNightCombat");
+  f.input.state.phase++;
+  equal((await old()).ok,false);
+  f.input.state.phase--;
+  f.input.user={...gm,isGM:false};
+  equal((await old()).ok,false);
+  equal(f.calls.length,1);
+});
+
+test("GM vehicle records stay outside encounters and follow the controlled vehicle",async()=>{
+  const departure={uuid:"Actor.v",name:"Car",items:[],units:[],transfers:[],canWeigh:true,canTravel:true};
+  const f=fixture({user:gm,hasActiveGM:true,state:{active:false},actor:null,actingToken:null,departure});
+  equal((await special(f,"recordTripMass",{mass:""})()).ok,false);
+  await special(f,"recordTripMass",{mass:3000})();
+  await special(f,"recordTrip",{miles:12,speed:40})();
+  deepEqual(f.calls,[["recordTripMass","Actor.v",{mass:3000}],["service","Actor.v",{operation:"trip",miles:12,speed:40}]]);
+  const old=special(f,"recordTripMass",{mass:3200});
+  departure.uuid="Actor.b";
+  equal((await old()).ok,false);
+});
+
+test("GM tools respect recovery, active GM and pending requests",async()=>{
+  const f=fixture({user:gm,hasActiveGM:true,status:"pending"});
+  const submit=special(f,"setBuildingScenario");
+  f.input.phaseDebrisStatusValue="fireStarted";
+  equal((await submit()).ok,false);
+  f.input.phaseDebrisStatusValue="fresh";
+  f.input.hasActiveGM=false;
+  equal((await submit()).ok,false);
+  f.input.hasActiveGM=true;
+  await submit();
+  await submit();
+  equal(f.calls.length,1);
+});
