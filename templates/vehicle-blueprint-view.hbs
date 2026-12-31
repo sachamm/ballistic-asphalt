@@ -22,7 +22,7 @@
       <summary data-keyboard-focus="true">{{localize 'BA.Blueprint.Config.heading'}}</summary>
       <p>{{localize 'BA.Blueprint.Config.note'}}</p>
       {{#each configuration}}
-        <details data-config-row="{{key}}"{{#if open}} open{{/if}}>
+        <details data-config-row="{{key}}" data-version="{{../configVersion}}"{{#if open}} open{{/if}}>
           <summary data-keyboard-focus="true">{{title}}</summary>
           <fieldset class="ba-blueprint__actions"{{#if ../busy}} disabled{{/if}}>
             <legend>{{title}}</legend>
@@ -35,7 +35,7 @@
                 <label>{{label}}
                   {{#if select}}<select class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
                   {{else if flag}}<input class="ba-field" type="checkbox" data-keyboard-focus="true" data-config-field="{{key}}"{{#if checked}} checked{{/if}}>
-                  {{else if number}}<input type="number" required min="0" step="any" class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}" value="{{value}}">
+                  {{else if number}}<input type="number" required min="{{min}}" step="{{step}}" class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}" value="{{value}}">
                   {{else}}<input type="text" required class="ba-field" data-keyboard-focus="true" data-config-field="{{key}}">
                   {{/if}}
                 </label>

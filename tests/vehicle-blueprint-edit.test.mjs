@@ -429,7 +429,7 @@ for(const answer of ["Stay","Discard","SaveClose","revoked","read-only"])test("d
 });
 
 function configure(row,values){
-  const root={dataset:{configRow:row.key},querySelectorAll:()=>Object.entries(values).map(([key,value])=>({
+  const root={dataset:{configRow:row.key,version:view().configVersion},querySelectorAll:()=>Object.entries(values).map(([key,value])=>({
     dataset:{configField:key},value:String(value),checked:value===true,valueAsNumber:Number(value)
   }))};
   return VehicleBlueprintSheet.DEFAULT_OPTIONS.actions.configureVehicle.call(app,{}, {closest:()=>root});
@@ -484,6 +484,14 @@ test("a draft or permission change during command redraw prevents dispatch",asyn
   editable=false;await running;
   assert.equal(requests.length,0);
   assert.match(app.element.alert.textContent,/permissions/);
+});
+
+test("a vehicle changed since the setup panel rendered needs a fresh review",async()=>{
+  const row=view().configuration.find(r=>r.action==="crew");
+  actor.system.design.budget=123;
+  await configure(row,{person:actor.system.crew[0].actorId,role:"driver"});
+  assert.equal(requests.length,0);
+  assert.match(app.element.alert.textContent,/changed/);
 });
 
 test("only installed items offer setup, with saved checkboxes and a named keyboard action",async()=>{

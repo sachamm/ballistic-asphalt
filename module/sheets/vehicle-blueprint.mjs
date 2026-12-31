@@ -132,7 +132,10 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       busy:this._busy,status:this._status,failed:this._failed});
     if(this.isEditable&&workshopCoordinator.buildRecovery(actor.uuid))view.editLabel=t(B+"Resume");
     else if(access.allowed&&this.isEditable)view.editLabel=t(B+(this._return?"Return":"Edit"));
-    if(this._canConfigure())view.configuration=this._configuration(vm.totals.spaces);
+    if(this._canConfigure()){
+      view.configuration=this._configuration(constructionResult?.spaces);
+      view.configVersion=actorVersion(actor);
+    }
     return view;
   }
   _canConfigure(){
@@ -142,17 +145,23 @@ export class VehicleBlueprintSheet extends SheetLifecycleMixin(HandlebarsApplica
       !burnedWreckRefusal(actor.system,"refit");
   }
   _configuration(spaces){
-    return configurationRows({actor:this.document,actors:game.actors.contents,user:game.user,
-      publications:worldPublications(),ruleset:worldRuleset(),spaces,t});
+    try{
+      return configurationRows({actor:this.document,actors:game.actors.contents,user:game.user,
+        publications:worldPublications(),ruleset:worldRuleset(),spaces,t});
+    }catch(error){
+      console.warn("Ballistic Asphalt | Vehicle setup unavailable",error);
+      return [];
+    }
   }
   _configureVehicle(target){
     if(this._busy||!this._canConfigure())return;
     const root=target.closest("[data-config-row]"),key=root?.dataset.configRow;
     const version=actorVersion(this.document);
+    if(root?.dataset.version!==version)return this._alert(t(L+"Config.changed"));
     let spaces;
     try{spaces=designFor(this.document).spaces;}catch{/* Other configuration can repair a broken design. */}
     const row=this._configuration(spaces).find(r=>r.key===key);
-    if(!row)return;
+    if(!row)return this._alert(t(L+"Config.changed"));
     let payload;
     try{payload=readConfiguration(row,root,t);}
     catch(error){this._alert(error.message);return;}

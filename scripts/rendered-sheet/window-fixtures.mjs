@@ -221,7 +221,7 @@ const blueprint=({name,design={},selected=null,gm=true,active=false,clear=false,
     view.configOpen=true;
     view.configuration=[{key:"synthetic",title:"Configure "+LONG_NAME,open:true,fields:[
       {key:"members",many:true,label:"Connected items",options},{key:"weaponId",select:true,label:"Weapon",options},
-      {key:"raised",flag:true,label:"Raised"},{key:"armor",number:true,label:"Armor",value:1}]}];
+      {key:"raised",flag:true,label:"Raised"},{key:"armor",number:true,label:"Armor",value:1,min:0,step:1}]}];
   }
   return plainJson({view});
 };

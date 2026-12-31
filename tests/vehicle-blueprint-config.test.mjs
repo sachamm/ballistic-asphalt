@@ -45,7 +45,11 @@ test("stock, combustion, craft, carrier and airfoil jobs use initial-build route
   const list=rows(),get=action=>list.find(r=>r.action===action);
   for(const action of ["fuelTank","beamBattery","boostBottle","configureCarrier"])assert.ok(get(action),action);
   assert.deepEqual(get("configureCarrier").payload({size:"4",front:3}),{size:4,armor:{front:3}});
-  assert.deepEqual(get("addGrenadeBox").payload({rounds:"6 smoke, 6 paint"}),{paid:false,rounds:["6 smoke","6 paint"]});
+  const read=(action,values)=>readConfiguration(get(action),{querySelectorAll:()=>Object.entries(values)
+    .map(([configField,value])=>({dataset:{configField},value,valueAsNumber:Number(value)}))},t);
+  assert.deepEqual(read("addGrenadeBox",{rounds:"6 smoke, 6 paint"}),{paid:false,rounds:["6 smoke","6 paint"]});
+  for(const gallons of [-1,0,0.5,NaN,Infinity])assert.throws(()=>read("fuelTank",{tank:"light",gallons}),/options/);
+  assert.deepEqual(read("fuelTank",{tank:"light",gallons:4}),{tank:"light",gallons:4});
   assert.ok(!rows({plant:"car3"}).some(r=>r.action==="fuelTank"));
   assert.ok(!rows({initialized:true,items:[gun]}).some(r=>["refitGear","stockDesign","addGrenadeBox","fuelTank","configurePintle"].includes(r.action)));
   const foils=rows({body:"cabOverEngine"}).find(r=>r.key.endsWith("-configureAirfoils"));

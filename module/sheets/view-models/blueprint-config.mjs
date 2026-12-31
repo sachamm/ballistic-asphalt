@@ -30,7 +30,7 @@ const option=({id,name})=>({value:id,label:name});
 const choices=rows=>rows.map(option);
 const select=(key,options,value="",label)=>({key,label,select:true,options:options.map(o=>({...o,selected:o.value===value}))});
 const flag=(key,checked=false)=>({key,checked,flag:true});
-const number=(key,value=0,label)=>({key,number:true,value,label});
+const number=(key,value=0,label)=>({key,number:true,value,label,min:key==="gallons"?1:0,step:["range","depth"].includes(key)?"any":1});
 const members=(items,ids=[])=>({key:"members",many:true,options:items.map(item=>({...option(item),selected:ids.includes(item.id)}))});
 
 // A row owns its route and any fixed arguments. Never take an action, job or payload key from the markup.
@@ -61,7 +61,7 @@ export function configurationRows({actor,actors,user,publications,ruleset,spaces
   else if(initialized&&has("guidanceReceiver")&&!crew.length){
     const pairs=actors.filter(a=>a!==actor&&a.type==="vehicle"&&a.testUserPermission?.(user,"OWNER")&&a.system.initialized&&
       a.items.contents.some(i=>i.system.kind==="guidanceSender"&&i.system.location!=="cargo"))
-      .flatMap(a=>a.system.crew.filter(c=>["driver","gunner"].includes(c.role)&&person(c.actorId)?.name)
+      .flatMap(a=>(a.system.crew??[]).filter(c=>["driver","gunner"].includes(c.role)&&person(c.actorId)?.name)
         .map(c=>({value:a.id+"/"+c.actorId,label:a.name+" · "+person(c.actorId).name})));
     add("pairGuidance",[select("operator",pairs)],null,{},"pairGuidance",({operator})=>{
       const [senderId,operatorId]=operator.split("/");return {senderId,operatorId};
@@ -162,10 +162,10 @@ export function configurationRows({actor,actors,user,publications,ruleset,spaces
       if(craft.edit){
         if(!["dinghy","rowboat"].includes(body))fit("keel");
         if(!craft.silencer)fit("silencer");
-        fit("charge",[select("size",named(["small","large"])),number("depth"),flag("proximity"),flag("floating")]);
+        fit("charge",[select("size",named(["small","large"])),number("depth",1),flag("proximity"),flag("floating")]);
       }
       if(craft.navalEdit)fit("tune",[select("itemId",choices(craft.tunable))]);
-      if(craft.edit||craft.navalEdit)fit("torpedo",[select("type",named(Object.keys(TORPEDO_TYPES))),
+      if(craft.navalEdit)fit("torpedo",[select("type",named(Object.keys(TORPEDO_TYPES))),
         select("laserId",optional(choices(craft.lasers))),flag("highVelocity"),flag("homing"),flag("wireGuided"),flag("proximity"),
         ...(craft.navalEdit?[flag("armorPiercing"),flag("compendium",!craft.edit)]:[])]);
     }
@@ -186,7 +186,8 @@ export function readConfiguration(row,root,t){
     }
     if(!input||input.validity?.valid===false)invalid();
     if(field.select&&!field.options.some(o=>o.value===input.value))invalid();
-    if(field.number&&(!Number.isFinite(input.valueAsNumber)||input.valueAsNumber<0))invalid();
+    if(field.number&&(!Number.isFinite(input.valueAsNumber)||input.valueAsNumber<field.min||
+      field.step===1&&!Number.isSafeInteger(input.valueAsNumber)||field.key==="depth"&&!input.valueAsNumber))invalid();
     if(field.key==="replace"&&!input.checked)invalid();
     data[field.key]=field.flag?input.checked:field.number?input.valueAsNumber:input.value;
   }
