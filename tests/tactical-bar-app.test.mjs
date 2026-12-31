@@ -832,3 +832,20 @@ test("the side view is put away from its own button and comes back when the grou
   await app.refresh();
   assert.equal(app.context.tray.elevation.dismissed,false);
 });
+
+test("switching departure vehicles discards only the vehicle form", async t => {
+  const {app,live} = fixture(t);
+  Object.assign(live, {state:{active:false}, actor:null, actingToken:null, hasActiveGM:true,
+    user:{id:"gm",isGM:true}, departure:{name:"Car",uuid:"Actor.a",canWeigh:true,units:[],transfers:[]}});
+  const first = await app._prepareContext({});
+  const key = first.specialized.find(row => row.id === "recordTripMass").key;
+  app.ui.specialDraft = {key,values:new Map([["mass","3500"]])};
+  app.ui.launcher = {checklistExpanded:true};
+  app.ui.exactOpen = {specialized:true};
+  assert.equal((await app._prepareContext({})).specialized[0].fields[0].value,"3500");
+  live.departure.uuid = "Actor.b";
+  await app._prepareContext({});
+  assert.equal(app.ui.specialDraft,undefined);
+  assert.equal(app.ui.launcher.checklistExpanded,true);
+  assert.equal(app.ui.exactOpen.specialized,true);
+});

@@ -33,7 +33,7 @@ function scenario({state:s,actor,raceLines=[],correction},add) {
   const weather=isDeluxeRuleset(s.rules?.ruleset)?{...FIRING_WEATHER,heavyRain:"Heavy rain (-3)",fog:"Fog (-3)"}:FIRING_WEATHER;
   add("setFiringWeather","Apply firing weather",{},[select("weather","Visibility",weather,s.firingWeather??"clear")]);
   if(actor?.type==="vehicle") {
-    const c=actor.system.conditions??{};
+    const c=actor.system?.conditions??{};
     add("conditions","Set road conditions for "+actor.name,{},[select("surface","Surface",SURFACES,c.surface),
       select("weather","Weather",WEATHER,c.weather),select("bank","Bank",BANKS,c.bank)],actor.uuid);
   }
@@ -76,7 +76,9 @@ export function specializedRequest(rows,target) {
     let value=control.value;
     if(field.checkbox)value=control.checked;
     else if(field.options) {
-      if(!field.options.some(o=>String(o.value)===value))return null;
+      const selected=field.options.find(o=>String(o.value)===value);
+      if(!selected)return null;
+      value=selected.value;
     } else {
       if(!value.trim()||!Number.isFinite(Number(value))||Number(value)<Number(field.min)||
         (field.step===1&&!Number.isSafeInteger(Number(value))))return null;

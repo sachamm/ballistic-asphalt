@@ -109,7 +109,7 @@ export function createTacticalBarClass(Base) {
       const arcWeaponId = this.ui.arcWeaponId;
       let live = await this.getInput({ui: this.ui, app: this});
       const scope = JSON.stringify([live.user?.id, live.user?.isGM, live.state?.active, live.state?.id,
-        live.actor?.uuid, live.actingToken?.uuid, live.departure?.uuid]);
+        live.actor?.uuid, live.actingToken?.uuid]);
       if (this._actorScope && this._actorScope !== scope) {
         // A changed counter must not inherit the previous counter's aim or drafts.
         this._resetDrafts();
