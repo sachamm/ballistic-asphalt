@@ -144,9 +144,13 @@ test("review cancels verbatim or commits together, each step redraws the same dr
   const draft=app._draft,old=draft.changes;
   await change("body","pickup");
   assert.equal(view().review.groups.length,4);
+  const labels=view().review.groups.flatMap(group=>group.entries);
+  assert.ok(labels.some(label=>label.includes("Front")));
+  assert.ok(labels.every(label=>!label.includes("armor.")));
   assert.deepEqual(draft.changes,old);
   await act("cancelBody");assert.deepEqual(draft.changes,old);
   await change("body","pickup");await act("acceptBody");await settle();
+  assert.equal(app.element.focused,app.id+"-heading");
   assert.equal(draft.system.design.body,"pickup");
   for(let step=2;step<=6;step++){
     await act("builderStep",{step});assert.equal(view().step,step);assert.equal(app._draft,draft);
@@ -157,6 +161,15 @@ test("review cancels verbatim or commits together, each step redraws the same dr
   act("undoBuild");assert.equal(draft.system.armor.front.max,20);
   answers.push("Discard");await act("discardBuild");assert.equal(page(),"view");
   assert.equal(coordinator.hasDraft(actor.uuid),false);assert.equal(draft.dirty,false);assert.equal(actorVersion(actor),before);
+});
+
+test("correcting an invalid number clears the live alert even at the original value",async()=>{
+  await edit();
+  const budget=app._draft.system.design.budget;
+  await change("budget",1.5);
+  assert.match(app.element.alert.textContent,/whole number/);
+  await change("budget",budget);
+  assert.equal(app.element.alert.textContent,"");
 });
 
 test("crew movement uses interiorOrder and cannot move the rear plant",async()=>{
@@ -413,4 +426,86 @@ for(const answer of ["Stay","Discard","SaveClose","revoked","read-only"])test("d
   assert.equal(requests.length,answer==="SaveClose"?1:0);
   assert.equal(app.rendered,answer==="Stay");assert.equal(app.submits,0);
   assert.equal(coordinator.hasDraft(actor.uuid),answer==="Stay");
+});
+
+function configure(row,values){
+  const root={dataset:{configRow:row.key,version:view().configVersion},querySelectorAll:()=>Object.entries(values).map(([key,value])=>({
+    dataset:{configField:key},value:String(value),checked:value===true,valueAsNumber:Number(value)
+  }))};
+  return VehicleBlueprintSheet.DEFAULT_OPTIONS.actions.configureVehicle.call(app,{}, {closest:()=>root});
+}
+
+test("saved setup uses GM queries for crew and never sends controls from public, locked, encounter or draft pages",async()=>{
+  const row=view().configuration.find(r=>r.action==="crew"),values={person:actor.system.crew[0].actorId,role:"gunner"};
+  await configure(row,values);
+  assert.equal(requests[0].action,"crew");
+  assert.deepEqual(requests[0].payload,values);
+  level=2;await app.render();await settle();
+  assert.equal(page(),"public");
+  assert.equal(view().configuration,undefined);
+  assert.equal(app._publicView().configuration,undefined);
+  await configure(row,values);
+  level=3;editable=false;await app.render();await configure(row,values);
+  assert.equal(view().configuration,undefined);
+  editable=true;
+  const get=game.settings.get;
+  let active=true;
+  game.settings.get=(scope,key)=>key==="encounter"?{...get(scope,key),active}:get(scope,key);
+  await app.render();await configure(row,values);
+  assert.equal(view().configuration,undefined);
+  active=false;await app.render();await edit();await configure(row,values);
+  assert.equal(view().configuration,undefined);
+  assert.equal(requests.length,1);
+});
+
+test("stock replacement requires confirmation and a permitted design, then submits a pending command",async()=>{
+  const messages=[];
+  ChatMessage.create=async data=>{messages.push(data);return data;};
+  const row=view().configuration.find(r=>r.action==="stockDesign");
+  const design=row.fields[0].options[0].value;
+  await configure(row,{design,replace:false});
+  assert.match(app.element.alert.textContent,/confirm/);
+  await configure(row,{design:"absent",replace:true});
+  assert.equal(messages.length,0);
+  await configure(row,{design,replace:true,paid:true});
+  assert.equal(messages.length,1);
+  const {command,status}=messages[0].flags["ballistic-asphalt"];
+  assert.equal(status,"pending");assert.equal(command.action,"stockDesign");
+  assert.deepEqual(command.payload,{design});assert.equal(command.actorUuid,actor.uuid);
+  assert.equal(requests.length,0);
+  actor.system.initialized=true;await app.render();
+  await configure(row,{design,replace:true});
+  assert.equal(messages.length,1);
+});
+
+test("a draft or permission change during command redraw prevents dispatch",async()=>{
+  const row=view().configuration.find(r=>r.action==="crew");
+  const running=configure(row,{person:actor.system.crew[0].actorId,role:"driver"});
+  editable=false;await running;
+  assert.equal(requests.length,0);
+  assert.match(app.element.alert.textContent,/permissions/);
+});
+
+test("a vehicle changed since the setup panel rendered needs a fresh review",async()=>{
+  const row=view().configuration.find(r=>r.action==="crew");
+  actor.system.design.budget=123;
+  await configure(row,{person:actor.system.crew[0].actorId,role:"driver"});
+  assert.equal(requests.length,0);
+  assert.match(app.element.alert.textContent,/changed/);
+});
+
+test("only installed items offer setup, with saved checkboxes and a named keyboard action",async()=>{
+  await actor.createEmbeddedDocuments("Item",["equipment","cargo"].map(location=>({type:"component",name:location,
+    system:{kind:"safetySeat",location,assignedCrew:actor.system.crew[0].actorId,seatHarness:true}})));
+  await app.render();
+  const rows=view().configuration.filter(r=>r.action==="configureSeat");
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].fields[0].options[0].selected,true);
+  assert.equal(rows[0].fields[1].checked,true);
+  const html=readFileSync(new URL("../templates/vehicle-blueprint-view.hbs",import.meta.url),"utf8");
+  assert.match(html,/<summary data-keyboard-focus="true">{{title}}/);
+  assert.match(html,/<legend>{{title}}/);
+  assert.match(html,/data-keyboard-focus="true" data-action="configureVehicle"/);
+  const exterior=readFileSync(new URL("../templates/vehicle-blueprint-public.hbs",import.meta.url),"utf8");
+  assert.doesNotMatch(exterior,/configuration|configureVehicle|data-config/);
 });

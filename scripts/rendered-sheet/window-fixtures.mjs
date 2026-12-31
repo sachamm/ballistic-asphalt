@@ -215,10 +215,18 @@ const vehicle=design=>({name:LONG_NAME,system:{initialized:true,design:{body:"mi
 const plainJson=value=>JSON.parse(JSON.stringify(value));
 const blueprint=({name,design={},selected=null,gm=true,active=false,clear=false,policy="theatre-of-mind",status="",failed=false})=>()=>{
   const record=vehicle(design),vm=buildVehicleSchematicVM({vehicle:record,items:BLUEPRINT_ITEMS});
-  return plainJson({view:blueprintView({t,sheetId:id(name),ruleset:"deluxe-1985",name:LONG_NAME,bodyName:"Synthetic body",vm,items:BLUEPRINT_ITEMS,selected,arc:selected?.kind==="item"?{svg:arcInsetSvg(ARC),text:LONG}:null,fittings:wireframeFittings({vehicle:record,items:BLUEPRINT_ITEMS}),crewName:()=>"Synthetic driver",
+  const view=blueprintView({t,sheetId:id(name),ruleset:"deluxe-1985",name:LONG_NAME,bodyName:"Synthetic body",vm,items:BLUEPRINT_ITEMS,selected,arc:selected?.kind==="item"?{svg:arcInsetSvg(ARC),text:LONG}:null,fittings:wireframeFittings({vehicle:record,items:BLUEPRINT_ITEMS}),crewName:()=>"Synthetic driver",
     access:effectiveWorkshopAccess({policy,initialized:true,encounterActive:active,role:{isGM:gm},ownership:"OWNER"}),workshopOpen:false,gm,encounterActive:active,initialized:true,
     paid:{stock:[STOCK],log:[{operation:"installArmor",success:true,appliedPoints:3,total:9,threshold:7,minutes:60}],mechanics:[{id:"p1",name:"Synthetic mechanic with a long name"}],mechanic:"p1",tools:"basic",refusal:active?"Armor is fitted between encounters.":""},
-    clear:clear?{entry:STOCK}:null,deploy:{refusal:active?"Place counters between encounters.":""},busy:false,status,failed})});
+    clear:clear?{entry:STOCK}:null,deploy:{refusal:active?"Place counters between encounters.":""},busy:false,status,failed});
+  if(!active){
+    const options=[{value:"gun",label:LONG_NAME,selected:true}];
+    view.configOpen=true;
+    view.configuration=[{key:"synthetic",title:"Configure "+LONG_NAME,open:true,fields:[
+      {key:"members",many:true,label:"Connected items",options},{key:"weaponId",select:true,label:"Weapon",options},
+      {key:"raised",flag:true,label:"Raised"},{key:"armor",number:true,label:"Armor",value:1,min:0,step:1}]}];
+  }
+  return plainJson({view});
 };
 const builder=(step,{review=null,width=920,drag=false,...state}={})=>({...BLUEPRINT,width,parts:["vehicle-blueprint-edit.hbs"],context:()=>{
   const record=vehicle({chassis:"standard",suspension:"heavy",plant:"car3",tire:"standard",wheels:4,armorType:"plastic"});
