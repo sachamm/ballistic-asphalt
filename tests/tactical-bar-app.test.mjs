@@ -849,3 +849,17 @@ test("switching departure vehicles discards only the vehicle form", async t => {
   assert.equal(app.ui.launcher.checklistExpanded,true);
   assert.equal(app.ui.exactOpen.specialized,true);
 });
+
+test("editing a specialized checkbox saves a draft without routing a generic field change",async t=>{
+  const {app,calls}=fixture(t);
+  await app.render();
+  const box=app.element.add("input",{"data-special-field":"tieBreak","data-special-owner":"race"});
+  box.type="checkbox";
+  box.checked=true;
+  emit(app.element,box,"input");
+  emit(app.element,box,"change");
+  await settle();
+  assert.equal(app.ui.specialDraft.key,"race");
+  assert.equal(app.ui.specialDraft.values.get("tieBreak"),true);
+  assert.equal(calls.length,0);
+});

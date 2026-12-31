@@ -72,7 +72,7 @@ function encounterTools(vehicle,source,state,user) {
   } catch {
     // An unreadable Region must not block the rest of the bar.
   }
-  tools.catalogJumps=catalogJumpsOn(state);
+  try {tools.catalogJumps=catalogJumpsOn(state);} catch {tools.catalogJumps=false;}
   return tools;
 }
 

@@ -221,6 +221,8 @@ body.ba-bar-docked [data-ba-dock-bar].is-collapsed { border: 0; padding: 0; heig
 
 /* A short tray can show only the control itself at high zoom. */
 @media (max-height: 20rem) {
+  .ballistic-asphalt .ba-tactical-tray:has(.ba-specialized[open]) { scroll-padding-block: 7px; }
+  .ballistic-asphalt .ba-special-row input[type="checkbox"] { scroll-margin-block: 0; }
   .ballistic-asphalt.ba-tactical-bar .ba-specialized :is(input,select,button,summary):focus-visible {
     outline-offset: -3px;
   }

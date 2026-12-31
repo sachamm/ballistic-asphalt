@@ -1011,3 +1011,19 @@ test("water and air controls are restricted to the current vehicle and GM",async
   await special(f,"detectHazard",{hazard:"gas",distance:1,linked:true})();
   equal(f.calls.at(-1)[2].linked,true);
 });
+
+test("equipment follows crew reselection, grouped panels and magazine availability",async()=>{
+  const f=stopped(equipped(fitting("solarPanel"),fitting("solarPanel",{},"component","second"),
+    fitting("cargoDoor"),fitting("grenadeLauncher",{ammunition:{value:0}},"weapon")));
+  equal(f.rows().filter(r=>r.id==="deployPanels").length,1);
+  ok(!f.ids().includes("fireGrenadeLauncher"));
+  const other={...f.driver,id:"gunner",uuid:"Actor.gunner"};
+  f.input.actors.push(other);
+  f.input.crewActors.push(other);
+  f.car.system.crew.push({actorId:"gunner",role:"gunner"});
+  const old=special(f,"moveCargoDoor");
+  f.ui.actingCrewId="gunner";
+  equal((await old()).ok,false);
+  await special(f,"moveCargoDoor")();
+  equal(f.calls.at(-1)[2].person,"gunner");
+});

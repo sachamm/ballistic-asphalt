@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {isAutoGrenadeLauncher} from "../rules/grenade-launcher.mjs";
 import {readyRocket} from "../rules/rocket-boosters.mjs";
 import {phaseStamp} from "../rules/hazards.mjs";
 import {isCatalogFall,isCatalogFlight,CATALOG_LANDING_SLOPES,MAX_JUMP_DROP} from "../rules/catalog-airborne.mjs";
@@ -91,8 +92,12 @@ function movementTools(input,offer,ready) {
   if(!user.isGM)return;
   const slope=select("landingSlope","Landing slope (degrees)",CATALOG_LANDING_SLOPES.map(value=>({value,label:String(value)})),0);
   if(fall)offer("fallImpact","Resolve fall",{fall:fall.id},isCatalogFall(fall)?[slope]:[]);
-  else if(flight)offer("jumpLanding","Resolve landing",{flight:flight.id??(flight.takeoff?.turn+":"+flight.takeoff?.phase)},
-    [isCatalogFlight(flight)?slope:select("slope","Landing surface",{level:"Level",upward:"Uphill",downward:"Downhill"})]);
+  else if(flight) {
+    const launch=flight.takeoff;
+    const id=flight.id??(launch?.turn&&launch?.phase?launch.turn+":"+launch.phase:null);
+    if(id)offer("jumpLanding","Resolve landing",{flight:id},
+      [isCatalogFlight(flight)?slope:select("slope","Landing surface",{level:"Level",upward:"Uphill",downward:"Downhill"})]);
+  }
   else if(!t.crash&&!t.special) {
     if(speed)offer("jumpTakeoff","Launch jump",{},[
       {...number("angle","Ramp angle (blank uses map)","",0,"any"),optional:true},
@@ -217,8 +222,9 @@ function equipmentTools(input,offer,{movementComplete,person}) {
         break;
       }
       case "grenadeLauncher":
-        run("fireGrenadeLauncher","Launch",{},[number("x","Map X",target?.pose?.x,0,"any"),number("y","Map Y",target?.pose?.y,0,"any"),
-          modifier,number("salvo","Rounds",1,1),number("delay","Delay",1,0)]);
+        if(!(d.ammunition?.value>0)&&!d.magazines?.some(m=>m.ammunition?.value>0))break;
+        run("fireGrenadeLauncher","Launch",isAutoGrenadeLauncher(d)?{}:{salvo:1},[number("x","Map X",target?.pose?.x,0,"any"),number("y","Map Y",target?.pose?.y,0,"any"),
+          modifier,...(isAutoGrenadeLauncher(d)?[number("salvo","Rounds",1,1)]:[]),number("delay","Delay",1,isDeluxeRuleset(options.ruleset)?0:1)]);
         break;
       case "torpedo":case "depthCharge":
         if(d.ammunition?.value!==1||!d.naval)break;
@@ -265,11 +271,13 @@ function equipmentTools(input,offer,{movementComplete,person}) {
 export function specializedRows(input,{summary,operator,crew,locked,mode,hiddenBlocking}={}) {
   const {state,user,hasActiveGM,gmViewingOtherScene,commandGate,phaseDebrisStatusValue}=input;
   if(!user||!hasActiveGM||gmViewingOtherScene||!state)return [];
-  const rows=[];
+  const rows=[],seen=new Set();
   let group=state.active?"Scenario and race":"Vehicle records";
   function add(id,label,payload={},fields=[],actorUuid="",command=id) {
     if(isPhaseEndBlockingAction(phaseDebrisStatusValue,command))return;
     const key=JSON.stringify([state.id,state.turn,state.phase,input.actingToken?.uuid,actorUuid,id,payload,fields.map(f=>f.key)]);
+    if(seen.has(key))return;
+    seen.add(key);
     const disabled=Boolean(commandGate?.isLocked?.(actorUuid||ENCOUNTER_GATE_KEY));
     rows.push({group,id,key,label,command,payload,fields,actorUuid,disabled});
   }
