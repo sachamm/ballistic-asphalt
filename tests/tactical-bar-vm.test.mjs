@@ -101,9 +101,13 @@ if(process.env.BA_HANDLEBARS)test("Handlebars escapes names",async()=>{
 	match(h.compile(HBS)(bar({user:gm,scene:{id:"s",name:"<b>"}})),/&lt;b&gt;/);
 });
 function renderBar(context) {
-	let template=HBS;
-	for(const [block,name,body] of [...template.matchAll(/{{#\*inline "(\w+)"}}([\s\S]*?){{\/inline}}/g)])
-		template=template.replace(block,"").replaceAll(`{{> ${name}}}`,()=>body);
+	const partials=new Map();
+	const source=HBS.replace(/{{#\*inline "(\w+)"}}([\s\S]*?){{\/inline}}/g,(_,name,body)=>{
+		partials.set(name,body);
+		return "";
+	});
+	const expand=text=>text.replace(/{{> (\w+)}}/g,(_,name)=>expand(partials.get(name)));
+	const template=expand(source);
 	const tokens=template.replace(/\{\{!--[\s\S]*?--\}\}/g,"").split(/(\{\{[^}]+\}\})/);
 	const root=[],stack=[];
 	let body=root;

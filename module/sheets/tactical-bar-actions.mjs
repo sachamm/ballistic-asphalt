@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {specializedRequest,specializedRows} from "./tactical-bar-specialized.mjs";
 import {phaseKey,requestAction,requestBoundaryCollision,requestGmQueryReport,usesGmQuery} from "../services/gameplay.mjs";
 import {validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {actionReportView} from "./action-feedback.mjs";
@@ -798,6 +799,13 @@ export function createTacticalBarDispatch(overrides={}) {
       check(!target.disabled);
       bindReports(args,registries);
       reconcile(ui,input,deps);
+      if(action==="barSpecialized") {
+        const request=specializedRequest(specializedRows({...input,commandGate:ui.commandGate}),target);
+        check(request,"Check the selected counter, phase and action fields.");
+        const result=await send(args,request);
+        reconcile(ui,input,deps);
+        return {ok:true,...result};
+      }
       const wide=encounterButtons.includes(action);
       if(!wide&&action!=="barSelectSweep"&&!["barOpenReport","barUnlockGate"].includes(action))bindDrafts(args);
       if(!wide&&input.actor&&!action.startsWith("barOpen")&&!["barUnlockGate","barSelectSweep","barFocusSender","barReturnToVehicle"].includes(action)) {

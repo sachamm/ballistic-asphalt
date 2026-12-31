@@ -3,6 +3,27 @@
 {{#*inline "numberField"}}
 	<label class="ba-tray-field"><span>{{label}}</span><input type="number" data-field="{{field}}" data-keyboard-focus="true" value="{{value}}" step="{{step}}"{{#if hasMin}} min="{{min}}"{{/if}}{{#if hasMax}} max="{{max}}"{{/if}}{{#if weaponId}} data-weapon-id="{{weaponId}}"{{/if}}{{#if groupId}} data-group-id="{{groupId}}"{{/if}}{{#if invalid}} aria-invalid="true"{{/if}}>{{#if invalid}}<span class="ba-tray-warning" data-field-error="{{field}}">{{error}}</span>{{/if}}</label>
 {{/inline}}
+{{#*inline "specializedControls"}}
+  {{#if specialized.length}}
+    <details class="ba-specialized" data-exact-key="specialized">
+      <summary data-keyboard-focus="true">{{#if active}}Encounter tools{{else}}Vehicle records{{/if}}</summary>
+      {{#each specialized}}
+        <div class="ba-special-row" data-special-row>
+          {{#each fields}}
+            <label class="ba-tray-field"><span>{{label}}</span>
+              {{#if options}}
+                <select data-special-field="{{key}}" data-special-owner="{{../key}}" data-keyboard-focus="true">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
+              {{else}}
+                <input data-special-field="{{key}}" data-special-owner="{{../key}}" data-keyboard-focus="true" {{#if checkbox}}type="checkbox"{{#if value}} checked{{/if}}{{else}}type="number" value="{{value}}" min="{{min}}" step="{{step}}" required{{/if}}>
+              {{/if}}
+            </label>
+          {{/each}}
+          <button type="button" class="ba-btn" data-action="barSpecialized" data-special-key="{{key}}" data-keyboard-focus="true"{{#if disabled}} disabled{{/if}}>{{label}}</button>
+        </div>
+      {{/each}}
+    </details>
+  {{/if}}
+{{/inline}}
 {{#*inline "barRows"}}
 	{{#if isInactive}}
 		{{#if launcher.visible}}
@@ -20,6 +41,7 @@
 					{{#if launcher.hasRefusals}}<ul class="ba-launcher-refusals" data-launcher-refusals>{{#each launcher.refusals}}<li class="ba-tray-warning">{{text}} {{remedy}}{{#if vehicleUuid}} <button type="button" class="ba-btn" data-action="barOpenPaidArmor" data-vehicle-uuid="{{vehicleUuid}}" data-keyboard-focus="true">Open the vehicle's paid armor</button>{{/if}}</li>{{/each}}</ul>{{/if}}
 					{{#if launcher.hasWarnings}}<ul class="ba-launcher-warnings" data-launcher-warnings>{{#each launcher.warnings}}<li class="ba-tray-note">{{text}}</li>{{/each}}</ul>{{/if}}
 				</details>
+				{{> specializedControls}}
 				<button type="button" class="ba-btn" data-action="barStartEncounter" data-keyboard-focus="true"{{#unless launcher.canStart}} disabled title="{{launcher.startDisabledReason}}"{{/unless}}>{{launcher.startLabel}}</button>
 			</div>
 		{{/if}}
@@ -456,6 +478,7 @@
 						</div>
 					{{/if}}
 				{{/if}}
+				{{> specializedControls}}
 			</section>
 		{{/if}}
 

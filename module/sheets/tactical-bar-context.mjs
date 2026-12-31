@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {raceLineChoices,raceView} from "../services/race-laps.mjs";
+import {bodyFreezerPanel} from "../services/body-freezer.mjs";
+import {secondPlantPanel} from "../services/second-plant.mjs";
 // Read-only Foundry adapter. Resolve documents afresh on every render and dispatch.
 // No placeables, Documents, or world collections cross the VM boundary.
 import {encounter, boundaryCollisionPreview, collisionPreview, tokenPose, vehicleWaterNames} from "../services/gameplay.mjs";
@@ -414,7 +417,19 @@ export function createTacticalBarInput(deps={}) {
     const base={ruleset:currentRuleset(state),user:{id:user.id,name:user.name,isGM:Boolean(user.isGM)},scene,hasActiveGM:Boolean(gm),
       gmViewingOtherScene:Boolean(state.scene&&gm&&(gm.id===user.id?scene?.id:gm.viewedScene)!==state.scene),
       collision:null,pendingPush:null,now:Date.now(),actor:null,actingToken:null,targetSnapshot:null,participants:[],actors:[],items:[],crewActors:[],candidates:[]};
-    if(!state.active)return {...base,state:{active:false},...(user.isGM?launcherInput(map.scene,actors,ui):{})};
+    if(!state.active) {
+      const selected=user.isGM?only(map.controlled):null;
+      const vehicle=selected&&map.tokens.includes(selected)&&selected.actor.type==="vehicle"?selected.actor:null;
+      const system=vehicle?.system;
+      const departure=vehicle&&{
+        uuid:vehicle.uuid,name:vehicle.name,mass:system.tripMass?.mass??system.weight,
+        canWeigh:!system.turnState?.crash&&!system.turnState?.special,canTravel:Boolean(system.initialized&&!system.destroyed),
+        items:equipment(vehicle),units:vehicle.items?.contents?bodyFreezerPanel(vehicle,user)?.units??[]:[],
+        plant:vehicle.items?.contents?secondPlantPanel(vehicle):null,
+        transfers:(system.service?.salvaged??[]).filter(p=>p.transfer).map(({name,inventoryId})=>({name,inventoryId}))
+      };
+      return {...base,state:{active:false},departure,...(user.isGM?launcherInput(map.scene,actors,ui):{})};
+    }
 
     const byUuid=new Map([...actors.values(),...map.tokens.map(t=>t.actor)].map(a=>[a.uuid,a]));
     const resolve=deps.resolveUuid??globalThis.foundry?.utils?.fromUuidSync??(uuid=>byUuid.get(uuid));
@@ -476,7 +491,8 @@ export function createTacticalBarInput(deps={}) {
     const waterNames=vehicle&&source&&filterVisibleRegions(regions,user).length===regions.length?
       services.vehicleWaterNames(source.document):[];
     const weapons=weaponRows(actor,items,state,source,targetSnapshot,ui.fireDraft?.targetType==="ground");
-    return {...base,state:safeState,actor,items,actors:related,participants,obligations,actingToken,targetSnapshot,
+    return {...base,state:safeState,actor,items,
+      ...(user.isGM&&map.ready?{raceLines:raceLineChoices(map.scene),correction:raceView(state,actor?.uuid)?.correction}:{}),actors:related,participants,obligations,actingToken,targetSnapshot,
       isVehicleOwner:Boolean(selected),isSenderOwner,radioBlocked,crewActors,crewSelectionStale,actingCrewId:vehicle?person?.id??null:actor?.id??null,
       returnVehicle:home?identity(home):null,jumpInfo:jumpInput(person,vehicle,source,user,state,map,ui),
       forcedState:forcedMode(actor,state),weapons,
