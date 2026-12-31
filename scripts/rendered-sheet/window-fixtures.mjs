@@ -128,10 +128,12 @@ const participantDrawer=()=>({
 
 const tacticalBar=()=>({
   sheetId:id("tactical-bar"),active:true,isGM:true,mode:"move",isDesktop:true,
-  specialized:[{key:"race",label:"Start race",fields:[
+  specializedGroups:[{label:"Scenario and race",rows:[{key:"race",label:"Start race",fields:[
     {key:"regionId",label:"Finish line",options:[{value:"line",label:"East gate"}]},
     {key:"laps",label:"Laps",value:1,min:1,step:1},{key:"tieBreak",label:"Break ties",checkbox:true}
-  ]}],
+  ]}]},{label:"Vehicle systems",rows:[{key:"boost",label:"Fire boosters",fields:[
+    {key:"ids.booster",label:"Rear booster",checkbox:true}
+  ]}]}],
   trayOpen:true,showPanelContainer:true,showTraySection:true,showRestingBarContent:true,
   row1:{
     shortName:"Red car",fullName:"Red car with a fairly long name",

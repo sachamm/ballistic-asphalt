@@ -4,17 +4,17 @@
 	<label class="ba-tray-field"><span>{{label}}</span><input type="number" data-field="{{field}}" data-keyboard-focus="true" value="{{value}}" step="{{step}}"{{#if hasMin}} min="{{min}}"{{/if}}{{#if hasMax}} max="{{max}}"{{/if}}{{#if weaponId}} data-weapon-id="{{weaponId}}"{{/if}}{{#if groupId}} data-group-id="{{groupId}}"{{/if}}{{#if invalid}} aria-invalid="true"{{/if}}>{{#if invalid}}<span class="ba-tray-warning" data-field-error="{{field}}">{{error}}</span>{{/if}}</label>
 {{/inline}}
 {{#*inline "specializedControls"}}
-  {{#if specialized.length}}
-    <details class="ba-specialized" data-exact-key="specialized">
-      <summary data-keyboard-focus="true">{{#if active}}Encounter tools{{else}}Vehicle records{{/if}}</summary>
-      {{#each specialized}}
+  {{#each specializedGroups}}
+    <details class="ba-specialized" data-exact-key="specialized-{{label}}">
+      <summary data-keyboard-focus="true">{{label}}</summary>
+      {{#each rows}}
         <div class="ba-special-row" data-special-row>
           {{#each fields}}
             <label class="ba-tray-field"><span>{{label}}</span>
               {{#if options}}
                 <select data-special-field="{{key}}" data-special-owner="{{../key}}" data-keyboard-focus="true">{{#each options}}<option value="{{value}}"{{#if selected}} selected{{/if}}>{{label}}</option>{{/each}}</select>
               {{else}}
-                <input data-special-field="{{key}}" data-special-owner="{{../key}}" data-keyboard-focus="true" {{#if checkbox}}type="checkbox"{{#if value}} checked{{/if}}{{else}}type="number" value="{{value}}" min="{{min}}" step="{{step}}" required{{/if}}>
+                <input data-special-field="{{key}}" data-special-owner="{{../key}}" data-keyboard-focus="true" {{#if checkbox}}type="checkbox"{{#if value}} checked{{/if}}{{else}}type="number" value="{{value}}" min="{{min}}" step="{{step}}"{{#unless optional}} required{{/unless}}{{/if}}>
               {{/if}}
             </label>
           {{/each}}
@@ -22,7 +22,7 @@
         </div>
       {{/each}}
     </details>
-  {{/if}}
+  {{/each}}
 {{/inline}}
 {{#*inline "barRows"}}
 	{{#if isInactive}}
