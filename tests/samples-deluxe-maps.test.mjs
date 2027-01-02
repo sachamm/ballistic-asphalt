@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
+import {statSync} from "node:fs";
 import {DELUXE_MAPS as maps, DELUXE_MAP_BY_KEY as byKey} from "../module/data/samples/deluxe/maps.mjs";
 import {filterSampleMaps} from "../module/services/sample-library.mjs";
 import {verifyDeluxeMap} from "./support/deluxe-1985-verifier.mjs";
@@ -23,6 +24,14 @@ test("all sixteen planned encounters are available by key and category", () => {
     for (const map of matches) assert.equal(byKey[map.key], map);
   }
   assert.equal(Object.keys(byKey).length, maps.length);
+});
+
+test("standard Deluxe map JPEGs stay below 2.6 MB", () => {
+  for (const map of maps) {
+    if (map.sizeTier && map.sizeTier !== "standard") continue;
+    const bytes = statSync(new URL(`../assets/samples/deluxe/maps/${map.key}.jpg`, import.meta.url)).size;
+    assert.ok(bytes < 2_600_000, `${map.key} JPEG exceeds 2.6 MB cap (${bytes} bytes)`);
+  }
 });
 
 checkMapCatalog(maps, "deluxe", ({map, scene, sources, edges}) => {
