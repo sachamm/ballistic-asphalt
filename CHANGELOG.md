@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.2.0-alpha.1 — first public alpha
+## 0.2.0-alpha.1 — first public alpha (unreleased)
+
+- New worlds default to Deluxe Edition (1985) with ten phases per turn.
+  Classic (2014) remains available with five.
+- The Tactical Workbench brings together the Tactical Bar, Driver Hub, Vehicle
+  Blueprint and Equipment Catalogue, with canvas gizmos and a side-elevation view.
+- The Sample Library offers 50 drivers and 105 vehicles across both rulesets
+  and 70 shared battlemaps.
 
 - Reconciliation documentation sync (`#39`): updated `docs/reconciliation/`
   (`compendium-1990.md`, `deluxe-1985.md`, `sunday-drivers.md`,
@@ -390,13 +397,13 @@
   fatal explosion + random smoke cloud on a 1 on a second die).
 
 - New personal weapons from the Compendium (pp. 47–48): single-barrel and
-  double-barrel gyrosluggers (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
+  double-barrel rocket-shell guns (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
   2 shots; to-hit 8, full damage to vehicles, eligible for folding stocks and
-  laser targeting scopes), all seven gyroslugger rocket shell types (standard,
+  laser targeting scopes), all seven rocket shell types (standard,
   AP, HESH, incendiary, flare, smoke, and paint, 1/2 GE spare shells, 1-second
   break-open reload per shell), and under-rifle launchers (URGL: $200, 1 GE,
   to-hit 7, 1 grenade; URGS: $1,200, 1 GE, to-hit 8, 1 shell) attaching to any
-  rifle or gyroslugger (+1 GE to host, shared turn firing except GS + URGS
+  rifle or rocket-shell gun (+1 GE to host, shared turn firing except GS + URGS
   firing both in the same turn).
 
 - New gated Compendium car trailer bodies, construction, hitches and towing

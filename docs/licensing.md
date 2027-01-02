@@ -57,7 +57,7 @@ Preserve copyright, license, and warranty notices, and identify distributed
 modifications as required by the GPL. Ship LICENSE with every installable package.
 Provide the complete corresponding source for that exact release, including any
 scripts and configuration needed to build it, alongside the installable archive.
-The [release policy](releasing.md) records this requirement; a different branch's
+The [release policy](https://github.com/sachamm/ballistic-asphalt/blob/main/docs/releasing.md) records this requirement; a different branch's
 current source is not a substitute for the matching release source.
 
 Future contributions to original project material must be under GPL-3.0-only
@@ -67,7 +67,7 @@ the actual provenance and permissions for each imported component.
 
 ## Publisher material and provenance
 
-See [the clean-room policy](CLEAN_ROOM_AND_LEGAL.md) for the full contributor rules and
+See [the clean-room policy](https://github.com/sachamm/ballistic-asphalt/blob/main/docs/CLEAN_ROOM_AND_LEGAL.md) for the full contributor rules and
 clean-room development boundaries.
 
 Implement mechanics in original code and explain them in original prose. Keep

@@ -33,7 +33,7 @@ reconnects and observer restrictions. See [verification evidence](live-verificat
 
 ## 2. Movement and handling — implemented for the first car-duel workflow
 
-Five-phase timing, speed changes, fractional movement, basic bend/drift/swerve/
+Ten-phase Deluxe and five-phase Classic timing, speed changes, fractional movement, basic bend/drift/swerve/
 pivot geometry, rectangular counters, previews, movement order and budgets,
 control rolls, reflexes, recovery, hazard checks and pending crash consequences.
 The GM can waive remaining movement for adjudicated exceptions. Advanced maneuvers
@@ -65,7 +65,9 @@ touching counters and resolves conforming movement.
 
 ## 5. Release preparation — local playable alpha candidate
 
-Original SVG assets, practice designs, a quick start, source/prose checks, native
+[Asset sources](../assets/SOURCES.md) records the original SVG icons and the
+AI-generated or AI-assisted illustrations, battlemaps and tokens.
+Practice designs, a quick start, source/prose checks, native
 model/template validation, additive schema checks, deterministic ZIP packaging,
 checksum and isolated runtime staging are present. Existing files use labeled
 controls, legends, native inputs and escaped user text.

@@ -12,7 +12,8 @@ and Classic (2014) under the same unverified document profile.
   updates, scene geometry, phase-end damage and encounter state.
 - module/sheets, templates, styles and lang contain presentation.
 - module/data/equipment.mjs contains neutral presets with original names and bare mechanics.
-- assets contains original geometric SVG artwork; SOURCES.md there records its origin.
+- `assets/` contains original SVG icons and AI-generated or AI-assisted illustrations,
+  battlemaps and tokens. [Asset sources](../assets/SOURCES.md) records their origin.
 - scripts contains source checks, installed-core validation, staging and ZIP packaging.
 
 Vehicle Actors own installed weapon/component Items. Driver Actors remain
