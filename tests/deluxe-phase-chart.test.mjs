@@ -448,6 +448,25 @@ test("Skip refuses unsupported nonparticipant effects before advancing",async()=
   assert.equal(saved.phase,1);
 });
 
+test("a pedestrian's owner and the GM can pin stops, with membership and phase checks",async()=>{
+  const pedestrian=driver("Walker");
+  await startCars({pedestrian});
+  const bystander=driver("Bystander");
+  game.actors.push(bystander);
+  const {execute,phaseKey}=await import("../module/services/gameplay.mjs");
+  const toggle=(user,actor=pedestrian,phase=phaseKey(saved))=>execute({
+    action:"togglePhaseStop",actorUuid:actor.uuid,payload:{phase,stopPhase:4}
+  },user);
+  await toggle(owner);
+  assert.deepEqual(saved.phaseStops["4"],[pedestrian.uuid]);
+  await assert.rejects(toggle(observer),/own/i);
+  await assert.rejects(toggle(owner,pedestrian,"stale"),/phase/i);
+  await assert.rejects(toggle(gm,bystander),/participant/i);
+  assert.deepEqual(saved.phaseStops["4"],[pedestrian.uuid]);
+  await toggle(gm);
+  assert.equal(saved.phaseStops["4"],undefined);
+});
+
 test("climbing and out-of-contact travel cannot strand locked speeds",async()=>{
   const pedestrian=driver("Walker");
   const [car]=await startCars({pedestrian});

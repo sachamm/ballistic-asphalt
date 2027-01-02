@@ -2097,12 +2097,14 @@ async function revealSpeeds(user,payload) {
 }
 async function togglePhaseStop(actor,payload,state,user) {
   if(!state.active)throw new Error("Phase stops can only be toggled during an active encounter.");
-  if(!actor||!state.participants.includes(actor.uuid))throw new Error("Choose an active encounter participant.");
-  if(!user?.isGM)owned(actor,user);
+  if(!["driver","vehicle"].includes(actor?.type)||!state.participants.includes(actor.uuid))throw new Error("Choose an active encounter participant.");
+  if(!user.isGM&&!actor.testUserPermission(user,"OWNER"))throw new Error("You must own this participant.");
+  if(actor.system.destroyed)throw new Error("This vehicle is destroyed.");
+  if(payload.phase!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");
   const phase=finite(payload.stopPhase,"Stop phase",{min:1,max:turnLength(state),integer:true});
   let pinned=false;
   await mutateEncounter(latest=>{
-    if(!latest.active||latest.id!==state.id||latest.turn!==state.turn)throw new Error("The turn changed; refresh and try again.");
+    if(!latest.active||phaseKey(latest)!==payload.phase||!latest.participants.includes(actor.uuid))throw new Error("The phase or participant changed; refresh and try again.");
     const stops=latest.phaseStops&&typeof latest.phaseStops==="object"?{...latest.phaseStops}:{};
     const key=String(phase),list=Array.isArray(stops[key])?[...stops[key]]:[];
     const idx=list.indexOf(actor.uuid);
@@ -4956,6 +4958,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     assertSpeedLocksRevealed(encounter());
     return fastForwardOutOfContact(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter});
   }
+  if(action==="togglePhaseStop")return togglePhaseStop(actor,payload,encounter(),user);
   owned(actor,user);
   const state=encounter();
   if(action==="craftFitting"||action==="fireNaval"||action==="navalContact") {
@@ -5267,7 +5270,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","lockSpeed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","reclaimMovement","togglePhaseStop","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","switchPlant","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","lockSpeed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","reclaimMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","switchPlant","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -5299,7 +5302,6 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="holdMovement") return holdMovement(actor,state);
   if(action==="reclaimMovement") return reclaimMovement(actor,state);
   if(action==="lockSpeed") return lockSpeed(actor,payload,state,user);
-  if(action==="togglePhaseStop") return togglePhaseStop(actor,payload,state,user);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="switchDriver") return switchDriver(actor,payload,state);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
