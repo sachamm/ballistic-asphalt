@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
+import {statSync} from "node:fs";
 import {CLASSIC_MAPS as maps, CLASSIC_MAP_BY_KEY as byKey} from "../module/data/samples/classic/maps.mjs";
 import {filterSampleMaps} from "../module/services/sample-library.mjs";
 import {PUBLICATIONS} from "../module/rules/publications.mjs";
@@ -43,6 +44,13 @@ test("Classic maps resolve by category, ruleset, name and key", () => {
     const matches = filterSampleMaps(maps, {category, ruleset: "classic-2014"});
     const expected = Object.keys(encounters).filter(key => key.startsWith("cm-" + prefix + "-"));
     assert.deepEqual(matches.map(m => m.key).sort(), expected.sort());
+  }
+});
+
+test("standard Classic map JPEGs stay below 2.6 MB", () => {
+  for (const map of maps) {
+    const bytes = statSync(new URL(`../assets/samples/classic/maps/${map.key}.jpg`, import.meta.url)).size;
+    assert.ok(bytes < 2_600_000, `${map.key} JPEG exceeds 2.6 MB cap (${bytes} bytes)`);
   }
 });
 
