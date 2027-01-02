@@ -39,7 +39,8 @@ pages to printed pages.
 
 - The 2035 and 2038 catalogue copies each lack printed p. 40, the second half of the index.
 - The 1990 rules are Classic's Fourth Edition, not an original Pocket Box printing.
-  The rules profile stays Classic (2014).
+  The supported profiles are Deluxe Edition (1985), the default for new worlds,
+  and Classic (2014).
 - The Compendium is the **second edition**: its cover says so. It has copyright
   dates 1989 and 1990, ISBN 1-55634-145-8 and a number line beginning at 3. The current
   publisher preview is a later, longer printing with copyright dates through 1998.

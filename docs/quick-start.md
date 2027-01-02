@@ -1,5 +1,24 @@
 # Quick start
 
+In a new Foundry v14 world, Ballistic Asphalt defaults to **Original (Deluxe 1985)**
+with ten phases per turn. Choose **Classic (2014)** for five phases per turn.
+Depending on the ruleset and enabled publications, you can use
+cars, cycles, trikes, racing vehicles, ten-wheel trucks, buses,
+tractor-trailers, car trailers, boats, hovercraft and helicopters.
+Keep your rules reference handy for GM rulings.
+
+For a first game, follow the practice steps below. For your own encounter, the
+**Sample Library** has 25 drivers per ruleset, 49 Deluxe and 56 Classic vehicles
+(50 drivers and 105 vehicles in total), and 70 shared battlemaps. Look for
+**Sample Characters** and **Sample Cars** in Actors and **Sample Maps** in Scenes.
+
+In the **Tactical Workbench**, open the Driver Hub for your character and the
+Vehicle Blueprint and Equipment Catalogue to outfit a vehicle. Select a counter
+to use the Tactical Bar. Check the canvas gizmos before committing a move and
+use the side-elevation view to see changes in height.
+
+## Before moving
+
 Ordinary vehicle movement now checks Foundry's native wall/bounds constraints
 before spending allowance. This path requires the Token's scene to be viewed and
 uses the standard native `walk` action. Annotation Regions are allowed when they
@@ -8,11 +27,6 @@ movement history/pending movement, started core combat involving this Token and
 unsupported Token configuration stop the action for GM review. System Drawing
 hazards remain supported. Shorten a constrained move or review the Token/scene
 setup before trying again.
-
-Ballistic Asphalt is an independent Classic vehicle-combat implementation for
-Foundry v14. The first implementation supports a car duel and construction
-calculations for cars, cycles and trikes. Keep your rules reference available for
-adjudication and options beyond the implemented controls.
 
 For ordinary collisions, a GM can use **Ordinary collision mass → Record new
 departure mass** between encounters to save a confirmed mass in whole pounds.
@@ -432,7 +446,7 @@ If the debris record saved for a phase end is damaged or unreadable, the
 phase will not advance. Check the vehicles and their debris Regions, press
 **Discard and re-run** in the GM encounter controls, and advance again; the
 phase end's debris is then worked out again from the phase start. If an
-attempt at the end of phase 5 stopped after the end-of-turn effects began,
+attempt at the end of the last phase stopped after the end-of-turn effects began,
 check the vehicles and press **Confirm phase end applied** (if they were
 applied) or **Discard and re-run** (undoing by hand any that were applied).
 Until the phase advances, other commands are refused.
