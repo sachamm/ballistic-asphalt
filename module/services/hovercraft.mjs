@@ -14,6 +14,7 @@ import {installedWorking} from "../rules/equipment.mjs";
 import {choice, finite, nonnegative} from "../rules/validation.mjs";
 import {confirmedWrite} from "./evening-out.mjs";
 import {sameFacts} from "./component-hits.mjs";
+import {isDeluxeRuleset} from "../rules/ruleset.mjs";
 import {activeRuleset} from "./ruleset.mjs";
 
 const replace = value => new foundry.data.operators.ForcedReplacement(value);
@@ -238,6 +239,7 @@ export async function hoverAction(actor, action, payload, state, user, deps) {
     const refusal = hoverAccelerationRefusal(actor.system);
     if (refusal) throw new Error(refusal);
     const key = deps.turnKey(state);
+    if (isDeluxeRuleset(ruleset) && state.accStage?.revealedTurn === key) throw new Error("Turn speeds have already been revealed for this turn.");
     if (hover.thrustUsedTurn === key || actor.system.turnState?.speedChangedTurn === key) {
       throw new Error("Hovercraft speed or vector thrust can only be changed once per turn.");
     }

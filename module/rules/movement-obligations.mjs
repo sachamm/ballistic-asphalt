@@ -4,7 +4,7 @@
 // and encounter action view-models (zero Foundry globals).
 import {phaseAllowancePlan} from "./movement.mjs";
 import {phaseTurnState} from "./movement-readiness.mjs";
-import {choiceRank,choosesBefore,driverReflexes,movementHeld,movesBefore} from "./movement-order.mjs";
+import {canReclaimPriority,choiceRank,choosesBefore,driverReflexes,movementHeld,movesBefore,reflexRankMap} from "./movement-order.mjs";
 import {halvedPedestrianSpeed,pedestrianAllowance,pedestrianSpeed,pedestrianSpent} from "./pedestrians.mjs";
 import {helicopterClimbDeduction} from "./helicopters.mjs";
 import {phaseStamp} from "./hazards.mjs";
@@ -93,6 +93,7 @@ export function projectPhaseObligations({state,participants=[],viewerIsGM=false,
       index
     });
   }
+  const ranks=reflexRankMap(viewerIsGM?participants:participants.filter(p=>p&&!p.hidden),state);
   allMovers.sort((a,b)=>b.speed-a.speed||Number(b.onFoot)-Number(a.onFoot)||choiceRank(b)-choiceRank(a)||a.index-b.index);
 
   for(const mover of allMovers) {
@@ -100,6 +101,7 @@ export function projectPhaseObligations({state,participants=[],viewerIsGM=false,
     mover.waitsForHidden=!viewerIsGM&&before.some(other=>other.hidden);
     mover.waitsFor=before.filter(other=>viewerIsGM||!other.hidden).map(other=>other.name);
     mover.choosesOver=allMovers.filter(other=>other.uuid!==mover.uuid&&choosesBefore(mover,other)&&(viewerIsGM||!other.hidden)).map(other=>other.name);
+    if(!mover.onFoot&&ranks.has(mover.uuid))mover.reflexRank=ranks.get(mover.uuid);
   }
 
   const visibleMovers=viewerIsGM?allMovers:allMovers.filter(m=>!m.hidden);
@@ -149,6 +151,13 @@ export function projectPhaseObligations({state,participants=[],viewerIsGM=false,
     return allMovers.some(other=>other.uuid!==actorUuid&&choosesBefore(mover,other)&&(viewerIsGM||!other.hidden));
   }
 
+  function mayReclaim(actorUuid) {
+    const mover=allMovers.find(entry=>entry.uuid===actorUuid);
+    if(!mover||mover.onFoot||!mover.held)return false;
+    const peers=allMovers.filter(other=>other.uuid!==actorUuid);
+    return canReclaimPriority(mover,peers);
+  }
+
   return {
     turn:state.turn,
     phase:state.phase,
@@ -158,6 +167,7 @@ export function projectPhaseObligations({state,participants=[],viewerIsGM=false,
     movers:visibleMovers.map(({index,...m})=>m),
     nextPhaseBlocker,
     orderRefusalFor,
-    mayHold
+    mayHold,
+    mayReclaim
   };
 }

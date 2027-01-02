@@ -60,6 +60,34 @@ export const movesBefore=(other,mover)=>other.speed>mover.speed||(!mover.onFoot&
 // Who comes first among those at one speed: the driver still to choose with the best reflexes. The rest have no order.
 export const choiceRank=mover=>mover.held||typeof mover.reflexes!=="number"?-1000:mover.reflexes;
 
+// Deterministic 1-based reflex standing across vehicles with a recorded roll for this fight (1 = highest reflex).
+export function reflexRankMap(participants,state) {
+  const ranked=[];
+  for(const actor of Array.isArray(participants)?participants:[]) {
+    if(!actor||actor.type!=="vehicle"||actor.system?.destroyed)continue;
+    const score=driverReflexes(actor,actor.driver,state);
+    if(typeof score==="number")ranked.push({uuid:actor.uuid,score});
+  }
+  ranked.sort((a,b)=>b.score-a.score||String(a.uuid??"").localeCompare(String(b.uuid??"")));
+  const ranks=new Map();
+  let currentRank=0,lastScore=null;
+  for(let index=0;index<ranked.length;index++) {
+    if(lastScore===null||ranked[index].score!==lastScore){currentRank=index+1;lastScore=ranked[index].score;}
+    ranks.set(ranked[index].uuid,currentRank);
+  }
+  return ranks;
+}
+
+// Whether a driver currently holding at this speed can jump back in and claim priority ahead of at least one
+// remaining equal-speed vehicle (without overriding any higher-reflex driver who is not holding).
+export function canReclaimPriority(mover,others) {
+  if(!mover||mover.onFoot||!mover.held||typeof mover.reflexes!=="number")return false;
+  const active=Array.isArray(others)?others.filter(other=>other&&other.remaining>0):[];
+  const unheld={...mover,held:false};
+  if(active.some(other=>movesBefore(other,unheld)))return false;
+  return active.some(other=>choosesBefore(unheld,other));
+}
+
 // The refusal for a move out of order, or null. `others` also carry {name,remaining}. It names whoever goes first of
 // all: the fastest, then a pedestrian, then the best reflexes.
 export function movementOrderRefusal(others,mover) {

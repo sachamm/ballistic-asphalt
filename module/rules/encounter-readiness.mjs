@@ -9,7 +9,7 @@
 // Record admission (rules profiles and supported records) is checked by the
 // caller before these; a refusal there is left to the service.
 import {projectParticipantMovement} from "./movement-obligations.mjs";
-import {CLASSIC_RULESET} from "./ruleset.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "./ruleset.mjs";
 
 const blocker=(reason,remedy="")=>({reason,remedy});
 const GM_ONLY="Only the GM can perform this action.";
@@ -44,6 +44,9 @@ export function startEncounterBlocker({user,state,candidates,scene}) {
 export function nextPhaseBlocker({user,state,participants,ruleset=state?.rules?.ruleset??CLASSIC_RULESET}) {
   if(!user?.isGM)return blocker(GM_ONLY);
   if(!state.active)return blocker("The phase has changed; refresh before advancing.");
+  if(isDeluxeRuleset(ruleset)&&state.phase===1&&!state.movementStarted&&state.accStage?.turn===`${state.id}:${state.turn}`&&Object.values(state.accStage?.locked??{}).some(Boolean)) {
+    return blocker("Reveal locked turn speeds before advancing Phase 1.","Use Reveal speeds first.");
+  }
   if(state.pendingSweeps?.length)return blocker("Resolve pending area-sweep casualty selection before advancing the phase.",GENERIC_ENCOUNTER_REMEDY);
   for(const actor of participants) {
     if(!actor?.system)throw new TypeError("Participant record is missing system data.");

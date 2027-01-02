@@ -370,6 +370,17 @@ test("swamping to a stop saves the braking phase and the new flooding together",
   assert.equal(craft.system.turnState.crash ?? null, null);
 });
 
+test("Deluxe naval control uses the original speed and swamping follows braking", async () => {
+  setRuleset("deluxe-1985");
+  const {craft} = await makeBoat("Breakwater", {speed: 40});
+  await command("start", craft);
+  craft.system.handling = -6;
+  const report = await command("speed", craft, {speed: 20});
+  assert.match(report, /control target 5/);
+  assert.match(report, /Crash Table 5.*minorSwamping/);
+  assert.equal(craft.system.speed, 10);
+});
+
 test("minor swamping at 10 mph starts the stationary turn needed to reverse", async () => {
   const {craft} = await makeBoat();
   await command("build", craft);

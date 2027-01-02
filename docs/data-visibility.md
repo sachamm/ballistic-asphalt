@@ -125,6 +125,21 @@ object keys, supported per-field writers, retention and DOM/AT projections remai
 separate acceptance work. The tested broad delivery reinforces the public-mode
 restriction; none of these results authorizes exposing existing private game data.
 
+## Deluxe start-of-turn secret speeds
+
+Before reveal, `lockSpeed` sends the choice to the active GM through a point-to-point
+`User#query`. The active GM can also lock locally. Only a boolean lock marker
+goes into the encounter. The choice is never replicated to non-GM clients in
+journals, actors, messages or settings.
+
+`module/services/secret-speed-store.mjs` keeps the choice in the active GM's
+browser, scoped to world and GM user. With working `localStorage`, a reload in
+that browser retains it. If storage is unavailable, only the current tab's
+memory survives until reveal or the tab closes. A different browser or a
+replacement GM cannot retrieve the choice. On reveal, missing choices are
+reported and their locks cleared, leaving those vehicles at their current speed.
+Local storage is accessible to anyone with access to that browser profile.
+
 ## Reflex evidence in the public alpha
 
 New encounter setup writes `system.turnState.reflexCheck` on each vehicle. The

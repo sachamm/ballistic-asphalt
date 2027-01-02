@@ -2,8 +2,9 @@
 // Gameplay service tests for Compendium hovercraft in play (#28 Track C).
 import test, {beforeEach, after} from "node:test";
 import assert from "node:assert/strict";
-import {resetGameplay, vehicle, driver, token, gun, command} from "./support/gameplay-fixture.mjs";
+import {resetGameplay, setRuleset, vehicle, driver, token, gun, command} from "./support/gameplay-fixture.mjs";
 import {execute, encounter, phaseKey} from "../module/services/gameplay.mjs";
+import {publicationSettingKey} from "../module/rules/publications.mjs";
 import {BODIES} from "../module/rules/construction.mjs";
 import {HOVER_BODIES, hoverBodyRow} from "../module/rules/hovercraft.mjs";
 import {hoverManeuverModifier, hoverAccelerationRefusal, hoverSheetStatus} from "../module/services/hovercraft.mjs";
@@ -54,6 +55,17 @@ async function makeHovercraft({name = "Skimmer", body = "hoverStandard", thrustF
   if (start) await command("start", craft, {});
   return {craft, pilot};
 }
+
+test("Deluxe reveal also closes vector thrust for a hovercraft that did not lock", async () => {
+  const {craft} = await makeHovercraft({speed: 30, start: false});
+  setRuleset("deluxe-1985");
+  const get = game.settings.get;
+  game.settings.get = (s,k) => k === publicationSettingKey("compendium-2e-1990") || get(s,k);
+  await command("start", craft);
+  await command("revealSpeeds");
+  await assert.rejects(command("hoverVectorAccelerate", craft, {acceleration: 5}), /already been revealed/i);
+  assert.equal(craft.system.speed, 30);
+});
 
 test("hoverVectorAccelerate updates speed, vector heading, side-thrust hazard and blocks invalid states", async () => {
   const {craft} = await makeHovercraft({speed: 30});

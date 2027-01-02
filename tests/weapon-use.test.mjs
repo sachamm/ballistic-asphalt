@@ -129,6 +129,8 @@ for(const name of ["boardMovingVehicle","hiddenFootMovement","fastForwardOutOfCo
 for(const name of ["createOwnedDriverAsset","installCataloguePreset","reconcileInstall","deployOwnedToken","repairRoster","swapSeats","restorePractice"])NOT_WEAPON_USE.add(name);
 // Vehicle Workshop edits and GM inventory corrections (#981).
 for(const name of ["workshopSave","workshopResetBuild","clearPendingPaidArmor"])NOT_WEAPON_USE.add(name);
+// Original (Deluxe 1985) phase chart, secret ACC lock/reveal, reflex Jump-In, Phase Stops and GM cycling (#1029).
+for(const name of ["skipEmptyPhases","revealSpeeds","togglePriorityPause","reclaimMovement","lockSpeed","togglePhaseStop"])NOT_WEAPON_USE.add(name);
 
 test("every dispatcher action is classified as weapon use or not",()=>{
   const services=new URL("../module/services/",import.meta.url);
