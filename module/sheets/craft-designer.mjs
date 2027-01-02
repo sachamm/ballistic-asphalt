@@ -72,7 +72,8 @@ export function applyCraftDesigner(ctx,system,{gasAllowed,publications,deluxeFam
   }
   if(ctx.helicopterChoices) {
     flag("cacr","Coaxial counter-rotating rotors");
-    for(const k of ["stowaway","improvedTail","pontoons","retractableLandingGear"])flag(k,words(k));
+    flag("stowaway","collapsible kit");
+    for(const k of ["improvedTail","pontoons","retractableLandingGear"])flag(k,words(k));
     number("extraMainBlades","Extra main blades",3);
     number("extraTailBlades","Extra tail blades",3);
     number("maneuverFoils","Maneuver foils");

@@ -292,7 +292,7 @@ const RULESET_IMPACT={checked:12,compatible:false,rows:[
   {uuid:"Actor.a",name:"Synthetic vehicle with a fairly long name",type:"vehicle",place:"counter on Synthetic arena",blocked:true,notices:[{code:"disallowed-body",text:'Body "sedan" is not available in Original (Deluxe 1985).'},{code:"derived-stat-drift",text:LONG}]},
   {uuid:"Actor.b",name:"Synthetic character",type:"driver",place:"",blocked:false,notices:[{code:"phase-counter",text:"Resting time is saved as 7 phases. The number stays and will count at 10 phases a turn."}]}]};
 const practice=({name,pending=false,status="",error="",arena=null})=>{
-  const sheetId=id(name),designs=options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Pewter Pinion · Light cycle · $2,870 · HC 2 · 120 mph");
+  const sheetId=id(name),designs=options("Tarmac Pacer · Midsize · $8,274 · HC 3 · 115 mph","Ochre Magpie · Light cycle · $2,680 · HC 2 · 120 mph");
   return {...rulesetContext("deluxe-1985"),sheetId,practice:{pending,locked:pending,status,error},sides:["First","Second"].map(slot=>({label:t(`BA.Practice.${slot}`),designs,owners:options("Nobody (GM only)","Synthetic player with a long name"),
     slot:slot.toLowerCase(),designInput:`practice${slot}`,ownerInput:`practice${slot}Owner`})),
     arena:arena&&practiceArena({t,scene:{id:"s1",name:"Practice arena"},vehicles:[{uuid:"Actor.a",name:"Amber runner"},{uuid:"Actor.b",name:"Slate runner"}],...arena})};

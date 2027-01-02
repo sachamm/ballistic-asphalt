@@ -324,6 +324,7 @@ test("rulesetCompatibilityReport audits VehicleData system.design options and ac
     };
     const report = rulesetCompatibilityReport(vehicle, vehicle.items, "deluxe-1985");
     assert.equal(report.compatible, false, `${label} should be flagged under deluxe-1985`);
+    for (const issue of report.issues) assert.doesNotMatch(issue.message, /windjammer|grasshopper|stowaway/i);
     assert.ok(report.issues.some(issue => issue.code === expectedCode), `${label} should emit ${expectedCode}`);
   }
 

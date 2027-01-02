@@ -106,7 +106,7 @@ function auditDeluxeDesignOptions(design, issues) {
         severity: "error",
         field: `design.${key}`,
         value: true,
-        message: `${label} (design.${key}) is not available in Original (Deluxe 1985).`
+        message: `${label} is not available in Original (Deluxe 1985).`
       });
     }
   }
@@ -119,7 +119,7 @@ function auditDeluxeDesignOptions(design, issues) {
         severity: "error",
         field: `design.${key}`,
         value,
-        message: `${label} (design.${key}=${value}) is not available in Original (Deluxe 1985).`
+        message: `${label} (${value}) is not available in Original (Deluxe 1985).`
       });
     }
   }

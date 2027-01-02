@@ -31,11 +31,22 @@ export function actionReportView(message,request) {
   return ACTION_REPORT_STATUSES.includes(status)?{status,canOpen:true}:{status:"unsupported",canOpen:true};
 }
 
+const ACTION_DISPLAY_LABELS={
+  fireGyroslugger:"Fire rocket-shell gun",
+  loadGyroslugger:"Load rocket-shell gun",
+  reloadGyroslugger:"Reload rocket-shell gun",
+  setupGyroShell:"Add spare rocket shell",
+  buyGyroShell:"Buy spare rocket shell",
+  toggleWindjammer:"Toggle cab air deflector",
+  stockDesign:"Apply ready-made design"
+};
+export const actionDisplayLabel=(action,fallback=action)=>Object.hasOwn(ACTION_DISPLAY_LABELS,action)?ACTION_DISPLAY_LABELS[action]:fallback;
+
 export function actionFeedbackText(request,status=request?.stage,{ruleset=CLASSIC_RULESET}={}) {
   if(!request)return "Feedback starts with your next gameplay request. Existing reports remain in Chat.";
   const labels={next:"Resolve damage and advance phase",start:"Start encounter",end:"End encounter",preset:"Add to design",build:"Recalculate design",speed:"Set speed",hazard:"Apply hazard",jumpTakeoff:"Record jump takeoff",jumpLanding:"Resolve jump landing",conditions:"Set road conditions",crew:"Assign crew",attack:"Attack",automatic:"Set automatic fire",wheel:"Change wheel state",magazine:"Service magazine",workshopSave:"Save Workshop changes",workshopResetBuild:"Reset build",installCataloguePreset:"Install equipment"};
   const words=String(request.action).replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase();
-  const action=labels[request.action]??words.charAt(0).toUpperCase()+words.slice(1);
+  const action=actionDisplayLabel(request.action,labels[request.action]??words.charAt(0).toUpperCase()+words.slice(1));
   const prefix=`Last request: ${action}. `;
   if(status==="checking")return prefix+"Checking the request before saving or sending.";
   if(status==="saving")return prefix+"Saving record changes before sending the gameplay request.";
