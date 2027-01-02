@@ -509,3 +509,21 @@ test("only installed items offer setup, with saved checkboxes and a named keyboa
   const exterior=readFileSync(new URL("../templates/vehicle-blueprint-public.hbs",import.meta.url),"utf8");
   assert.doesNotMatch(exterior,/configuration|configureVehicle|data-config/);
 });
+
+test("carrySpare dispatches through GM query on built vehicles and stays hidden from public exterior",async()=>{
+  actor.system.initialized=true;
+  actor.system.service={
+    ...actor.system.service,
+    salvaged:[{
+      inventoryId:"spare-1",name:"Radial Spare",type:"component",carried:false,
+      system:{kind:"tire",rules:{schemaVersion:1,profileId:"legacy-alpha",profileVersion:1,conformance:"unverified",equipmentVersion:0}}
+    }]
+  };
+  await app.render();
+  const row=view().configuration.find(r=>r.action==="carrySpare");
+  assert.ok(row,"expected carrySpare configuration row");
+  assert.equal(app._publicView().configuration,undefined);
+  await configure(row,{});
+  assert.equal(requests.at(-1).action,"carrySpare");
+  assert.deepEqual(requests.at(-1).payload,{stock:"spare-1",carry:true});
+});
