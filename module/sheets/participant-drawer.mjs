@@ -155,6 +155,7 @@ export function buildParticipantDrawerContext({
   heading=null,
   regionLabel=null,
   phaseEndWaiting=false,
+  canAdvance=true,
   blockerExpanded=false
 }={}) {
   const gm=Boolean(viewerIsGM);
@@ -294,6 +295,7 @@ export function buildParticipantDrawerContext({
       waitsFor,
       waitsForHidden,
       metaLabel:formatSpeed(speed,onFoot),
+      gunLabel:actor.publicGunReady==null?"":actor.publicGunReady?"Gun ready":"Fired",
       statusLabel,
       _moverRank:mover?visibleMovers.indexOf(mover):Number.MAX_SAFE_INTEGER,
       _index:index
@@ -355,7 +357,7 @@ export function buildParticipantDrawerContext({
       position:idx+1,
       reflexLabel:chartRow?.reflex?.label??"",
       reflexSummary:chartRow?.reflex?.summary??"",
-      gunLabel:chartRow?.gun?.label??"",
+      gunLabel:entry.gunLabel||chartRow?.gun?.label||"",
       accLabel:chartRow?.acc?.label??"",
       currentState:chartRow?.currentState??(entry.owesMovement?"active":"idle"),
       currentStateLabel:chartRow?.currentStateLabel??entry.statusLabel,
@@ -430,14 +432,15 @@ export function buildParticipantDrawerContext({
 
   const deluxe=isDeluxeRuleset(effectiveRuleset);
   const perTurn=phasesPerTurn(effectiveRuleset);
+  const canNextPhase=Boolean(gm&&canAdvance&&!phaseEndWaiting&&!projected?.nextPhaseBlocker);
   const phaseChart=chart?{
     visible:chart.rows.length>0,
     isDeluxe:chart.isDeluxe,
     accBeatOpen:chart.accBeatOpen,
     accSummary:chart.accBeatOpen?`ACC ${chart.accLockedCount}/${chart.accTotalVehicles} locked`:"",
     canRevealSpeeds:Boolean(gm&&chart.accBeatOpen&&chart.accLockedCount>0),
-    canNextPhase:Boolean(gm&&!phaseEndWaiting&&!projected?.nextPhaseBlocker),
-    canSkipEmpty:Boolean(gm&&!phaseEndWaiting&&!projected?.nextPhaseBlocker&&chart.nextActive?.canSkip),
+    canNextPhase,
+    canSkipEmpty:Boolean(canNextPhase&&chart.nextActive?.canSkip),
     skipLabel:chart.nextActive?.label||"Skip empty",
     priorityPause:chart.priorityPause,
     beats:chart.beats,

@@ -2,6 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createTacticalBarInput} from "../module/sheets/tactical-bar-context.mjs";
+import {buildParticipantDrawerContext} from "../module/sheets/participant-drawer.mjs";
 import {buildTacticalBarContext as bar} from "../module/sheets/tactical-bar-vm.mjs";
 import {OverrideLedger} from "../module/sheets/tactical-bar-state.mjs";
 import {nearestGap} from "../module/sheets/canvas-gizmo.mjs";
@@ -624,6 +625,26 @@ test("a push shows where each choice of pivot would leave the struck vehicle (#9
   const unseen=await get();
   assert.equal(unseen.actor.uuid,car.uuid,"without the rammer the bar is still built");
   assert.deepEqual(unseen.pushGhosts??[],[]);
+});
+
+test("player drawer shows opponent gun readiness without crew identities or individual shots",async()=>{
+  const {get,actor,enemy}=setup();
+  const pilot=actor("opponentPilot","driver",false),gunner=actor("opponentGunner","driver",false);
+  enemy.system.crew=[{actorId:pilot.id,role:"driver"},{actorId:gunner.id,role:"gunner"}];
+  pilot.system.lastFired="e:1";
+  gunner.system.lastFired="privatePreviousTurn";
+  async function gunLabel() {
+    const input=await get();
+    const rival=input.participants.find(p=>p.uuid===enemy.uuid);
+    assert.equal(rival.crewActors,undefined);
+    assert.equal(rival.driver,undefined);
+    assert.equal(rival.system.crew,undefined);
+    assert.doesNotMatch(JSON.stringify(input),/opponentPilot|opponentGunner|privatePreviousTurn/);
+    return buildParticipantDrawerContext(input).rows.find(row=>row.uuid===enemy.uuid).gunLabel;
+  }
+  assert.equal(await gunLabel(),"Gun ready");
+  gunner.system.lastFired="e:1";
+  assert.equal(await gunLabel(),"Fired");
 });
 
 test("player phase state includes only visible boolean locks and stops, then closes on reveal",async()=>{

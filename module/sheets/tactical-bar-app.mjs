@@ -575,7 +575,7 @@ export function createTacticalBarClass(Base) {
       }
       const drawer = this.drawer;
       drawer.setOpener(opener);
-      drawer.setData(drawerData(this._input));
+      drawer.setData({...drawerData(this._input), canAdvance: context.tray.gmQueue.canAdvance});
       drawer.reparent(mode, {dockPanel: this._panelElement});
       await drawer.render({force: true, focusOnOpen: first || this._drawerFocus});
       if (this._disposed || this._closing || this.drawer !== drawer) await closeDrawerSafely(drawer);

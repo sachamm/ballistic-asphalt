@@ -141,21 +141,26 @@ function movementRow(actor,token,map,state,user,actors,services) {
     row.towed=Boolean(services.towingActorOf(actor));
     row.carried=Boolean(services.carriedByActor(actor));
     row.driver=actor.system.guidance?.senderId?services.guidanceOperator(actor,state):actors.get(controllerId(actor.system));
-    row.crewActors=(actor.system.crew??[]).map(member=>actors.get(member?.actorId)).filter(Boolean);
+    const crew=(actor.system.crew??[]).map(member=>actors.get(member?.actorId)).filter(Boolean);
+    if(user.isGM||row.isOwner&&crew.every(person=>owns(person,user))) {
+      row.crewActors=crew.map(person=>({system:{lastFired:person.system?.lastFired}}));
+    } else if(crew.length) {
+      row.publicGunReady=crew.some(person=>person.system?.lastFired!==`${state.id}:${state.turn}`);
+    }
   }
   return row;
 }
 
 // Keep hidden entries only inside the canonical ordering projection. Even visible
-// opponents expose movement fields only, never their equipment, crew or notes.
+// opponents expose movement and aggregate readiness, never equipment, crew or notes.
 function participant(row,full) {
-  const {system,driver,crewActors,...out}=row;
-  if(full)return {...out,system:plain(system),driver:driver?record(driver):null,crewActors:Array.isArray(crewActors)?crewActors.map(record):undefined};
+  const {system,driver,...out}=row;
+  if(full)return {...out,system:plain(system),driver:driver?record(driver):null};
   const {speed,destroyed,turnState={},pedestrian={}}=system;
   const {phase,spent,heldMove,heli,halfMovePhase,speedChangedTurn}=turnState;
   out.system=row.type==="driver"?{destroyed,lastFired:system.lastFired,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
     encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase,speedChangedTurn})};
-  if(Array.isArray(crewActors)&&crewActors.length)out.crewActors=crewActors.map(person=>({id:person.id,uuid:person.uuid,system:{lastFired:person.system?.lastFired}}));
+  if(row.isOwner&&row.type==="vehicle"&&turnState.reflexCheck)out.system.turnState.reflexCheck=plain(turnState.reflexCheck);
   return out;
 }
 
@@ -502,7 +507,7 @@ export function createTacticalBarInput(deps={}) {
     const visibleRows=rows.filter(r=>user.isGM||!r.hidden);
     const visibleRanks=reflexRankMap(visibleRows,state);
     const participants=visibleRows.map(r=>{
-      const entry=participant(r,user.isGM||r.isOwner);
+      const entry=participant(r,user.isGM);
       if(visibleRanks.has(r.uuid))entry.publicReflexRank=visibleRanks.get(r.uuid);
       return entry;
     });
