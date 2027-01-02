@@ -22,7 +22,7 @@ export async function configureLaserWeb(actor,payload,state,allowed) {
   if(!Array.isArray(deployments)||deployments.some(order=>typeof order?.itemId!=="string"||
     typeof order.raised!=="boolean"||!webMechanism(actor.items.get(order.itemId),actor.system,actor.items.contents))||
     new Set(deployments.map(order=>order.itemId)).size!==deployments.length)
-    throw new Error("Choose one position per installed pop-up turret or configured wheelguard pair.");
+    throw new Error("Choose one position per installed pop-up turret or configured wheel guard pair.");
   const orders=deployments.map(({itemId,raised})=>({itemId,raised}));
   for(const other of actor.items.contents) {
     if(other.id===web.id||!laserWeb(other)||other.system.mount!==side)continue;

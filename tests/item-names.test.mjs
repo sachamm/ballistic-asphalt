@@ -2,6 +2,7 @@
 // The names players see and the other terms a search answers to (issue #522). The naming rule is in docs/licensing.md.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {INSTALLABLE_PRESETS,PRESETS,AMMUNITION_VARIANTS,searchEquipment} from "../module/data/equipment.mjs";
 import {PERSONAL_PRESETS} from "../module/data/personal-equipment.mjs";
 import {TERM_KEYS,personalTerms,skillTerms,vehicleTerms} from "../module/data/also-called.mjs";
@@ -70,4 +71,14 @@ test("a short form finds the entries it stands for and not every name with those
   assert.ok(findPersonal("smg").every(key=>personalTerms(key,PERSONAL_PRESETS[key]).includes("SMG")));
   // Every word has to match, and an empty search leaves the list as it was.
   assert.deepEqual(find("ramplate laser"),[]);assert.equal(find("  ").length,SOLD.length);
+});
+
+test("coined book terms stay out of the labels players see and only answer searches",async()=>{
+  const coined=/gyroslugger|grasshopper|stowaway|windjammer/i;
+  for(const catalogue of [INSTALLABLE_PRESETS,PERSONAL_PRESETS])for(const [key,preset] of Object.entries(catalogue))assert.doesNotMatch(preset.name,coined,key);
+  const texts=value=>typeof value==="string"?[value]:Object.values(value).flatMap(texts);
+  const lang=JSON.parse(await readFile(new URL("../lang/en.json",import.meta.url),"utf8"));
+  assert.deepEqual(texts(lang).filter(text=>coined.test(text)),[]);
+  assert.deepEqual(findPersonal("gyroslugger").sort(),["gyroslugger1","gyroslugger2","underRifleGyroslugger"]);
+  assert.ok(findPersonal("URGS").includes("underRifleGyroslugger"));assert.ok(findPersonal("TWGM").includes("tripodWireMissileReload"));
 });

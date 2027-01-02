@@ -82,21 +82,21 @@ export async function damageFifthWheel(actor,payload,state,user,deps) {
 export async function toggleWindjammer(actor,payload,state,user,deps) {
   deps.owned(actor,user);
   const d=actor.system.design??{};
-  if(!isTractorBody(d.body)||!d.windjammer||!d.windjammerRetract)throw new Error("A retractable windjammer is required to raise or lower the fairing.");
+  if(!isTractorBody(d.body)||!d.windjammer||!d.windjammerRetract)throw new Error("A retractable air deflector is required to raise or lower the fairing.");
   const cur=d.windjammerState?.lowered===true,lowered=typeof payload.lowered==="boolean"?payload.lowered:!cur;
   if(!state.active) {
-    const u=await mechanismWrite("Windjammer",()=>actor.update({"system.design.windjammerState":replace({lowered}),"system.turnState.windjammerMove":clearOp()}),()=>actor.system.design?.windjammerState?.lowered===lowered&&!actor.system.turnState?.windjammerMove?.encounter);
-    if(u)throw new Error(`Windjammer: its position ${u}; nothing changed.`);
-    return `${actor.name}: windjammer ${lowered?"lowered (front turret arc clear)":"raised (front turret arc blocked)"}.`;
+    const u=await mechanismWrite("Cab air deflector",()=>actor.update({"system.design.windjammerState":replace({lowered}),"system.turnState.windjammerMove":clearOp()}),()=>actor.system.design?.windjammerState?.lowered===lowered&&!actor.system.turnState?.windjammerMove?.encounter);
+    if(u)throw new Error(`Cab air deflector: its position ${u}; nothing changed.`);
+    return `${actor.name}: cab air deflector ${lowered?"lowered (front turret arc clear)":"raised (front turret arc blocked)"}.`;
   }
   deps.requireEncounter(actor,state);
-  if(actor.system.turnState?.windjammerMove?.encounter===state.id)throw new Error("The windjammer is already moving.");
-  if(cur===lowered)throw new Error(`The windjammer is already ${lowered?"lowered":"raised"}.`);
-  const {person,key}=requireActorCrew(actor,payload,state,deps,"the windjammer");
+  if(actor.system.turnState?.windjammerMove?.encounter===state.id)throw new Error("The cab air deflector is already moving.");
+  if(cur===lowered)throw new Error(`The cab air deflector is already ${lowered?"lowered":"raised"}.`);
+  const {person,key}=requireActorCrew(actor,payload,state,deps,"the cab air deflector");
   const ruleset=activeRuleset(state),phases=windjammerRetractPhases(ruleset);
   const at=phaseStamp(state,ruleset)+phases,op=()=>actor.system.turnState?.windjammerMove;
-  await startCrewOperation({name:"Windjammer",start:()=>actor.update({"system.turnState.windjammerMove":replace({encounter:state.id,at,lowered})}),started:()=>op()?.encounter===state.id&&op().at===at&&op().lowered===lowered,cancel:()=>actor.update({"system.turnState.windjammerMove":clearOp()}),idle:()=>!op()?.encounter,spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
-  return `${actor.name}: ${person.name} begins ${lowered?"lowering":"raising"} the windjammer; completes in ${phases} phases.`;
+  await startCrewOperation({name:"Cab air deflector",start:()=>actor.update({"system.turnState.windjammerMove":replace({encounter:state.id,at,lowered})}),started:()=>op()?.encounter===state.id&&op().at===at&&op().lowered===lowered,cancel:()=>actor.update({"system.turnState.windjammerMove":clearOp()}),idle:()=>!op()?.encounter,spend:()=>person.update({"system.lastFired":key}),spent:()=>person.system.lastFired===key});
+  return `${actor.name}: ${person.name} begins ${lowered?"lowering":"raising"} the cab air deflector; completes in ${phases} phases.`;
 }
 
 const finishTimed=async(actor,state,reset,key,label,apply,check,doneMsg)=>{
@@ -107,7 +107,7 @@ const finishTimed=async(actor,state,reset,key,label,apply,check,doneMsg)=>{
   const u=await mechanismWrite(label,()=>apply(op),()=>check(op)&&!actor.system.turnState?.[key]?.encounter);
   return [u?`${actor.name}: ${label.toLowerCase()} state ${u}; completes at a phase end that saves it.`:doneMsg(op)];
 };
-export const finishWindjammerOperations=(actor,state,{reset=false}={})=>finishTimed(actor,state,reset,"windjammerMove","Windjammer",op=>actor.update({"system.design.windjammerState":replace({lowered:Boolean(op.lowered)}),"system.turnState.windjammerMove":clearOp()}),op=>actor.system.design?.windjammerState?.lowered===Boolean(op.lowered),op=>`${actor.name}: windjammer ${op.lowered?"lowered (front turret arc clear)":"raised (front turret arc blocked)"}.`);
+export const finishWindjammerOperations=(actor,state,{reset=false}={})=>finishTimed(actor,state,reset,"windjammerMove","Cab air deflector",op=>actor.update({"system.design.windjammerState":replace({lowered:Boolean(op.lowered)}),"system.turnState.windjammerMove":clearOp()}),op=>actor.system.design?.windjammerState?.lowered===Boolean(op.lowered),op=>`${actor.name}: cab air deflector ${op.lowered?"lowered (front turret arc clear)":"raised (front turret arc blocked)"}.`);
 export const finishRampOperations=(actor,state,{reset=false}={})=>finishTimed(actor,state,reset,"assaultRampMove","Assault ramp",op=>actor.update({"system.tow.assaultRampOpen":Boolean(op.open),"system.turnState.assaultRampMove":clearOp()}),op=>actor.system.tow?.assaultRampOpen===Boolean(op.open),op=>`${actor.name}: assault ramp ${op.open?"opened":"closed"}.`);
 
 export async function toggleAssaultRamp(actor,payload,state,user,deps) {

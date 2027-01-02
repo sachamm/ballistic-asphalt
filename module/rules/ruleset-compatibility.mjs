@@ -36,14 +36,14 @@ const DELUXE_DISALLOWED_DESIGN_FLAGS = [
   ["highOutputCells", "High-output power cells"],
   ["extraCells", "Extra power cells"],
   ["emergencyPlate", "Emergency plate"],
-  ["windjammer", "Windjammer"]
+  ["windjammer", "Cab air deflector"]
 ];
 
 const DELUXE_DISALLOWED_DESIGN_COUNTS = [
   ["cabExtension", "Cab extension"],
   ["windShellArmor", "Wind shell armor"],
   ["fifthWheelGuard", "Fifth-wheel guard"],
-  ["windjammerArmor", "Windjammer armor"],
+  ["windjammerArmor", "Air deflector armor"],
   ["hitchArmor", "Hitch armor"]
 ];
 

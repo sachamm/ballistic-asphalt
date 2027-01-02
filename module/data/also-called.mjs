@@ -16,7 +16,7 @@ const VEHICLE={
   smokeStreamer:["GS"],tearGasStreamer:["GS"],paintStreamer:["GS"],flameStreamer:["Flame cloud gas streamer","FCGS"],
   oilDischarger:["OD"],burningOilDischarger:["FOD"],iceDischarger:["IcD"],paintDischarger:["PD"],glowPaintDischarger:["Glow-in-the-dark paint","PD"],
   smokeDischarger:["SkD"],tearGasDischarger:["TGD"],dartDischarger:["FD"],closeDefenseDischarger:["Point-defense grenade","PDG"],flameCloudDischarger:["FCD"],
-  chaffDischarger:["ChD"],fakeDischarger:["FkD","Dummy discharger"],foamDischarger:["FmD"],hotSmokeDischarger:["HsD"],sandDischarger:["SaD"],
+  chaffDischarger:["ChD"],fakeDischarger:["FkD"],foamDischarger:["FmD"],hotSmokeDischarger:["HsD"],sandDischarger:["SaD"],
   brakeControl:["Antilock","ABS"],airdam:["Airdam"],wheelguard:["Wheelguard"],decoyWheelguard:["Fake wheelguard"],guardActuator:["Retractable wheelguards"],
   ...Object.fromEntries(["Front","Rear","Left","Right","Top","Underbody","LeftBack","RightBack","TopBack","UnderbodyBack"].map(side=>["radarCoat"+side,["StealthKote shield"]])),
   radioBlocker:["Bollix"],hazardDetector:["Hazard detector"],laserReceiver:["Communications target"],laserCodec:["LCA computer"],
@@ -25,12 +25,12 @@ const VEHICLE={
   ramplate:["Ramplate"],decoyRamplate:["Fake ramplate"],precisionAimComputer:["Hi-res targeting computer"],singleComputer:["SWC"],precisionSingleComputer:["Hi-res","SWC"],
   neuralAim:["Cyberlink"],vehicleComputer:["Vehicular computer"],atadLaser:["Automatic target acquisition device","ATAD"],atadRadar:["Automatic target acquisition device","ATAD"],
   secondDriver:["Extra driver controls"],bodyFreezer:["Cryo unit"],iff:["Identification friend or foe","IFF"],irSight:["Infrared sighting system","IRSS"],gunnerTurret3:["Cupola"],gunnerPopup3:["Pop-up cupola"],laserTurret:["Zero-space turret"],laserPopup:["Zero-space pop-up turret"],
-  rocketPlatform1:["Mini rocket platform"],rocketPlatform2:["Small rocket platform"],rocketPlatform3:["Large rocket platform"],
+  rocketPlatform1:["Mini rocket platform"],rocketPlatform2:["Small rocket platform"],
   capacitor:["Improved supercharger capacitor","ISC"],heavyShocks:["HD shocks"],heavyBrakes:["HD brakes"],paintWindshield:["No-paint windshield"],
   earthStation:["PES"],navigationUnit:["Computer navigator"],longRangeRadio:["LD radio"],vehicleCamera:["Vehicular camera"],largeVehicleCamera:["Vehicular camera"],
   armoredCooler:["Armored beer refrigerator","ABR"],armoredSmallCooler:["Armored minifridge","AMF"],smallSafe:["Mini-safe"],largeSafe:["Mini-safe"],
   bunk:["Passenger accommodations"],cargoRack:["Pickup rack"],compactTelevision:["CTV"],
-  ejectionSeat:["Escape seat"],ejectionSeatNoGlider:["Ejection seat option 1"],ejectionSeatParachute:["Ejection seat option 2","Parachute ejection seat"],hangGlider:["Glider"],
+  hangGlider:["Glider"],
   // Single entries sold with a load of their own.
   paintGunGlow:["Glow-in-the-dark paint","PG"],oilGunFlaming:["OG"],oilGunIce:["OG"],oilGunSand:["OG"],paintGunSand:["PG"],smokeHotSmoke:["SS"],heavySmokeHotSmoke:["HDSS"],smokeStreamerHotSmoke:["GS"]
 };
@@ -40,19 +40,19 @@ const PERSONAL={
   gaussRifle:["GR"],gaussPistol:["GP"],shotgun:["StG"],doubleShotgun:["DStG"],heavyPistol:["HP"],lightPistol:["LP"],machinePistol:["MP"],
   lightAntiTank:["LAW"],compactAntiTank:["VLAW"],beamTube:["Laser LAW","LLAW"],lightBeamTube:["Laser VLAW","LVLAW"],
   grenadeLauncher:["GL"],portableRocketLauncher:["Man-portable rocket launcher","MPRL"],portableMicroLauncher:["Portable micromissile launcher","PMML"],
-  gyroslugger1:["GS1"],gyroslugger2:["GS2"],underRifleGrenadeLauncher:["URGL"],underRifleGyroslugger:["URGS"],
+  gyroslugger1:["Gyroslugger (1 barrel)","GS1"],gyroslugger2:["Gyroslugger (2 barrels)","GS2"],underRifleGrenadeLauncher:["URGL"],underRifleGyroslugger:["Under-rifle gyroslugger","URGS"],
   portableFlamethrower:["PFT"],
   hangGlider:["Glider"],
   medikit:["Medikit"],portableMedikit:["Portable medikit"],miniTools:["Mini-mechanic"],improvedArmor:["IBA"],blendedArmor:["Blended body armor"],blendedImprovedArmor:["Blended improved body armor","IBA"],
   nightGoggles:["LI goggles","LIG"],nightMask:["LI goggles","LIG"],fieldRadio:["Portable field radio","PFR"],
   machete:["Short sword"],spear:["Replica spear"],sword:["Replica sword"],tripodBattery:["Pedestrian laser battery"],flareLauncher:["Hand-held flare launcher"],
-  thermiteLimpetMine:["Incendiary limpet mine"],heavyLimpetMine:["Heavy adhesive mine"],mirroredGoggles:["Mirrored shades"],
+  mirroredGoggles:["Duellist's shades"],
   needleGun:["NG","Needle rifle"],needlePistol:["NP"],stunGun:["StNG"],
-  limpetBeacon:["Limpet beacon"],tripodWireMissile:["TWGM"],tripodWireMissileReload:["TWGM reload"],
+  limpetBeacon:["Limpet beacon"],tripodWireMissile:["TWGM"],tripodWireMissileReload:["TWGM"],
   avCrossbow:["AV crossbow"]
 };
 const LOADS={
-  highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],hollowPoint:["Hollow-point ammo","Expanding ammo"],antiVehicular:["AV ammo","Anti-vehicular ammo"],
+  highDensity:["HD ammo"],shapedCharge:["High-explosive anti-tank","HEAT"],sabot:["APFSDS"],squashHead:["HESH"],armorPiercing:["AP"],antipersonnel:["Anti-personnel","AP"],hollowPoint:["Hollow-point ammo"],antiVehicular:["AV ammo","Anti-vehicular ammo"],
   highTemperature:["HT ammo"],training:["Paint pellet ammunition"],glowPaint:["Glow-in-the-dark paint"],
   dummyMines:["Fake mines"],wideTriggerMines:["Spider mines"],flatChargeMines:["TDX mines"],antipersonnelMines:["Anti-pedestrian mines","APM"],incendiarySpikes:["Incendiary tire spikes"],foamRocket:["Foam rocket"]
 };

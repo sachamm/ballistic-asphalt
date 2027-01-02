@@ -37,14 +37,14 @@ function sideOwners(owners) {
   });
 }
 
-/** payload: {first?, second?: stock design keys, owners?: [userId, userId], operationId?}. `build(actor)` builds a vehicle. */
+/** payload: {first?, second?: ready-made design keys, owners?: [userId, userId], operationId?}. `build(actor)` builds a vehicle. */
 export async function createPractice(payload,{build,ruleset}) {
   const id=payload?.operationId??foundry.utils.randomID();
   if(payload?.operationId!==undefined&&!validOperationId(id))throw new Error("This request needs its own operation id.");
   const earlier=practiceScenes().find(scene=>practiceStamp(scene).id===id);
   if(earlier)return `${earlier.name} was already created by this request. ${HINT}`;
   const custom=Boolean(payload?.first||payload?.second);
-  const entries=[payload?.first,payload?.second].map(key=>requireAllowedStockDesign(STOCK_DESIGNS[choice(key||DEFAULT_PRACTICE_DESIGN,Object.keys(STOCK_DESIGNS),"stock design")],worldPublications(),{ruleset}));
+  const entries=[payload?.first,payload?.second].map(key=>requireAllowedStockDesign(STOCK_DESIGNS[choice(key||DEFAULT_PRACTICE_DESIGN,Object.keys(STOCK_DESIGNS),"ready-made design")],worldPublications(),{ruleset}));
   const players=sideOwners(payload?.owners),record=side=>({...(players[side]?{ownership:{default:0,[players[side].id]:OWNER}}:{}),flags:{[ID]:{practice:{id,side}}}});
   const made=[],keep=documents=>{made.push(...documents);return documents;};
   let vehicles,scene;

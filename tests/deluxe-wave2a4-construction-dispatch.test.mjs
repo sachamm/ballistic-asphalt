@@ -154,8 +154,8 @@ test("stock designs key statsCache by ruleset and verify Deluxe-legal designs in
   assert.equal(stockDesignAllowed(STOCK_DESIGNS.tarmacPacer, deluxeAllowed, D), true);
   assert.equal(requireAllowedStockDesign(STOCK_DESIGNS.tarmacPacer, deluxeAllowed, D), STOCK_DESIGNS.tarmacPacer);
   const allPubs = allowedPublications({"classic-2014": true, "compendium-2e-1990": true}, D);
-  assert.equal(stockDesignAllowed(STOCK_DESIGNS.brimstoneSaloon, allPubs, D), false);
-  assert.throws(() => requireAllowedStockDesign(STOCK_DESIGNS.brimstoneSaloon, allPubs, D), /not valid under Original \(Deluxe 1985\)/);
+  assert.equal(stockDesignAllowed(STOCK_DESIGNS.hearthSaloon, allPubs, D), false);
+  assert.throws(() => requireAllowedStockDesign(STOCK_DESIGNS.hearthSaloon, allPubs, D), /not valid under Original \(Deluxe 1985\)/);
   assert.ok(stockDesignSources(STOCK_DESIGNS.depotShuttle).some(s => s.sources?.some(src => src.publication === DELUXE_RULESET)));
   assert.equal(basePublicationFor(DELUXE_RULESET), DELUXE_RULESET);
   assert.ok(allowedFamilies(deluxeAllowed, DELUXE_RULESET).has("helicopter"));

@@ -138,16 +138,16 @@ PERSONAL_PRESETS.diverSled={name:"Diver towing sled",type:"component",img:"syste
 PERSONAL_PRESETS.swimFins={name:"Swim fins",type:"component",img:"systems/ballistic-asphalt/assets/pedestrian.svg",flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:47}}},system:{personal:true,kind:"personalSwimFins",cost:50,ge:1,wearMode:"carried",durability:{value:1,max:1}}};
 // Compendium pp. 47-48: gyrosluggers (1 and 2 barrels) and under-rifle launchers (URGL/URGS).
 // Sold unloaded because shells/grenades are bought by type (just like grenadeLauncher).
-PERSONAL_PRESETS.gyroslugger1=weapon("Gyroslugger (1 barrel)",2,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
+PERSONAL_PRESETS.gyroslugger1=weapon("Rocket-shell pistol (1 barrel)",2,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
 PERSONAL_PRESETS.gyroslugger1.system.ammunition.value=0;
 PERSONAL_PRESETS.gyroslugger1.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
-PERSONAL_PRESETS.gyroslugger2=weapon("Gyroslugger (2 barrels)",3,"0",8,1500,2,0,"full",{kind:"personalGyroslugger",rounds:[]});
+PERSONAL_PRESETS.gyroslugger2=weapon("Rocket-shell pistol (2 barrels)",3,"0",8,1500,2,0,"full",{kind:"personalGyroslugger",rounds:[]});
 PERSONAL_PRESETS.gyroslugger2.system.ammunition.value=0;
 PERSONAL_PRESETS.gyroslugger2.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
 PERSONAL_PRESETS.underRifleGrenadeLauncher=weapon("Under-rifle grenade launcher",1,"0",7,200,1,0,"none",{kind:"personalGrenadeLauncher",grenadeRounds:[]});
 PERSONAL_PRESETS.underRifleGrenadeLauncher.system.ammunition.value=0;
 PERSONAL_PRESETS.underRifleGrenadeLauncher.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
-PERSONAL_PRESETS.underRifleGyroslugger=weapon("Under-rifle gyroslugger",1,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
+PERSONAL_PRESETS.underRifleGyroslugger=weapon("Under-rifle rocket-shell gun",1,"0",8,1200,1,0,"full",{kind:"personalGyroslugger",rounds:[]});
 PERSONAL_PRESETS.underRifleGyroslugger.system.ammunition.value=0;
 PERSONAL_PRESETS.underRifleGyroslugger.flags["ballistic-asphalt"].source={publication:"compendium-2e-1990",page:47};
 // Compendium pp. 31, 48-49: one-shot anti-aircraft missile launcher (5 GE, 4d6, to-hit 7 aerial / 11 ground, $1,000,

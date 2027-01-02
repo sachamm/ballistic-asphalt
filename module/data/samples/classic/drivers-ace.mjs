@@ -39,14 +39,14 @@ export const ACE = [
     carInventory: [
       {
         vehicleKey: "cv-flare", role: "driver", nickname: "Second Take", condition: "Race-trimmed",
-        notes: "The Arclight Flare still has a white dot on the hood where Inez lines up the Quarry Loop turn."
+        notes: "The Arclight Filament still has a white dot on the hood where Inez lines up the Quarry Loop turn."
       },
       {
         vehicleKey: "cv-umbra", role: "driver", nickname: "Ovation", condition: "Replated",
         notes: "Her title-winning Arclight Umbra wears fresh metal on the left. The crew auctioned the old plates to pay entry fees for new drivers."
       }
     ],
-    backstory: "Inez Baeza got her break in pictures because she could put a car through a breakaway wall six times and hit the same brick every time. By the time the studio sold its last camera truck, half the stunt shop had bought shares in her racing team. She still makes them vote on every job.\n\nWatch her run three identical laps in the Flare. On the fourth, when a rival finally commits to the inside pass, she gives them the whole corner and takes the lead back on the exit. In the Umbra she plays the same trick with a battered flank and a sudden turn.\n\nFor the 2034 opener, Inez bought an hour of track time for anyone who could bring a car. The owners just put a price on each lap. Her crew voted to run the session anyway. She needs a pace driver to get twelve amateurs round in one piece while she keeps the house team busy."
+    backstory: "Inez Baeza got her break in pictures because she could put a car through a breakaway wall six times and hit the same brick every time. By the time the studio sold its last camera truck, half the stunt shop had bought shares in her racing team. She still makes them vote on every job.\n\nWatch her run three identical laps in the Filament. On the fourth, when a rival finally commits to the inside pass, she gives them the whole corner and takes the lead back on the exit. In the Umbra she plays the same trick with a battered flank and a sudden turn.\n\nFor the 2034 opener, Inez bought an hour of track time for anyone who could bring a car. The owners just put a price on each lap. Her crew voted to run the session anyway. She needs a pace driver to get twelve amateurs round in one piece while she keeps the house team busy."
   },
   {
     key: "c-ace-oren-baptiste",
@@ -200,7 +200,7 @@ export const ACE = [
       },
       {
         vehicleKey: "cv-atlas", role: "driver", nickname: "Tea Tray", condition: "Leveled",
-        notes: "The Ledger Atlas hauls survey equipment in padded cases. A bubble level at each corner tells the crew when to unpack."
+        notes: "The Ledger Gazetteer hauls survey equipment in padded cases. A bubble level at each corner tells the crew when to unpack."
       }
     ],
     backstory: "Levon Darak keeps a tobacco tin of little brass shims in his pocket. He once spent a whole afternoon leveling a survey table while an armed escort billed him by the minute. The well they sank that night still supplies half the basin. The escort captain married him the next spring.\n\nOn a hard climb he puts the quickest escort behind the load, where the driver can see a chain work loose. When trouble starts he talks the convoy through the next bend in the same mild voice he uses to read a recipe.\n\nRed Pan has paid him in advance for its first public well. The survey array on Tea Tray has found a buried pipe beneath the schoolyard. Every night at two it warms up for nine minutes. The water board says the line was cut in 2034. Levon needs a crew to follow the heat uphill before the drill comes off Long Tooth in the morning. His husband recognizes the pipe markers from a field hospital he helped evacuate."

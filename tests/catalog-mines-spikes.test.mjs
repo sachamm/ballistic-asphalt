@@ -241,7 +241,7 @@ test("in play incendiary tire spikes detonate like mines, deal 1d6-1 to all tire
     return {a,report};
   };
   const normal=await runOver(false);
-  assert.match(normal.report,/incendiary tire spikes fire modifier \+2 through turn 3/);
+  assert.match(normal.report,/incendiary spikes fire modifier \+2 through turn 3/);
   assert.equal(normal.a.system.tires[0].value,7,"1d6-1 at 3 = 2 damage to 9-DP tire");
   assert.deepEqual(normal.a.system.turnState.fireEffects,[{modifier:2,expires:3}]);
   assert.equal(scene.drawings.length,0,"incendiary spike counter removed on detonation");
@@ -252,7 +252,7 @@ test("in play incendiary tire spikes detonate like mines, deal 1d6-1 to all tire
   assert.equal(normal.a.system.burning,true,"incendiary spike fire modifier ignites vehicle at turn end");
 
   const proof=await runOver(true);
-  assert.match(proof.report,/fireproof tires stop incendiary spike fire/);
+  assert.match(proof.report,/fireproof tires stop fire from incendiary spikes/);
   assert.equal(proof.a.system.tires[0].value,7,"tires still take 1d6-1 physical damage");
   assert.deepEqual(proof.a.system.turnState.fireEffects??[],[],"no fire effect on fireproof tires");
   // Fireproof armor over ordinary tires: the tires burn and the vehicle does not (Classic pp. 31, 48-49).

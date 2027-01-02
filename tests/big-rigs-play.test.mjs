@@ -197,7 +197,7 @@ test("40' flatbed box, 3d6 overload spill, campaign refit parity & designer choi
   assert.throws(()=>partPurchaseQuote({type:"component",system:{kind:"plant",plant:"truckRegular"}},{design:flat.system.design}),/trailer has no power plant/i);
   assert.throws(()=>partPurchaseQuote({type:"component",system:{kind:"plant",plant:"truckSmall"}},{design:tractor.system.design}),/Regular, Large or Super/);
   assert.throws(()=>armorTypeChangePlan({design:{...tractor.system.design,fifthWheelGuard:4},armor:tractor.system.armor,armorType:"fireproof"}),/fifth wheel guard/i);
-  assert.throws(()=>armorTypeChangePlan({design:{...tractor.system.design,windjammer:true,windjammerArmor:4},armor:tractor.system.armor,armorType:"fireproof"}),/windjammer armor/i);
+  assert.throws(()=>armorTypeChangePlan({design:{...tractor.system.design,windjammer:true,windjammerArmor:4},armor:tractor.system.armor,armorType:"fireproof"}),/air deflector armor/i);
   token(tractor,300,300,0);token(flat,300,450,0);
   await command("coupleTrailer",tractor,{trailerUuid:flat.uuid});await command("start");
   await tractor.update({"system.speed":30,"system.turnState.turnStartSpeed":30});

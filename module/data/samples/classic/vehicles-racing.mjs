@@ -92,7 +92,7 @@ export const RACING = [
     }
   },
   {
-    key: "cv-flare", name: "Arclight Flare", family: "racing", division: "div80",
+    key: "cv-flare", name: "Arclight Filament", family: "racing", division: "div80",
     role: "open circuit", manufacturer: "arclight", ruleset: "classic-2014",
     image: "systems/ballistic-asphalt/assets/samples/classic/vehicles/cv-flare.jpg",
     roleSummary: "A single-seat open-wheel racer for armed circuits, carrying a forward pulse infrared laser and fireproof racing slicks.",
@@ -114,7 +114,7 @@ export const RACING = [
       headline: "Hit the same mark three laps running",
       tagline: "On the fourth, let them have it.",
       modelYear: "2034",
-      brochureCopy: "Inez Baeza put a dab of white paint on the red nose of her Flare. When it touches the edge of the old stone ramp in her sightline, she turns in for Quarry Loop. Anyone watching from the stands can tell you exactly where she'll be on lap four. Almost.\n\nLet the other car take the apex and watch it come across the nose. The pulse infrared laser looks straight down that line. Each shot draws two units from the same electric plant that has to carry you up the quarry grade.",
+      brochureCopy: "Inez Baeza put a dab of white paint on the red nose of her Filament. When it touches the edge of the old stone ramp in her sightline, she turns in for Quarry Loop. Anyone watching from the stands can tell you exactly where she'll be on lap four. Almost.\n\nLet the other car take the apex and watch it come across the nose. The pulse infrared laser looks straight down that line. Each shot draws two units from the same electric plant that has to carry you up the quarry grade.",
       highlights: [
         "Top-output electric plant with platinum catalysts and superconductors",
         "Fixed front pulse infrared laser with a high-resolution targeting computer for the driver",

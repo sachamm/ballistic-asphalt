@@ -42,7 +42,7 @@ export const CAB_TURRET_BLOCKED="The bed stands in the way: the cab's turret can
 export const HOVER_TURRET_BLOCKED="A hovercraft with three or four thrust fans cannot fire top-mounted weapons into its rear arc.";
 export const HOVER_HIGHER_TURRET_BLOCKED="The hovercraft's higher turret stands in the way: the lower turret cannot fire into that end's arc.";
 export const HOVER_OVERSIZED_TURRET_BLOCKED="Top-mounted weapons on this hovercraft cannot fire into the rear arc past three or four thrust fans, and a lower turret cannot fire past a higher turret.";
-export const TRACTOR_WINDJAMMER_BLOCKED="The tractor's raised windjammer stands in the way: the turret cannot fire into the front arc.";
+export const TRACTOR_WINDJAMMER_BLOCKED="The tractor's raised cab air deflector stands in the way: the turret cannot fire into the front arc.";
 export const turretBlockedMessage=design=>isTruckCab(design?.body)?CAB_TURRET_BLOCKED:isTractorBody(design?.body)?TRACTOR_WINDJAMMER_BLOCKED:isDragster(design?.body)?dragsterTurretBlockedMessage(design):isLongCarTrailer(design?.body)||isSemiTrailer(design?.body)?"The trailer's higher turret stands in the way: the lower turret cannot fire into that end's arc.":isHoverBody(design?.body)?(hoverTurretRearBlocked(Number(design?.thrustFans??3))?(isOversizedHover(design?.body)?HOVER_OVERSIZED_TURRET_BLOCKED:HOVER_TURRET_BLOCKED):HOVER_HIGHER_TURRET_BLOCKED):TURRET_BLOCKED;
 export function turretBlockedEnd(items,design,mount) {
   if(isTruckCab(design?.body))return mount==="turret"&&tallBed(design.bed)?"cabBack":"";

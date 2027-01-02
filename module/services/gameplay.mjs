@@ -1913,9 +1913,9 @@ async function resolveRoadField(actor,token,field,state,path,controlAt,onLoss,he
       const lit=tireFireChanges(actor.system,actor.system.tires.flatMap((tire,index)=>tire.value<prevTires[index]?[index]:[]),{modifier:effect.fireModifier,expires:state.turn+(effect.burnDuration??0)});
       if(Object.keys(lit).length) {
         await actor.update(lit);
-        summaries.push(`${actor.name}: incendiary tire spikes fire modifier +${effect.fireModifier}${"system.turnState.tireFireEffects" in lit?" on the damaged tires":""} through turn ${state.turn+effect.burnDuration}`);
+        summaries.push(`${actor.name}: incendiary spikes fire modifier +${effect.fireModifier}${"system.turnState.tireFireEffects" in lit?" on the damaged tires":""} through turn ${state.turn+effect.burnDuration}`);
       } else if(actor.system.tires.some((tire,index)=>tire.value<prevTires[index])) {
-        summaries.push(`${actor.name}: fireproof tires stop incendiary spike fire`);
+        summaries.push(`${actor.name}: fireproof tires stop fire from incendiary spikes`);
       }
     }
   }
@@ -5006,19 +5006,19 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return `${preset.name} installed on ${actor.name}.`;
   }
   if(action==="stockDesign") {
-    if(state.active)throw new Error("Load a stock design between encounters.");
-    if(actor.system.initialized||actor.system.originalConstruction?.chassis||actor.items.some(item=>item.system.kind==="plant"))throw new Error("A stock design can only be loaded before the vehicle's first build.");
+    if(state.active)throw new Error("Load a ready-made design between encounters.");
+    if(actor.system.initialized||actor.system.originalConstruction?.chassis||actor.items.some(item=>item.system.kind==="plant"))throw new Error("A ready-made design can only be loaded before the vehicle's first build.");
     if(!mayAddEquipment(actor,user))throw new Error(ADD_AFTER_BUILD);
-    const key=choice(payload.design,Object.keys(STOCK_DESIGNS),"stock design"),entry=requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications(),{ruleset:worldRuleset()});
+    const key=choice(payload.design,Object.keys(STOCK_DESIGNS),"ready-made design"),entry=requireAllowedStockDesign(STOCK_DESIGNS[key],worldPublications(),{ruleset:worldRuleset()});
     const data=stockDesignActorData(entry),existing=actor.items.contents.map(item=>item.id);
     const budget=Number.isFinite(actor.system.design?.budget)?actor.system.design.budget:0;
     const clearUnused=Object.fromEntries(RECORD_FACINGS.filter(face=>!(face in data.armor)&&face in (actor.system.armor??{})).map(face=>[face,{value:0,max:0,metal:0,metalMax:0}]));
     const updated=await actor.update({"system.design":replace({...data.design,budget}),"system.armor":{...clearUnused,...data.armor},"system.sidecarArmor":data.sidecarArmor,"system.notes":data.notes,"system.sidecar":replace(data.sidecar)});
-    if(!updated)throw new Error(`Could not load stock design ${entry.name} onto ${actor.name}.`);
+    if(!updated)throw new Error(`Could not load ready-made design ${entry.name} onto ${actor.name}.`);
     if(existing.length)await actor.deleteEmbeddedDocuments("Item",existing);
     const items=stockDesignItems(entry);
     if(items.length)await actor.createEmbeddedDocuments("Item",items);
-    return `Loaded stock design ${entry.name} (${bodyDisplayName(entry.design.body)}) onto ${actor.name}.${entry.gunners?` Assign a driver and ${entry.gunners} gunner${entry.gunners===1?"":"s"} before building.`:" Assign a driver and initialize the design when ready."}`;
+    return `Loaded ready-made design ${entry.name} (${bodyDisplayName(entry.design.body)}) onto ${actor.name}.${entry.gunners?` Assign a driver and ${entry.gunners} gunner${entry.gunners===1?"":"s"} before building.`:" Assign a driver and initialize the design when ready."}`;
   }
   if(action==="crew") {
     if(state.active)throw new Error("Assign crew between encounters.");

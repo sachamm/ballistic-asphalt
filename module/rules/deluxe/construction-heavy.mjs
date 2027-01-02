@@ -548,7 +548,7 @@ export function deluxeTractorValidation({
   lightFrame = false
 } = {}) {
   finite(fifthWheelGuard, "Fifth-wheel guard", { min: 0, integer: true });
-  finite(windjammerArmor, "Windjammer armor", { min: 0, integer: true });
+  finite(windjammerArmor, "Air deflector armor", { min: 0, integer: true });
   const errors = [];
   if (!isDeluxeTractorBody(body)) {
     errors.push(`Tractor body "${body}" is not available in Original (Deluxe 1985).`);
@@ -572,7 +572,7 @@ export function deluxeTractorValidation({
   }
   if (fifthWheelGuard > 0) errors.push("Fifth-wheel guard armor is not available in Original (Deluxe 1985).");
   if (windjammer || windjammerArmor > 0 || windjammerRetract) {
-    errors.push("Windjammers are not available in Original (Deluxe 1985).");
+    errors.push("Cab air deflectors are not available in Original (Deluxe 1985).");
   }
   if (streamlined || sloped || lightFrame) {
     errors.push("Streamlining, sloped armor, and light frames are not available in Original (Deluxe 1985).");
@@ -852,7 +852,7 @@ export function deluxeHelicopterDesign({
   const hasStowaway = Boolean(stowaway) || equipment.includes("stowaway");
   const hasPontoons = Boolean(pontoons) || equipment.includes("pontoons");
   if (hasStowaway && body !== "heliOneMan") {
-    errors.push("Only a one-seat helicopter can be built in stowaway format.");
+    errors.push("Only a one-seat helicopter can be built with a collapsible kit.");
   }
   errors.push(
     ...deluxeProhibitedHelicopterUpgradeErrors({

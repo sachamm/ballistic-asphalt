@@ -188,18 +188,18 @@ export function emergencyPlateConstruction({body="",trailerFrontWheels=0,emergen
 }
 export function windjammerConstruction({body="",windjammer=false,windjammerArmor=0,windjammerRetract=false,hasSpoiler=false}={},{factors=[1,1],ruleset=CLASSIC_RULESET}={}) {
   const errors=[];
-  finite(windjammerArmor,"Windjammer armor",{min:0,integer:true});
+  finite(windjammerArmor,"Air deflector armor",{min:0,integer:true});
   if(isDeluxeRuleset(ruleset)&&(windjammer||windjammerArmor>0||windjammerRetract)) {
-    return {cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors:["Windjammers are not available in Original (Deluxe 1985)."]};
+    return {cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors:["Cab air deflectors are not available in Original (Deluxe 1985)."]};
   }
   if(!windjammer) {
-    if(windjammerArmor>0)errors.push("Windjammer armor requires a windjammer.");
-    if(windjammerRetract)errors.push("A windjammer retract mechanism requires a windjammer.");
+    if(windjammerArmor>0)errors.push("Air deflector armor requires a cab air deflector.");
+    if(windjammerRetract)errors.push("An air deflector retract mechanism requires a cab air deflector.");
     return {cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};
   }
-  if(!isTractorBody(body)){errors.push("A windjammer can only be mounted on a tractor.");return {cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};}
-  if(hasSpoiler)errors.push("A tractor cannot mount both a windjammer and a spoiler.");
-  if(windjammerArmor>WINDJAMMER_ARMOR.maxPoints)errors.push(`Windjammer armor cannot exceed ${WINDJAMMER_ARMOR.maxPoints} points.`);
+  if(!isTractorBody(body)){errors.push("A cab air deflector can only be mounted on a tractor.");return {cost:0,weight:0,spaces:0,armorCost:0,armorWeight:0,errors};}
+  if(hasSpoiler)errors.push("A tractor cannot mount both a cab air deflector and a spoiler.");
+  if(windjammerArmor>WINDJAMMER_ARMOR.maxPoints)errors.push(`Air deflector armor cannot exceed ${WINDJAMMER_ARMOR.maxPoints} points.`);
   const armorCost=Math.round(windjammerArmor*WINDJAMMER_ARMOR.cost*factors[0]*100)/100;
   const armorWeight=Math.round(windjammerArmor*WINDJAMMER_ARMOR.weight*factors[1]*100)/100;
   return {cost:WINDJAMMER.cost+armorCost+(windjammerRetract?WINDJAMMER_RETRACT.cost:0),weight:WINDJAMMER.weight+armorWeight+(windjammerRetract?WINDJAMMER_RETRACT.weight:0),spaces:windjammerRetract?WINDJAMMER_RETRACT.spaces:0,armorCost,armorWeight,errors};

@@ -290,7 +290,7 @@ export function helicopterDesign(options = {}) {
   if (!isHelicopterPlant(plant)) errors.push(`A helicopter requires a helicopter power plant, not ${plant}.`);
   const [plantCost, plantWeight, plantSpaces, plantDP, power] = isHelicopterPlant(plant) ? HELICOPTER_PLANTS[plant] : [0, 0, 0, 0, 0];
 
-  if (stowaway && body !== "heliOneMan") errors.push("Only a one-seat helicopter can be built in stowaway format.");
+  if (stowaway && body !== "heliOneMan") errors.push("Only a one-seat helicopter can be built with a collapsible kit.");
   if (extraMainBlades > HELICOPTER_ACCESSORIES.extraMainBlade.maxExtra) errors.push("At most 3 extra main rotor blades can be added (5 blades total).");
   if (extraTailBlades > HELICOPTER_ACCESSORIES.extraTailBlade.maxExtra) errors.push("At most 3 extra stabilizing rotor blades can be added (5 blades total).");
   if (cacr && extraTailBlades > 0) errors.push("A coaxial counter-rotating blade system has no separate tail rotor; match extra blades on the main rotors.");
@@ -447,18 +447,18 @@ export function grasshopperSpec(options = {}) {
     }
     if (turrets > 0) errors.push("A Deluxe convertible helicopter car cannot mount turrets.");
   } else if (!isGrasshopperEligibleBody(body)) {
-    errors.push(`Body ${body} cannot be converted into a grasshopper.`);
+    errors.push(`Body ${body} cannot be made into a convertible helicopter.`);
   }
   if (!GRASSHOPPER_SPEC.allowedPlants.includes(plant)) {
-    errors.push("A grasshopper can only use a Mini or Small Helicopter power plant.");
+    errors.push("A convertible helicopter can only use a Mini or Small Helicopter power plant.");
   }
-  if (cacr) errors.push("A grasshopper cannot use a coaxial counter-rotating blade system.");
-  if (extraMainBlades > 0 || extraTailBlades > 0) errors.push("A grasshopper cannot use extra rotor blades.");
-  if (retractableLandingGear) errors.push("A grasshopper cannot use retractable landing gear.");
+  if (cacr) errors.push("A convertible helicopter cannot use a coaxial counter-rotating blade system.");
+  if (extraMainBlades > 0 || extraTailBlades > 0) errors.push("A convertible helicopter cannot use extra rotor blades.");
+  if (retractableLandingGear) errors.push("A convertible helicopter cannot use retractable landing gear.");
   const power = isHelicopterPlant(plant) ? HELICOPTER_PLANTS[plant][4] : 0;
   const airPerf = weight > 0 && power > 0 ? helicopterPerformance(power, weight, {plant, ruleset: options.ruleset ?? CLASSIC_RULESET}) : {acceleration: 0, topSpeed: deluxe && GRASSHOPPER_SPEC.allowedPlants.includes(plant) ? DELUXE_HELI_TOP_SPEEDS[plant] : 0};
   if (weight > 0 && power > 0 && airPerf.acceleration === 0) {
-    errors.push("Grasshopper weight exceeds its helicopter power plant's power factors (cannot fly).");
+    errors.push("Convertible helicopter weight exceeds its helicopter power plant's power factors (cannot fly).");
   }
   const groundTopSpeed = deluxe && GRASSHOPPER_SPEC.allowedPlants.includes(plant) && (weight === 0 || weight <= power) ? DELUXE_HELI_TOP_SPEEDS[plant] : 0;
   return {
@@ -721,7 +721,7 @@ export const HELICOPTER_DEFAULT_PLANTS = Object.freeze({
 });
 export const helicopterDefaultPlant = body => HELICOPTER_DEFAULT_PLANTS[body] ?? "heliSmall";
 
-export const HELICOPTER_LOCKED = "After the first build, a helicopter's stowaway frame, coaxial rotors, extra rotor blades, improved tail, maneuver foils, pontoons, retractable landing gear and grasshopper conversion cannot be changed on this vehicle; they are part of the original design.";
+export const HELICOPTER_LOCKED = "After the first build, a helicopter's collapsible kit, coaxial rotors, extra rotor blades, improved tail, maneuver foils, pontoons, retractable landing gear and convertible rotor system cannot be changed on this vehicle; they are part of the original design.";
 
 export const builtHelicopter = design => isHelicopterBody(design?.body) || Boolean(design?.grasshopper) ? {
   stowaway: Boolean(design?.stowaway),

@@ -49,7 +49,7 @@ export const rifleNormalFireBlocked = weapon => Boolean(attachedRifleGrenade(wea
 
 export function planRifleGrenadeAdapterFit(weapon) {
   if (!canFitRifleGrenadeAdapter(weapon)) {
-    throw new Error("A rifle-launched grenade adapter fits rifles, assault rifles, AVRs, Gauss rifles and laser rifles only.");
+    throw new Error("A rifle-launched grenade adapter fits rifles, assault rifles, anti-vehicle rifles, Gauss rifles and laser rifles only.");
   }
   if ((weapon.system.quantity ?? 1) !== 1) throw new Error("Split grouped rifles into individual records first.");
   if (weapon.system.storedIn) throw new Error("Retrieve this rifle before fitting a rifle-grenade adapter.");

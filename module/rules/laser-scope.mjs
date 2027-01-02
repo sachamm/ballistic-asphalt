@@ -48,7 +48,7 @@ export function personalGuidancePrice(weapon) {
     if(disposable)return {role:"rocket",field:"cost",amount:GUIDED_ROCKET_COST*(data.rocketPod?Math.max(1,finite(data.rockets??1,"Rockets",{min:0,integer:true})):1)};
     return {role:"rocket",field:"ammoCost",amount:GUIDED_ROCKET_COST};
   }
-  throw new Error("Personal laser guidance fits a laser targeting scope, a laser rifle, an MPRL, a PMML, or a rocket tripod weapon.");
+  throw new Error("Personal laser guidance fits a laser targeting scope, a laser rifle, a portable rocket launcher, a portable micro-missile launcher, or a rocket tripod weapon.");
 }
 
 // Guidance marks recorded on the encounter state for the current turn: [{turn, targetUuid, by}].

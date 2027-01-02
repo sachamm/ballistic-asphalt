@@ -22,7 +22,7 @@ export const EXPEDITION = [
     ],
     marketing: {
       headline: "Which bridges would you take twice?",
-      tagline: "Take the Atlas out to find water. Go back with the Index to drill.",
+      tagline: "Take the Gazetteer out to find water. Go back with the Index to drill.",
       modelYear: "2034",
       brochureCopy: "A map card will tell you where the bridge ought to be. At Red Pan the drivers keep a shorter list in pencil inside the cab door. Those are the crossings they'll trust with the drill. Swing the searchlight down the planks and give the last car a call before you start across.\n\nThe Spine pulls either Ledger flatbed, one at a time. We left the shooting to your escort and put the money into long-range radar and a Super truck plant. When the test crew asks for one more night, there's a bunk behind the wheel and a shop case for the morning rounds.",
       highlights: [
@@ -59,7 +59,7 @@ export const EXPEDITION = [
     }
   },
   {
-    key: "cv-atlas", name: "Ledger Atlas", family: "flatbed", division: "div30",
+    key: "cv-atlas", name: "Ledger Gazetteer", family: "flatbed", division: "div30",
     role: "survey equipment", manufacturer: "ledger", ruleset: "classic-2014",
     image: "systems/ballistic-asphalt/assets/samples/classic/vehicles/cv-atlas.jpg",
     roleSummary: "A dual-level survey flatbed that keeps long tripod bundles above the padded cases, with both decks open to the crew.",
@@ -74,7 +74,7 @@ export const EXPEDITION = [
       headline: "The case you want is always on the bottom",
       tagline: "Reach it from the side.",
       modelYear: "2034",
-      brochureCopy: "At two in the morning a warm line shows up under the schoolyard. By the time a sleepy crew can untie a stack of tripods and dig out the right case, the ground is cold again. Pack the Atlas with the long gear upstairs and every latch on the lower deck facing out.\n\nCheck the bubbles at the corners, slip a shim under the survey table and you're ready for the next reading. You have 50 spaces on the lower deck and 20 on the upper deck. Once you've picked the well site, the Spine can leave the Atlas on its legs and go fetch the drill.",
+      brochureCopy: "At two in the morning a warm line shows up under the schoolyard. By the time a sleepy crew can untie a stack of tripods and dig out the right case, the ground is cold again. Pack the Gazetteer with the long gear upstairs and every latch on the lower deck facing out.\n\nCheck the bubbles at the corners, slip a shim under the survey table and you're ready for the next reading. You have 50 spaces on the lower deck and 20 on the upper deck. Once you've picked the well site, the Spine can leave the Gazetteer on its legs and go fetch the drill.",
       highlights: [
         "40-foot dual-level semitrailer with a quick-release kingpin and eight solid rear tires",
         "55 points of fireproof armor on the upper deck and 65 underneath",

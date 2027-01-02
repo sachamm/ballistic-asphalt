@@ -42,11 +42,11 @@ export const isHostGyroslugger=item=>Boolean(item?.type==="weapon"&&item.system?
 export const underRifleHostEligible=item=>Boolean(item?.type==="weapon"&&item.system?.personal&&!item.system.storedIn&&UNDER_RIFLE_HOSTS.includes(baseProfile(item.system.personalProfile)));
 
 export function gyroShellSpec(type) {
-  return GYRO_SHELLS[choice(String(type??"").trim(),GYRO_SHELL_TYPES,"gyroslugger shell type")];
+  return GYRO_SHELLS[choice(String(type??"").trim(),GYRO_SHELL_TYPES,"rocket shell type")];
 }
 
 export function validateGyroRounds(rounds,capacity) {
-  if(!Array.isArray(rounds))throw new Error("Gyroslugger shells must be an array.");
+  if(!Array.isArray(rounds))throw new Error("Rocket shells must be an array.");
   if(rounds.length>capacity)throw new Error(`This weapon holds at most ${capacity} shell${capacity===1?"":"s"}.`);
   return rounds.map(shell=>gyroShellSpec(shell).key);
 }
@@ -56,20 +56,20 @@ export function gyroRoundsCost(rounds,capacity) {
 }
 
 export function gyroLoadedRounds(data) {
-  if(data?.kind!==GYROSLUGGER_KIND)throw new Error("Choose a gyroslugger or under-rifle gyroslugger.");
-  const capacity=finite(data.ammunition?.max,"Gyroslugger capacity",{min:1,max:2,integer:true});
+  if(data?.kind!==GYROSLUGGER_KIND)throw new Error("Choose a rocket-shell pistol or under-rifle rocket-shell gun.");
+  const capacity=finite(data.ammunition?.max,"Rocket-shell weapon capacity",{min:1,max:2,integer:true});
   const rounds=validateGyroRounds(data.rounds??[],capacity);
-  if(rounds.length!==data.ammunition.value)throw new Error("Record the exact shell load order matching the loaded shell count before using this gyroslugger.");
+  if(rounds.length!==data.ammunition.value)throw new Error("Record the exact shell load order matching the loaded shell count before using this rocket-shell weapon.");
   return {capacity,rounds};
 }
 
 export function planGyroLoad(data,{shells=[],paid=false,mode="replace"}={}) {
-  choice(mode,["replace","append"],"gyroslugger loading mode");
+  choice(mode,["replace","append"],"rocket shell loading mode");
   const append=paid||mode==="append";
-  const capacity=finite(data.ammunition?.max,"Gyroslugger capacity",{min:1,max:2,integer:true});
+  const capacity=finite(data.ammunition?.max,"Rocket-shell weapon capacity",{min:1,max:2,integer:true});
   const current=append?gyroLoadedRounds(data).rounds:[];
   const incoming=validateGyroRounds(shells,capacity);
-  if(append&&!incoming.length)throw new Error("Specify at least one gyroslugger shell to purchase and load.");
+  if(append&&!incoming.length)throw new Error("Specify at least one rocket shell to purchase and load.");
   const nextRounds=append?[...current,...incoming]:incoming;
   if(nextRounds.length>capacity)throw new Error(`Loading ${incoming.length} shell${incoming.length===1?"":"s"} exceeds this weapon's ${capacity}-shell capacity.`);
   return {
@@ -83,7 +83,7 @@ export function planGyroLoad(data,{shells=[],paid=false,mode="replace"}={}) {
 export function gyroSpareShell(type) {
   const spec=gyroShellSpec(type);
   return {
-    name:`Gyroslugger shell: ${spec.label}`,
+    name:`Rocket shell: ${spec.label}`,
     type:"component",
     img:"systems/ballistic-asphalt/assets/weapon.svg",
     flags:{"ballistic-asphalt":{source:{publication:"compendium-2e-1990",page:48}}},
@@ -102,19 +102,19 @@ export function gyroSpareShell(type) {
 
 export function planGyroReload(weapon,spareShells,{ruleset=CLASSIC_RULESET}={}) {
   if(!gyrosluggerItem(weapon)||weapon.system.storedIn||(weapon.system.durability?.value??0)<=0||(weapon.system.quantity??1)!==1) {
-    throw new Error("Choose an available unstored individual gyroslugger to reload.");
+    throw new Error("Choose an available unstored individual rocket-shell weapon to reload.");
   }
   const {capacity,rounds}=gyroLoadedRounds(weapon.system);
   const free=capacity-rounds.length;
-  if(free<=0)throw new Error("This gyroslugger is already fully loaded.");
-  if(!Array.isArray(spareShells)||!spareShells.length)throw new Error("Choose at least one spare gyroslugger shell to insert.");
-  if(spareShells.length>free)throw new Error(`This gyroslugger has room for at most ${free} more shell${free===1?"":"s"}.`);
+  if(free<=0)throw new Error("This rocket-shell weapon is already fully loaded.");
+  if(!Array.isArray(spareShells)||!spareShells.length)throw new Error("Choose at least one spare rocket shell to insert.");
+  if(spareShells.length>free)throw new Error(`This rocket-shell weapon has room for at most ${free} more shell${free===1?"":"s"}.`);
   const seen=new Set(),inserted=[];
   for(const shell of spareShells) {
     if(!gyroShellItem(shell)||shell.system.storedIn||(shell.system.durability?.value??0)<=0||(shell.system.ammunition?.value??0)<1||(shell.system.quantity??1)!==1) {
-      throw new Error("Choose available unstored individual spare gyroslugger shells.");
+      throw new Error("Choose available unstored individual spare rocket shells.");
     }
-    if(seen.has(shell.id))throw new Error("Each spare gyroslugger shell can only be inserted once.");
+    if(seen.has(shell.id))throw new Error("Each spare rocket shell can only be inserted once.");
     seen.add(shell.id);
     inserted.push(gyroShellSpec(shell.system.clipType).key);
   }
