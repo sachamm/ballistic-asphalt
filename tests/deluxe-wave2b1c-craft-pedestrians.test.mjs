@@ -210,7 +210,7 @@ test("rigs and rig-tow services honor 10-phase timers and 1d6 CT2 in Deluxe", as
   assert.deepEqual(await finishWindjammerOperations(rig, {...state, turn: 1, phase: 7}), []);
   // At turn 2 phase 2 (stamp 11), finishes
   const wjDone = await finishWindjammerOperations(rig, {...state, turn: 2, phase: 2});
-  assert.match(wjDone[0], /windjammer lowered/);
+  assert.match(wjDone[0], /cab air deflector lowered/);
 
   // Assault ramp closing also takes 10 phases in Deluxe
   trucker.system.lastFired = "";

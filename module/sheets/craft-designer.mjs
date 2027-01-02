@@ -41,7 +41,7 @@ export function applyCraftDesigner(ctx,system,{gasAllowed,publications,deluxeFam
     ctx.designChoices=ctx.designChoices.filter(c=>!["tire","hitch","hitchRelease"].includes(c.name));
     ctx.designFlags=ctx.designFlags.filter(f=>choices.flag(f.name));
   }
-  if(d.grasshopper||(allowed&&HELICOPTERS_OFFERED&&isGrasshopperEligibleBody(body)))flag("grasshopper","Grasshopper conversion");
+  if(d.grasshopper||(allowed&&HELICOPTERS_OFFERED&&isGrasshopperEligibleBody(body)))flag("grasshopper","Convertible helicopter");
   const plant=ctx.designChoices.find(c=>c.name==="plant");
   if(!choices&&!d.grasshopper) {
     // Switching back to land leaves the previous power unit until the owner

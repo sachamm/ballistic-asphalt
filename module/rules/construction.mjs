@@ -856,16 +856,16 @@ function vehicleConstruction({ ruleset = CLASSIC_RULESET, lowTech = false, secon
   if(plates.length&&(cycle||body==="trikeLight"||(trike&&reversed)||body==="subcompact"))errors.push(SPIKE_PLATE_BODY_REFUSAL);
   if(plates.some(data=>data.mount!=="underbody"))errors.push(SPIKE_PLATE_MOUNT_REFUSAL);
   if(boatPlant)errors.push("A boat power plant fits only a boat, personal watercraft or hovercraft.");
-  if(heliPlant&&!grasshopper)errors.push("A helicopter power plant fits only a helicopter or grasshopper.");
+  if(heliPlant&&!grasshopper)errors.push("A helicopter power plant fits only a helicopter or convertible helicopter.");
   if(!grasshopper&&fitted.some(data=>data.kind==="bomb"||data.kind==="clusterBomb"))errors.push("Bombs and cluster bombs can only be carried by aircraft.");
   let grasshopperResult=null;
   if(grasshopper) {
-    if(!helicoptersAvailable())errors.push("Grasshopper helicopter conversions are not enabled yet.");
+    if(!helicoptersAvailable())errors.push("Convertible helicopters are not enabled yet.");
     cost+=GRASSHOPPER_SPEC.cost;
     usedSpaces+=GRASSHOPPER_SPEC.extraPlantSpaces;
     const ghTurretCount=items.filter(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo").reduce((sum,item)=>sum+((item.system??item).quantity??1),0);
     if(!deluxe&&items.some(item=>(item.system??item).kind==="turret"&&(item.system??item).location!=="cargo"&&(!(item.system??item).popUp||turretPlace(item)===BACK_TURRET))) {
-      errors.push("A grasshopper can only mount an underbody pop-up turret.");
+      errors.push("A convertible helicopter can only mount an underbody pop-up turret.");
     }
     grasshopperResult=grasshopperSpec({body,plant,weight:Math.round(weight),turrets:ghTurretCount,cacr,extraMainBlades,extraTailBlades,retractableLandingGear,ruleset});
     errors.push(...grasshopperResult.errors);
@@ -1236,7 +1236,7 @@ function waterConstruction({
   const errors = cornerErrors(items,body);
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
   if (watercraft && passengers > 0) errors.push("Personal watercraft carry only the rider.");
-  if (grasshopper && !helicoptersAvailable()) errors.push("Grasshopper helicopter conversions are not enabled yet.");
+  if (grasshopper && !helicoptersAvailable()) errors.push("Convertible helicopters are not enabled yet.");
 
   let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0, spoiler = false, oarItems = 0;
   let tankGallons = 0, tanks = 0, batteries = 0;
@@ -1322,7 +1322,7 @@ function waterConstruction({
   const turretCapacity = BOAT_TURRET_CAPACITY[body] ?? 0;
   const maxTurrets = body === "yacht" && boatTop === "full" ? 2 : turretCapacity > 0 && boatTop !== "none" ? 1 : 0;
   if (grasshopper && turrets.some(item => !(item.system ?? item).popUp || turretPlace(item) === BACK_TURRET)) {
-    errors.push("A grasshopper can only mount an underbody pop-up turret.");
+    errors.push("A convertible helicopter can only mount an underbody pop-up turret.");
   }
   if (turrets.length > maxTurrets) {
     errors.push(boat && boatTop === "none" ? "Mounting a turret on a boat requires a full or half boat top." : `This ${boat ? "boat" : "watercraft"} supports at most ${maxTurrets} turret(s).`);
@@ -1423,7 +1423,7 @@ function hoverConstruction({
   nonnegative(budget, "Budget");
   const errors = [];
   if (crew - gunners !== 1) errors.push("Allocate one pilot and count each gunner among the crew.");
-  if (grasshopper && !helicoptersAvailable()) errors.push("Grasshopper helicopter conversions are not enabled yet.");
+  if (grasshopper && !helicoptersAvailable()) errors.push("Convertible helicopters are not enabled yet.");
 
   let itemCost = 0, itemWeight = 0, itemSpaces = 0, cargoUsed = 0, fittedGearCost = 0;
   let tankGallons = 0, tanks = 0, batteries = 0;
@@ -1576,7 +1576,7 @@ function hoverConstruction({
     itemCost += GRASSHOPPER_SPEC.cost;
     itemSpaces += GRASSHOPPER_SPEC.extraPlantSpaces;
     if (turrets.some(item => !(item.system ?? item).popUp || turretPlace(item) === BACK_TURRET)) {
-      errors.push("A grasshopper can only mount an underbody pop-up turret.");
+      errors.push("A convertible helicopter can only mount an underbody pop-up turret.");
     }
   }
   const result = hoverDesign({

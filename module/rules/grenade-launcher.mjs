@@ -87,7 +87,7 @@ export function validateGrenadeRounds(rounds, max = GRENADE_LAUNCHER_CAPACITY, {
   return rounds.map(entry => {
     const parsed = parseGrenadeRound(entry, {defaultGrade});
     if (!auto && GRENADE_LAUNCHER_GRADES[parsed.grade].aglOnly) {
-      throw new Error("Auto-grenade launcher and high-velocity grenades can only be loaded into an automatic grenade launcher.");
+      throw new Error("Automatic grenade launcher rounds and high-velocity grenades can only be loaded into an automatic grenade launcher.");
     }
     return parsed.token;
   });
@@ -111,7 +111,7 @@ export function grenadeRoundFlight(grade, range, {auto = false, maxRange = 1000,
   finite(maxRange, "Maximum grenade range", {min: 0});
   const spec = GRENADE_LAUNCHER_GRADES[grade];
   if (!auto) {
-    if (spec.aglOnly) throw new Error("Auto-grenade launcher and high-velocity grenades can only be fired from an automatic grenade launcher.");
+    if (spec.aglOnly) throw new Error("Automatic grenade launcher rounds and high-velocity grenades can only be fired from an automatic grenade launcher.");
     if (range > maxRange + 1e-8) throw new Error(`Target exceeds this grenade launcher's maximum range of ${maxRange} inches.`);
     return {flightPhases: isDeluxeRuleset(ruleset) ? DELUXE_GRENADE_FLIGHT_PHASES : GRENADE_FLIGHT_PHASES, minRange: 0, maxRange};
   }
@@ -119,7 +119,7 @@ export function grenadeRoundFlight(grade, range, {auto = false, maxRange = 1000,
     throw new Error(`High-velocity grenades have a minimum range of ${spec.minRange} inches.`);
   }
   if (range > spec.aglMaxRange + 1e-8) {
-    const label = grade === "hv" ? "High-velocity grenades" : grade === "gl" ? "Standard grenade launcher rounds fired from an automatic grenade launcher" : "Auto-grenade launcher rounds";
+    const label = grade === "hv" ? "High-velocity grenades" : grade === "gl" ? "Standard grenade launcher rounds fired from an automatic grenade launcher" : "Automatic grenade launcher rounds";
     throw new Error(`${label} reach at most ${spec.aglMaxRange} inches.`);
   }
   return {flightPhases: Math.max(1, Math.ceil(range / spec.speed)), minRange: spec.minRange, maxRange: spec.aglMaxRange};

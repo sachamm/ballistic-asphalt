@@ -134,7 +134,7 @@ test("Compendium p. 64 accessories, pp. 18-19/29/42 skills/moves/loose/steamroll
   for(const [s,pu] of [[40,7],[55,8],[60,10],[70,12],[80,14],[90,16],[100,18],[110,20]])assert.equal(windjammerPowerUsage(s),pu);
   const raised={body:"tractorCabover",windjammer:true,windjammerState:{lowered:false}},lowered={body:"tractorCabover",windjammer:true,windjammerState:{lowered:true}};
   assert.deepEqual([windjammerBlocksFrontTurret(raised),windjammerBlocksFrontTurret(lowered),turretBlockedEnd([tur("turret",4)],raised,"turret"),turretBlockedEnd([tur("turret",4)],lowered,"turret")],[true,false,"front",""]);
-  assert.match(turretBlockedMessage(raised),/windjammer/);
+  assert.match(turretBlockedMessage(raised),/cab air deflector/);
 
   // Trucker skill, 90° jackknife, 2.5 mph ultra-slow moves, loose trailers, steamrollering & targeting.
   assert.deepEqual([OPTIONAL_SKILLS.trucker.source.page,VEHICLE_SKILLS.includes("trucker"),vehicleSkill({body:"tractorCabover"}),vehicleSkill({body:"bus40"}),vehicleSkill({body:"cabOverEngine"})],[42,true,"trucker","trucker","trucker"]);

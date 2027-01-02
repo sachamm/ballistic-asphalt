@@ -29,7 +29,7 @@ export const isAirCapable = design => isHelicopterBody(design?.body) || Boolean(
 
 function requireAirVehicle(actor) {
   if (actor?.type !== "vehicle") throw new Error("This helicopter action requires a vehicle.");
-  if (!isAirCapable(actor.system?.design)) throw new Error("This action applies only to helicopters and grasshoppers.");
+  if (!isAirCapable(actor.system?.design)) throw new Error("This action applies only to helicopters and convertible helicopters.");
 }
 
 function defaultRotorDPs(design) {
@@ -114,7 +114,7 @@ export function heliSpeedRefusal(actor, controller, targetSpeed) {
   const takeoffHopper = Boolean(design?.grasshopper) && ["unfolding", "warmingUp", "liftoff"].includes(heli?.flightPhase);
   const airborneHopper = Boolean(design?.grasshopper) && Boolean(heli?.airborne);
   if (!isHeli && !airborneHopper && !takeoffHopper) return "";
-  if (takeoffHopper && targetSpeed !== 0) return "A grasshopper in takeoff sequence cannot change ground speed; remain at 0 mph until liftoff.";
+  if (takeoffHopper && targetSpeed !== 0) return "A convertible helicopter in takeoff sequence cannot change ground speed; remain at 0 mph until liftoff.";
   if (!controller) return "Assign a pilot with Helicopter Pilot skill first.";
   const skillErr = helicopterPilotRefusal(characterSkill(controller.system, "helicopterPilot"));
   if (skillErr) return skillErr;
@@ -386,7 +386,7 @@ export async function helicopterAction(actor, action, payload, state, user, deps
     let label = "";
     if (grasshopper && !next.warmedUp) {
       next.flightPhase = "unfolding"; next.unfoldTurnsLeft = GRASSHOPPER_SPEC.deployTurns; next.warmupTurnsLeft = GRASSHOPPER_SPEC.warmupTurns;
-      label = "begins grasshopper rotor deployment (1 turn unfold, then 3 turns warm-up, then liftoff)";
+      label = "begins convertible helicopter rotor deployment (1 turn unfold, then 3 turns warm-up, then liftoff)";
     } else if (!next.warmedUp) {
       next.flightPhase = "warmingUp"; next.warmupTurnsLeft = GRASSHOPPER_SPEC.warmupTurns;
       label = "begins rotor warm-up (3 turns warm-up, then 1 turn liftoff)";
@@ -713,7 +713,7 @@ export async function heliEndTurn(actor, state, update, {roll, engineOut = false
       reports.push(`${actor.name}: rotor deployment aborted (${sunkOnWater ? "sunk too far to take off" : "engine or qualified pilot unavailable"}).`);
     } else {
       heli.unfoldTurnsLeft = Math.max(0, heli.unfoldTurnsLeft - 1); changed = true;
-      if (heli.unfoldTurnsLeft === 0) { heli.flightPhase = "warmingUp"; reports.push(`${actor.name}: grasshopper rotors unfolded; beginning 3-turn rotor warm-up.`); }
+      if (heli.unfoldTurnsLeft === 0) { heli.flightPhase = "warmingUp"; reports.push(`${actor.name}: convertible helicopter rotors unfolded; beginning 3-turn rotor warm-up.`); }
     }
   } else if (heli.flightPhase === "warmingUp") {
     if (engineOut || !pilotQualified || sunkOnWater) {

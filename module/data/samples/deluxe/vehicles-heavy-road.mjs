@@ -436,7 +436,7 @@ export const HEAVY_ROAD = [
   },
   {
     "key": "v-bus-30-d40",
-    "name": "Highline Express 30",
+    "name": "Highline Crosstown 30",
     "family": "bus",
     "division": "div40",
     "role": "transit",
@@ -487,7 +487,7 @@ export const HEAVY_ROAD = [
       "headline": "Fourteen Through Tickets to Central Terminal",
       "tagline": "Leave the transfer off the timetable.",
       "modelYear": "2034",
-      "brochureCopy": "Every transfer costs a few minutes. Miss the last connection at the county line and it costs a night. The Express 30 lets a depot put fourteen passengers on the trunk road in the same seats they boarded at the township stop.\n\nFrom the driver’s window to the back row, every side panel carries the same thickness of armor. Radar helps the driver keep track of traffic on the night leg. If a tail gets too close, the heavy smoke dispenser can screen the departure from a lonely interchange.",
+      "brochureCopy": "Every transfer costs a few minutes. Miss the last connection at the county line and it costs a night. The Crosstown 30 lets a depot put fourteen passengers on the trunk road in the same seats they boarded at the township stop.\n\nFrom the driver’s window to the back row, every side panel carries the same thickness of armor. Radar helps the driver keep track of traffic on the night leg. If a tail gets too close, the heavy smoke dispenser can screen the departure from a lonely interchange.",
       "highlights": [
         "30-foot coach with 14 standard passenger places and one spare interior space",
         "26 points on each of four side panels, with 36 across the nose",

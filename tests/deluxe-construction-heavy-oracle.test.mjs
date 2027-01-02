@@ -435,7 +435,7 @@ test("Deluxe tractors (4) and semis (5) reject semiDualFlatbed, 5th-wheel guard,
   assert.equal(badTractor.acceleration, 0);
   assert.ok(badTractor.errors.some(err => err.includes("truckGasLarge")));
   assert.ok(badTractor.errors.some(err => err.includes("Fifth-wheel guard")));
-  assert.ok(badTractor.errors.some(err => err.includes("Windjammers")));
+  assert.ok(badTractor.errors.some(err => err.includes("Cab air deflectors")));
 
   const goodSemi = deluxeSemiTrailerValidation({ body: "semiReefer", tire: "resistant" });
   assert.equal(goodSemi.valid, true);
@@ -656,7 +656,7 @@ test("Deluxe helicopters (4 bodies, 4 plants, 7 accessories + skids + hangGlider
     equipmentKinds: ["stowaway"]
   });
   assert.equal(stowawayViaEquipment.valid, false);
-  assert.ok(stowawayViaEquipment.errors.some(err => err.includes("stowaway")));
+  assert.ok(stowawayViaEquipment.errors.some(err => err.includes("collapsible kit")));
 
   const pontoonsViaEquipment = deluxeHelicopterDesign({
     body: "heliOneMan",

@@ -71,10 +71,10 @@ export async function configurePersonalGuidance(actor,payload,state,user,{paid=f
   const weapon=actor.items.get(payload.itemId);
   if(!weapon||(weapon.system.quantity??1)!==1||weapon.system.storedIn)throw new Error("Choose an individual retrieved personal or tripod weapon.");
   const canLaser=canGuidePersonalLaser(weapon),canRocket=canBePersonallyGuided(weapon);
-  if(!canLaser&&!canRocket)throw new Error("Personal laser guidance fits a laser targeting scope, a laser rifle, an MPRL, a PMML, or a rocket tripod weapon.");
+  if(!canLaser&&!canRocket)throw new Error("Personal laser guidance fits a laser targeting scope, a laser rifle, a portable rocket launcher, a portable micro-missile launcher, or a rocket tripod weapon.");
   const role=payload.role?choice(payload.role,["laser","rocket"],"guidance role"):canLaser?"laser":"rocket";
   if(role==="laser"&&!canLaser)throw new Error("Fit a laser targeting scope or choose a laser rifle to tune for laser guidance.");
-  if(role==="rocket"&&!canRocket)throw new Error("Only MPRL, PMML and rocket-firing tripod weapons can use personal laser-guided rockets.");
+  if(role==="rocket"&&!canRocket)throw new Error("Only portable rocket launchers, portable micro-missile launchers and rocket-firing tripod weapons can use personal laser-guided rockets.");
   if(role==="laser") {
     if(weapon.system.guidanceLink)throw new Error("This laser or scope is already tuned for laser guidance.");
     const nextCost=(weapon.system.cost??0)+GUIDANCE_LASER_COST;

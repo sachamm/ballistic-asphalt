@@ -327,7 +327,7 @@ export const DELUXE_DRIVERS = deepFreeze(attachTokenImage([
         },
         {
           "month": 6,
-          "note": "Qualified for supervised relief shifts on Highline Express 30 coaches; $1,650 saved."
+          "note": "Qualified for supervised relief shifts on Highline Crosstown 30 coaches; $1,650 saved."
         }
       ]
     },
@@ -355,10 +355,10 @@ export const DELUXE_DRIVERS = deepFreeze(attachTokenImage([
         "role": "driver",
         "nickname": "Relief Coach 9",
         "condition": "fleet-maintained",
-        "notes": "Depot Highline Express 30 coach she covers on apprentice relief runs along the Central Terminal trunk line."
+        "notes": "Depot Highline Crosstown 30 coach she covers on apprentice relief runs along the Central Terminal trunk line."
       }
     ],
-    "backstory": "After graduating from the Highline Transit Corp. driving yard at Central Terminal, Mei-Lin Zhou drew the outer township loops in a Highline Hopper and earned two depot commendations for steering passengers clear of an overpass skirmish. Regular paychecks and relief shifts on Highline Express 30 coaches are slowly funding her senior commercial ticket.\n\nOn the highway she puts rider safety above ego, holding wide defensive lanes and relying on smoke or tear gas to deter boarders. Tonight a factory-shift strike blockade has trapped a loaded Highline Hopper at an outer turnaround, and depot dispatch refuses to send armed escort to bring her riders home."
+    "backstory": "After graduating from the Highline Transit Corp. driving yard at Central Terminal, Mei-Lin Zhou drew the outer township loops in a Highline Hopper and earned two depot commendations for steering passengers clear of an overpass skirmish. Regular paychecks and relief shifts on Highline Crosstown 30 coaches are slowly funding her senior commercial ticket.\n\nOn the highway she puts rider safety above ego, holding wide defensive lanes and relying on smoke or tear gas to deter boarders. Tonight a factory-shift strike blockade has trapped a loaded Highline Hopper at an outer turnaround, and depot dispatch refuses to send armed escort to bring her riders home."
   },
   {
     "key": "d-rookie-caleb-foster",
@@ -2140,7 +2140,7 @@ export const DELUXE_DRIVERS = deepFreeze(attachTokenImage([
         },
         {
           "month": 66,
-          "note": "Earned basic rotorcraft checkride at High Mesa Field for Grasshopper transit."
+          "note": "Earned basic rotorcraft checkride at High Mesa Field for convertible helicopter transit."
         }
       ]
     },

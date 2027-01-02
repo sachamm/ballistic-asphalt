@@ -20,7 +20,7 @@ import {Document,command,driver,gm,observer,owner,resetGameplay,token,vehicle} f
 // Independent expected figures for every stock design (#533): recomputed from
 // construction() below so any drift in construction math or design data fails.
 const EXPECTED={
-  tinSprocket:{cost:2870,weight:798,maxLoad:800,usedSpaces:4,spaces:4,cargoSpaces:0,acceleration:10,topSpeed:120,handlingClass:2},
+  ochreMagpie:{cost:2680,weight:767,maxLoad:800,usedSpaces:4,spaces:4,cargoSpaces:0,acceleration:10,topSpeed:157.5,handlingClass:1},
   copperRivet:{cost:3912,weight:2295,maxLoad:2300,usedSpaces:7,spaces:7,cargoSpaces:0,acceleration:5,topSpeed:92.5,handlingClass:4},
   flintStrider:{cost:4406,weight:1096,maxLoad:1100,usedSpaces:5,spaces:5,cargoSpaces:0,acceleration:10,topSpeed:125,handlingClass:2},
   shingleRunner:{cost:4824,weight:1445,maxLoad:1600,usedSpaces:6,spaces:8,cargoSpaces:0,acceleration:5,topSpeed:105,handlingClass:2},
@@ -32,10 +32,10 @@ const EXPECTED={
   ironSpindle:{cost:12150,weight:3984,maxLoad:4070,usedSpaces:10,spaces:10,cargoSpaces:0,acceleration:10,topSpeed:120,handlingClass:4},
   shalePlow:{cost:12188,weight:3014,maxLoad:3080,usedSpaces:10,spaces:11,cargoSpaces:0,acceleration:5,topSpeed:102.5,handlingClass:3},
   brickyardDash:{cost:13555,weight:2964,maxLoad:3200,usedSpaces:10,spaces:10,cargoSpaces:0,acceleration:10,topSpeed:145,handlingClass:5},
-  brimstoneSaloon:{cost:16253,weight:5212,maxLoad:5610,usedSpaces:13,spaces:16,cargoSpaces:0,acceleration:5,topSpeed:117.5,handlingClass:3},
+  hearthSaloon:{cost:16253,weight:5212,maxLoad:5610,usedSpaces:13,spaces:16,cargoSpaces:0,acceleration:5,topSpeed:117.5,handlingClass:3},
   redrockFlatbed:{cost:17418,weight:6309,maxLoad:7800,usedSpaces:13,spaces:13,cargoSpaces:11,acceleration:5,topSpeed:105,handlingClass:2},
   turnpikeCarryall:{cost:18030,weight:5710,maxLoad:6050,usedSpaces:14,spaces:14,cargoSpaces:7,acceleration:5,topSpeed:112.5,handlingClass:2},
-  kilnBastion:{cost:19141,weight:3446,maxLoad:4200,usedSpaces:10,spaces:13,cargoSpaces:0,acceleration:5,topSpeed:92.5,handlingClass:3},
+  kilnRedoubt:{cost:19141,weight:3446,maxLoad:4200,usedSpaces:10,spaces:13,cargoSpaces:0,acceleration:5,topSpeed:92.5,handlingClass:3},
   basaltSled:{cost:19614,weight:5257,maxLoad:5760,usedSpaces:13,spaces:13,cargoSpaces:0,acceleration:5,topSpeed:117.5,handlingClass:3},
   meridianFormula:{cost:27420,weight:3776,maxLoad:4400,usedSpaces:10,spaces:15,cargoSpaces:0,acceleration:10,topSpeed:157.5,handlingClass:8},
   velvetTouring:{cost:27724,weight:6572,maxLoad:6600,usedSpaces:16,spaces:19,cargoSpaces:0,acceleration:5,topSpeed:112.5,handlingClass:3},
@@ -194,14 +194,14 @@ test("stockDesign clears unused car facings and stale sidecar keys when loading 
   assert.equal(car.system.armor.underbody.max,0);
 
   // Loading a solo cycle afterwards clears stale sidecar keys completely.
-  const soloReport=await execute({action:"stockDesign",actorUuid:car.uuid,payload:{design:"tinSprocket"}},owner);
-  assert.match(soloReport,/Pewter Pinion/);
+  const soloReport=await execute({action:"stockDesign",actorUuid:car.uuid,payload:{design:"ochreMagpie"}},owner);
+  assert.match(soloReport,/Ochre Magpie/);
   assert.equal(car.system.design.sidecar,"");
   assert.deepEqual(car.system.sidecar,{attached:false});
   assert.equal(car.system.design.budget,15000,"existing budget still preserved");
   await command("build",car);
   assert.equal(car.system.initialized,true);
-  assert.equal(car.system.topSpeed,EXPECTED.tinSprocket.topSpeed);
+  assert.equal(car.system.topSpeed,EXPECTED.ochreMagpie.topSpeed);
 
   // Loading Anvil Rig onto a fresh vehicle builds cleanly with sidecar attached and exact stats.
   const rig=vehicle("Rig",pilot);

@@ -96,7 +96,7 @@ test("folding stock rules: eligible classes, GE change, and to-hit modifiers",()
   assert.equal(foldingStockClass(derringer),null);
   assert.ok(FOLDING_STOCK_PISTOLS.includes("gaussPistol"));
   assert.ok(FOLDING_STOCK_LONG_ARMS.includes("doubleShotgun"));
-  assert.throws(()=>planFoldingStockFit(bazooka),/pistols, rifles, shotguns, gyrosluggers and submachine guns only/);
+  assert.throws(()=>planFoldingStockFit(bazooka),/pistols, rifles, shotguns, rocket-shell pistols and submachine guns only/);
   // Pistol starts unfolded: +1 GE (1->2), +1 to hit.
   const fitPistol=planFoldingStockFit(pistol);
   assert.deepEqual([fitPistol.folded,fitPistol.ge,fitPistol.cost],[false,2,110]);

@@ -50,13 +50,13 @@ export const DEFAULT_PRACTICE_DESIGN="tarmacPacer";
 
 export const STOCK_DESIGNS=Object.freeze({
   // --- Budget & Light Classic Designs ---
-  tinSprocket:Object.freeze({
-    name:"Pewter Pinion",
-    role:"Budget light cycle with a nose-mounted machine gun and standard tires.",
-    design:{body:"cycleLight",chassis:"standard",suspension:"heavy",plant:"cycle1",tire:"standard",wheels:2,driverSide:""},
+  ochreMagpie:Object.freeze({
+    name:"Ochre Magpie",
+    role:"Budget light cycle that rides past first, then fires a rear micro-missile launcher on reinforced tires.",
+    design:{body:"cycleLight",chassis:"standard",suspension:"improved",plant:"cycle2",tire:"reinforced",wheels:2,driverSide:""},
     crew:1,gunners:0,passengers:0,
-    armor:armorMap(10,7),
-    items:[{preset:"gun",mount:"front"}]
+    armor:armorMap(4,9),
+    items:[{preset:"microLauncher",mount:"rear"}]
   }),
   copperRivet:Object.freeze({
     name:"Copper Rivet",
@@ -152,7 +152,7 @@ export const STOCK_DESIGNS=Object.freeze({
       {preset:"mine",mount:"rear"},{preset:"extinguisher"}
     ]
   }),
-  brimstoneSaloon:Object.freeze({
+  hearthSaloon:Object.freeze({
     name:"Hearth Saloon",
     role:"Mid-tier four-door sedan sporting a two-space turret recoilless rifle, front bumper spikes and rear flaming oil.",
     design:{body:"sedan",chassis:"heavy",suspension:"heavy",plant:"car4",tire:"resistant",wheels:4,steelbelt:true,armorType:"fireproof"},
@@ -198,7 +198,7 @@ export const STOCK_DESIGNS=Object.freeze({
       {preset:"brakeControl"},{preset:"aimComputer"},{preset:"improvedExtinguisher"}
     ]
   }),
-  kilnBastion:Object.freeze({
+  kilnRedoubt:Object.freeze({
     name:"Kiln Redoubt",
     role:"Reversed extra-heavy trike mounting a turret medium laser, front machine gun and solid tires.",
     design:{body:"trikeXL",chassis:"extraHeavy",suspension:"heavy",plant:"cycle5",tire:"solid",wheels:3,reversed:true},
@@ -344,7 +344,7 @@ export const STOCK_DESIGNS=Object.freeze({
 export function stockDesignItems(entry) {
   return (entry.items??[]).map(spec=>{
     const base=INSTALLABLE_PRESETS[spec.preset];
-    if(!base)throw new Error(`Unknown equipment preset "${spec.preset}" in stock design "${entry.name}".`);
+    if(!base)throw new Error(`Unknown equipment preset "${spec.preset}" in ready-made design "${entry.name}".`);
     const item=clone(base);
     if(spec.mount!==undefined)item.system.mount=spec.mount;
     if(spec.location!==undefined)item.system.location=spec.location;

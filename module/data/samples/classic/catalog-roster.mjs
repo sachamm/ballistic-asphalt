@@ -87,7 +87,7 @@ export const CLASSIC_ASSIGNMENTS = Object.freeze({
   ]),
   ace: Object.freeze([
     assignment("driving",
-      vehicle("flare", "Arclight Flare", "racing", "open circuit", "div80"),
+      vehicle("flare", "Arclight Filament", "racing", "open circuit", "div80"),
       vehicle("umbra", "Arclight Umbra", "car5", "metal arena champion", "div60")),
     assignment("boatPilot",
       vehicle("oar", "Sounding Oar", "boat", "offshore escort", "div100", "boatPilot"),
@@ -98,7 +98,7 @@ export const CLASSIC_ASSIGNMENTS = Object.freeze({
     assignment("trucker",
       vehicle("spine", "Ledger Spine", "tractor", "expedition convoy", "div100", "trucker"),
       vehicle("index", "Ledger Index", "flatbed", "drilling rig", "div40", "trucker"),
-      vehicle("atlas", "Ledger Atlas", "flatbed", "survey equipment", "div30", "trucker")),
+      vehicle("atlas", "Ledger Gazetteer", "flatbed", "survey equipment", "div30", "trucker")),
     assignment("hoverPilot",
       vehicle("surge", "Fen Surge", "hovercraft", "tidal pursuit", "div80", "hoverPilot"),
       vehicle("ebb", "Fen Ebb", "amphibian", "estuary patrol", "div60", "driving", "boatPilot"),

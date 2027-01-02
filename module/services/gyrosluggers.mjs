@@ -65,8 +65,8 @@ export async function attachUnderRifle(actor,payload,state,user) {
     return `${actor.name}: detached ${ur.name}.`;
   }
   const host=actor.items.get(hostId);
-  if(!host||!underRifleHostEligible(host)||host.id===ur.id||(host.system.quantity??1)!==1)throw new Error("Attach an under-rifle weapon to an available rifle or gyroslugger.");
-  if(actor.items.some(entry=>entry.id!==ur.id&&underRifleItem(entry)&&entry.system.attachedTo===host.id))throw new Error("A rifle or gyroslugger may carry at most one under-rifle weapon.");
+  if(!host||!underRifleHostEligible(host)||host.id===ur.id||(host.system.quantity??1)!==1)throw new Error("Attach an under-rifle weapon to an available rifle or rocket-shell pistol.");
+  if(actor.items.some(entry=>entry.id!==ur.id&&underRifleItem(entry)&&entry.system.attachedTo===host.id))throw new Error("A rifle or rocket-shell pistol may carry at most one under-rifle weapon.");
   const proposed=actor.items.contents.map(entry=>entry.id===ur.id?{id:entry.id,name:entry.name,type:entry.type,system:{...entry.system,attachedTo:host.id}}:entry);
   attachedUnderRifle(proposed.find(entry=>entry.id===ur.id),proposed);
   await savePerson(actor,{items:[itemPatch(ur,{"system.attachedTo":host.id})]},()=>ur.system.attachedTo===host.id,`attaching ${ur.name} to ${host.name}`);
@@ -75,8 +75,8 @@ export async function attachUnderRifle(actor,payload,state,user) {
 
 // Add or purchase a spare 1/2-GE gyroslugger shell between encounters (p. 48 note c).
 export async function gyroShellEquipment(actor,action,payload,state,user) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to manage gyroslugger shells.");
-  if(state.active)throw new Error("Change gyroslugger spares between encounters.");
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to manage rocket shells.");
+  if(state.active)throw new Error("Change spare rocket shells between encounters.");
   const shell=requireAllowedPreset(gyroSpareShell(payload.shellType),worldPublications());
   assertCarriedLoadLegal(actor,[...actor.items.contents,shell],{mode:"addition",geError:limit=>`This spare shell exceeds the ${limit}-GE carrying limit.`});
   if(action==="buyGyroShell")await chargeCampaign(actor,{cost:shell.system.cost,kind:"personalPurchase",name:shell.name,insufficient:`Insufficient campaign funds; ${shell.name} costs $${shell.system.cost}.`});
@@ -86,11 +86,11 @@ export async function gyroShellEquipment(actor,action,payload,state,user) {
 
 // Load gyroslugger or URGS shells between encounters (setup replace or paid append).
 export async function loadGyroslugger(actor,payload,state,user) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to load a gyroslugger.");
-  if(state.active)throw new Error("Load gyroslugger shells directly between encounters; during an encounter, reload from carried spare shells.");
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to load a rocket-shell weapon.");
+  if(state.active)throw new Error("Load rocket shells directly between encounters; during an encounter, reload from carried spare shells.");
   const weapon=actor.items.get(payload.itemId);
   if(!gyrosluggerItem(weapon)||weapon.system.storedIn||(weapon.system.durability?.value??0)<=0||(weapon.system.quantity??1)!==1) {
-    throw new Error("Choose an available unstored individual gyroslugger.");
+    throw new Error("Choose an available unstored individual rocket-shell weapon.");
   }
   const paid=payload.paid===true;
   const plan=planGyroLoad(weapon.system,{shells:payload.shells??[],paid,mode:paid?"append":(payload.mode??"replace")});
@@ -108,7 +108,7 @@ export async function loadGyroslugger(actor,payload,state,user) {
 
 // Break-open reload during an encounter (1 second / 5 phases per shell inserted) or immediate between encounters (p. 48 note c).
 export async function reloadGyroslugger(actor,payload,state,user,{assertMovementComplete}) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload a gyroslugger.");
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to reload a rocket-shell weapon.");
   const ruleset=activeRuleset(state),perTurn=phasesPerTurn(ruleset);
   const weapon=actor.items.get(payload.itemId);
   const shellIds=Array.isArray(payload.shellIds)?payload.shellIds:payload.shellId?[payload.shellId]:[];
@@ -139,7 +139,7 @@ export async function reloadGyroslugger(actor,payload,state,user,{assertMovement
     actor,
     {"system.personalOperation":replace(operation),"system.lastFired":key,...(foot?{"system.pedestrian.pace":"stationary"}:{})},
     ()=>actor.system.personalOperation?.kind===GYRO_RELOAD_KIND&&actor.system.personalOperation.at===at&&actor.system.lastFired===key,
-    `starting gyroslugger reload of ${weapon.name}`
+    `starting rocket-shell reload of ${weapon.name}`
   );
   await holdOperation(before,operation,state);
   return `${actor.name}: breaking open ${weapon.name} to insert ${plan.inserted.length} shell${plan.inserted.length===1?"":"s"}; completes in ${plan.phases} phases.`;
@@ -154,14 +154,14 @@ export async function finishGyroReload(actor,operation) {
     plan=planGyroReload(weapon,spares);
     report=`${actor.name}: reloaded ${weapon.name} with [${plan.inserted.join(", ")}] (${plan.nextRounds.length} / ${weapon.system.ammunition.max} shells).`;
   } catch(error) {
-    report=`${actor.name}: gyroslugger reload cancelled; ${error.message}.`;
+    report=`${actor.name}: rocket-shell reload cancelled; ${error.message}.`;
   }
   const unsaved=await tryPerson(
     actor,
     {"system.personalOperation":replace({}),...(plan?{items:[itemPatch(weapon,{"system.ammunition.value":plan.nextRounds.length,"system.rounds":plan.nextRounds})]}:{})},
     ()=>!actor.system.personalOperation?.encounter&&(!plan||weapon.system.ammunition.value===plan.nextRounds.length)
   );
-  if(unsaved)return {pending:`${actor.name}: the end of the gyroslugger reload ${unsaved}; it stays pending and is tried again at the next phase end.`};
+  if(unsaved)return {pending:`${actor.name}: the end of the rocket-shell reload ${unsaved}; it stays pending and is tried again at the next phase end.`};
   if(plan) {
     const gone=await confirmedWrite(()=>actor.deleteEmbeddedDocuments("Item",plan.shellIds),()=>plan.shellIds.every(id=>!actor.items.get(id)));
     if(!gone.saved)report+=` (spare shell record could not be removed; GM deletes it by hand)`;
@@ -188,7 +188,7 @@ async function placeGyroCloud(scene,point,kind,level,state,scale) {
 
 // Fire a gyroslugger (GS1/GS2) or under-rifle gyroslugger (URGS) with all 7 shell types (Compendium pp. 47-48).
 export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPose,assertMovementComplete,roadZones,localState,roll,saveEncounter,burstHits}) {
-  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a gyroslugger.");
+  if(actor?.type!=="driver"||!actor.testUserPermission(user,"OWNER"))throw new Error("Own this character to fire a rocket-shell weapon.");
   if(!state.active||payload.phase!==`${state.id}:${state.turn}:${state.phase}`)throw new Error("Use the current encounter phase.");
   const ruleset=activeRuleset(state);
   if(!controlsAvailable(actor.system,{ruleset}))throw new Error("This character cannot act.");
@@ -199,13 +199,13 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
 
   const weapon=actor.items.get(payload.itemId),data=weapon?.system;
   if(!gyrosluggerItem(weapon)||data.storedIn||(data.durability?.value??0)<=0||(data.quantity??1)!==1) {
-    throw new Error("Choose an available unstored individual gyroslugger.");
+    throw new Error("Choose an available unstored individual rocket-shell weapon.");
   }
   if(underRifleItem(weapon)&&!attachedUnderRifle(weapon,actor.items.contents)) {
-    throw new Error("Attach this under-rifle weapon to a rifle or gyroslugger first.");
+    throw new Error("Attach this under-rifle weapon to a rifle or rocket-shell pistol first.");
   }
   const {rounds}=gyroLoadedRounds(data);
-  if(!rounds.length)throw new Error("This gyroslugger is empty.");
+  if(!rounds.length)throw new Error("This rocket-shell weapon is empty.");
   const key=personalTurnKey(state);
   if(data.lastFired===key)throw new Error("This weapon has already fired this turn.");
   // Compendium p. 48 note d: rifle + UR cannot both fire in one turn; exception: GS + attached URGS may both fire!
@@ -338,7 +338,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
       directCloud={kind:shell.cloud,level:levelOf(target)};
       if(shell.paintVehicle&&!person) {
         const coat=coatFor("paint",side,state.turn);
-        if(coat){hits.push({actorUuid:target.actor.uuid,amount:0,coat:{...coat,field:"paint"},cause:"paint gyroslugger shell"});notes.push(`coated ${target.actor.name} with paint through turn ${coat.until}`);}
+        if(coat){hits.push({actorUuid:target.actor.uuid,amount:0,coat:{...coat,field:"paint"},cause:"paint rocket shell"});notes.push(`coated ${target.actor.name} with paint through turn ${coat.until}`);}
       }
     } else {
       const rolled=await roll(shell.damage);
@@ -350,7 +350,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
         amount,dice:rolled.dice,burst:Boolean(shell.burst),
         ...(shell.metalLossFrom?{metalLossFrom:shell.metalLossFrom}:{}),
         ...(shell.fireModifier?{fireModifier:shell.fireModifier,burnDuration:shell.burnDuration}:{}),
-        vehicleEffect:"full",travelHeading,cause:`${shell.label.toLowerCase()} gyroslugger shell`
+        vehicleEffect:"full",travelHeading,cause:`${shell.label.toLowerCase()} rocket shell`
       });
       notes.push(`${shell.halfDie?"1/2d6":shell.damage} [${rolled.dice.join(", ")}] = ${raw}; ${amount} damage queued`);
       if(shell.burst&&burstHits) {

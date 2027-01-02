@@ -23,7 +23,7 @@ export const SWITCHED_DEVICES=Object.freeze({
   radarJammer:Object.freeze({kind:JAMMER_KIND,record:"jammer",meter:"jammerUse",drain:1,label:"radar jammer",running:jammerOn,
     note:"Radar aimed at this vehicle is blocked on a roll of 1 to 4 on one die; its own radar and radar-guided weapons do not work while it is on."}),
   radioBlocker:Object.freeze({kind:BLOCKER_KIND,record:"radioBlocker",meter:"radioBlockerUse",drain:BLOCKER_DRAIN,label:"radio blocker",running:blockerOn,
-    note:"Within three miles no radio, limpet beacon or radar works, its own included; within one mile radar-guided missiles and vehicles driven by radio go out of control."})
+    note:"Within three miles no radio, homing beacon or radar works, its own included; within one mile radar-guided missiles and vehicles driven by radio go out of control."})
 });
 
 const sentence=text=>text[0].toUpperCase()+text.slice(1);

@@ -162,7 +162,7 @@ test("helicopterDesign prices and validates bodies, CACR, extra blades, foils, r
   });
   assert.equal(bad.valid, false);
   assert(bad.errors.some(e => /requires a helicopter power plant/i.test(e)));
-  assert(bad.errors.some(e => /stowaway/i.test(e)));
+  assert(bad.errors.some(e => /collapsible kit/i.test(e)));
   assert(bad.errors.some(e => /Pontoons and retractable landing gear/i.test(e)));
   assert(bad.errors.some(e => /cannot mix plastic and metal/i.test(e)));
   assert(bad.errors.some(e => /Main rotor armor cannot exceed 10/i.test(e)));

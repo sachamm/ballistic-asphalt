@@ -86,7 +86,7 @@ export const DELUXE_VEHICLE_ROSTER = Object.freeze([
   // Wave R1-2B: Buses (4)
   Object.freeze({ key: "v-bus-mini-d25", name: "Highline Hopper", body: "minibus", family: "bus", division: "div25", role: "transit", manufacturer: "highline", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "v-bus-mini-lux-d30", name: "Meridian Parlor Mini", body: "minibus", family: "bus", division: "div30", role: "executive", manufacturer: "meridian", ruleset: "deluxe-1985" }),
-  Object.freeze({ key: "v-bus-30-d40", name: "Highline Express 30", body: "bus30", family: "bus", division: "div40", role: "transit", manufacturer: "highline", ruleset: "deluxe-1985" }),
+  Object.freeze({ key: "v-bus-30-d40", name: "Highline Crosstown 30", body: "bus30", family: "bus", division: "div40", role: "transit", manufacturer: "highline", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "v-bus-40-d80", name: "Highline Flagship 40", body: "bus40", family: "bus", division: "div80", role: "executive", manufacturer: "highline", ruleset: "deluxe-1985" }),
   // Wave R1-2B: Car Trailers (4)
   Object.freeze({ key: "v-trl-mini-d5", name: "Crossroads Pod-3", body: "trailerMini", family: "carTrailer", division: "div5", role: "delivery", manufacturer: "crossroads", ruleset: "deluxe-1985" }),

@@ -11,7 +11,7 @@ export const HEAVY_AIR = [
     "manufacturer": "kestrel",
     "ruleset": "deluxe-1985",
     "image": "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/v-hel-one-d40.jpg",
-    "roleSummary": "A one-seat stowaway scout for canyon surveys and urgent dispatch runs, with radar, an infrared sight and room for a sample case.",
+    "roleSummary": "A one-seat collapsible scout for canyon surveys and urgent dispatch runs, with radar, an infrared sight and room for a sample case.",
     "crew": 1,
     "gunners": 0,
     "passengers": 0,
@@ -53,7 +53,7 @@ export const HEAVY_AIR = [
       "modelYear": "2034",
       "brochureCopy": "The best time to find a washout is while the drill rig is still in the yard. Send the Kestrel Pipit up the canyon at first light. Your pilot can check both approaches to Timberline Creek and bring back a case of core samples in the spare cabin space.\n\nFor the long haul, take the Pipit apart in fifteen minutes and give it thirteen cargo spaces on the truck. At the next survey camp, the same one-seat scout doubles as a dispatch ship, with a light laser in the nose for the trip back through the pass.",
       "highlights": [
-        "Stowaway kit for a 15-minute breakdown into a 13-space, 4,500 lb freight load without the pilot",
+        "Collapsible kit for a 15-minute breakdown into a 13-space, 4,500 lb freight load without the pilot",
         "Radar and infrared sight for scouting beyond the road network",
         "Forward light laser and a targeting computer at the pilot's station",
         "One free interior space and 350 lb of lift capacity remaining with the pilot aboard"
@@ -271,7 +271,7 @@ export const HEAVY_AIR = [
     "manufacturer": "kestrel",
     "ruleset": "deluxe-1985",
     "image": "systems/ballistic-asphalt/assets/samples/deluxe/vehicles/v-ghp-lux-d60.jpg",
-    "roleSummary": "A luxury Grasshopper for a driver-pilot and two passengers, with rear smoke for road travel and folding rotors for a vertical departure.",
+    "roleSummary": "A luxury convertible helicopter for a driver-pilot and two passengers, with rear smoke for road travel and folding rotors for a vertical departure.",
     "crew": 1,
     "gunners": 0,
     "passengers": 2,
@@ -317,7 +317,7 @@ export const HEAVY_AIR = [
       "brochureCopy": "Your client wants to leave when the race ends. So does everyone else in the grandstand. The Kestrel Nomad Air takes two passengers through the service gate in a luxury car and flies them home from the paddock beyond it. The luggage stays aboard.\n\nPick a clear spot and stop. Allow one turn to unfold the rotors and three more to warm up before liftoff. For the road leg, a rear smokescreen gives the driver a way to break pursuit while a light laser covers the lane ahead.",
       "highlights": [
         "Luxury body with an extra-heavy chassis, improved suspension and four puncture-resistant tires",
-        "Small helicopter plant and Grasshopper conversion with airborne handling class 2",
+        "Small helicopter plant and convertible rotor system with airborne handling class 2",
         "Forward light laser, high-resolution targeting computer, radar and a 10-shot rear smokescreen",
         "Two open interior spaces with 125 lb of chassis capacity left at full occupancy"
       ]
