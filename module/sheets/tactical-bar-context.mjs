@@ -14,6 +14,7 @@ import {towingActorOf} from "../services/trailers.mjs";
 import {worldPublications} from "../services/publications.mjs";
 import {currentRuleset} from "../services/ruleset.mjs";
 import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
+import {reflexRankMap} from "../rules/movement-order.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
 import {originalConstruction, installedPlantType} from "../rules/construction.mjs";
 import {builtArmorTypes} from "../rules/armor-type-change.mjs";
@@ -478,8 +479,15 @@ export function createTacticalBarInput(deps={}) {
     const incomplete=(state.participants??[]).some(uuid=>!roster.has(uuid));
     const obligations={...projected,movementComplete:!incomplete&&projected.movementComplete,
       mayHold:uuid=>visibleIds.has(uuid)&&projected.mayHold(uuid),
+      mayReclaim:uuid=>visibleIds.has(uuid)&&Boolean(projected.mayReclaim?.(uuid)),
       orderRefusalFor:(uuid,options)=>visibleIds.has(uuid)?projected.orderRefusalFor(uuid,options):null};
-    const participants=rows.filter(r=>user.isGM||!r.hidden).map(r=>participant(r,user.isGM));
+    const visibleRows=rows.filter(r=>user.isGM||!r.hidden);
+    const visibleRanks=reflexRankMap(visibleRows,state);
+    const participants=visibleRows.map(r=>{
+      const entry=participant(r,user.isGM||r.isOwner);
+      if(visibleRanks.has(r.uuid))entry.publicReflexRank=visibleRanks.get(r.uuid);
+      return entry;
+    });
     const actor=selected?participant(rows.find(r=>r.uuid===selected.uuid),true):null;
     if(actor) {
       actor.name=source?.document.name??selected.name;

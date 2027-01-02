@@ -118,7 +118,7 @@
                     data-drawer-focus-key="cell:{{../uuid}}:{{phase}}"
                     data-keyboard-focus="true"
                     title="{{ariaLabel}}"
-                    aria-label="{{ariaLabel}}">
+                    aria-label="{{ariaLabel}}"{{#unless ../canToggleStop}} disabled{{/unless}}>
                     {{text}}{{#if hasStop}} *{{/if}}
                   </button>
                 </td>

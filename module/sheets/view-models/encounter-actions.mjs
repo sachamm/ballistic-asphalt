@@ -251,14 +251,15 @@ export function encounterActionDescriptors({
   const actingPerson=isVehicle?null:actor;
   const firedThisTurn=Boolean(actingPerson&&actingPerson.system?.lastFired===turnKey);
   const remoteLinked=isVehicle&&Boolean(system.guidance?.senderId);
-  const deluxe=isDeluxeRuleset(state?.rules?.ruleset??CLASSIC_RULESET);
+  const ruleset=state?.rules?.ruleset??CLASSIC_RULESET;
+  const deluxe=isDeluxeRuleset(ruleset);
   const midMoveActor=deluxe
     ?effectiveParticipants.find(p=>p&&!p.system?.destroyed&&(() => {
-      const m=projectParticipantMovement(p,state);
+      const m=projectParticipantMovement(p,state,{ruleset});
       return m.spent>EPS&&m.remaining>EPS;
     })())??null
     :null;
-  const deluxeFireActions=new Set(["attack","areaSweep","fireGrenadeLauncher","throwGrenade","personalAttack","meleeAttack"]);
+  const deluxeFireActions=new Set(["attack"]);
 
   const checkGate=(def,extraBlocker=null)=>{
     if(!supported.ok)return {available:false,reason:supported.reason,remedy:"",status:"unsupported"};

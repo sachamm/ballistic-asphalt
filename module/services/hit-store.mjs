@@ -137,3 +137,54 @@ export function hasHitRecord(key) {
   const entry=store();
   return Boolean(entry)&&entry.getFlag(ID,"hits")[key]!==undefined;
 }
+
+// GM-only secret speed choices for Deluxe 1985 start-of-turn simultaneous reveal (pp. 8-9, #1029).
+// Stored on the hidden GM-only journal entry so shared encounter state holds only boolean locked markers.
+const secretSpeedsOf=entry=>{
+  const raw=entry.getFlag(ID,"secretSpeeds");
+  return plain(raw)?unpackKeys(raw):{};
+};
+async function writeSecretSpeeds(entry,records) {
+  const result=await entry.update({[`flags.${ID}.secretSpeeds`]:new foundry.data.operators.ForcedReplacement(packKeys(records))});
+  if(result===undefined)throw new Error("The GM-only speed store update was cancelled; nothing was saved.");
+}
+export const saveSecretSpeed=(turnKey,actorUuid,choice)=>serial(async()=>{
+  if(!store()) {
+    const encounterId=readEncounter().id;
+    const created=await JournalEntry.create({name:"Ballistic Asphalt hit progress (GM only)",ownership:{default:NONE},flags:{[ID]:{hitStore:true,hits:{},secretSpeeds:{}}}});
+    if(!created)throw new Error("The GM-only store could not be made (its creation was cancelled); nothing was saved.");
+    let bound=false;
+    try{await mutateEncounter(draft=>{if(draft.id!==encounterId||(draft.hitStore&&draft.hitStore!==created.id&&validStore(draft.hitStore)))return;draft.hitStore=created.id;bound=true;});}
+    catch(error){let named=false;try{named=readEncounter().hitStore===created.id;}catch{}if(!named)await Promise.resolve(created.delete?.()).catch(()=>{});throw error;}
+    if(!bound){await Promise.resolve(created.delete?.()).catch(()=>{});if(readEncounter().id!==encounterId)throw new Error("The encounter changed while saving the speed choice; try again.");}
+  }
+  const entry=store();
+  if(!entry)throw missing();
+  const all=secretSpeedsOf(entry);
+  const forTurn=plain(all[turnKey])?{...all[turnKey]}:{};
+  forTurn[actorUuid]=structuredClone(choice);
+  await writeSecretSpeeds(entry,{...all,[turnKey]:forTurn});
+});
+export const readSecretSpeeds=turnKey=>serial(async()=>{
+  const entry=store();
+  if(!entry)return {};
+  const all=secretSpeedsOf(entry);
+  return plain(all[turnKey])?structuredClone(all[turnKey]):{};
+});
+export const clearSecretSpeeds=(turnKey,uuids=null)=>serial(async()=>{
+  const entry=store();
+  if(!entry)return;
+  const all=secretSpeedsOf(entry);
+  if(!plain(all[turnKey]))return;
+  if(uuids===null) {
+    const next={...all};
+    delete next[turnKey];
+    await writeSecretSpeeds(entry,next);
+    return;
+  }
+  const forTurn={...all[turnKey]};
+  for(const uuid of uuids)delete forTurn[uuid];
+  const next={...all};
+  if(Object.keys(forTurn).length)next[turnKey]=forTurn;else delete next[turnKey];
+  await writeSecretSpeeds(entry,next);
+});

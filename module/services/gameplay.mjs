@@ -253,7 +253,7 @@ import {firingPoint,counterParts,justInside,lineLength,chooseLine,lineHeading,ou
 import {firingSurface,requireOpenLine} from "./shot-conditions.mjs";
 import {operateSearchlight,operatePortableSearchlight,rechargePortableSearchlight,searchlightConditions,targetSearchlight,damageSearchlight,crewBlinded} from "./searchlights.mjs";
 import {pendingHitKey,isCount,isText,plain,stepDone,stepResult,keepResult,stepDice,stepUpdate,itemChange,settleHitNotes,reconciliationNotes,legacyHitCutoff,legacyStepCutoff,holdLegacyHit,noteForGM,legacyHeld,holdAcknowledged,stepBase,sameFacts,RECONCILE} from "./component-hits.mjs";
-import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore} from "./hit-store.mjs";
+import {ensureHitStore,hitRecord,saveHitRecord,clearHitRecords,forgetMissingStore,hasHitRecord,saveStopDetail,isValidStore,saveSecretSpeed,readSecretSpeeds,clearSecretSpeeds} from "./hit-store.mjs";
 import {outstandingRecovery} from "../rules/encounter-readiness.mjs";
 import {blindedManeuverDifficulty} from "../rules/searchlights.mjs";
 import {specialPreview,specialStep} from "../rules/special-movement.mjs";
@@ -2005,18 +2005,22 @@ async function reclaimMovement(actor,state) {
   return `${actor.name} jumps in ahead of the other ${own.speed} mph vehicles (better reflexes).`;
 }
 // Deluxe 1985 p. 8: start-of-turn secret speed selection and simultaneous reveal.
+// Secret target speeds are kept in the GM-only store; shared state records only boolean locked markers.
 async function lockSpeed(actor,payload,state,user) {
   if(!deluxe(state))throw new Error("Secret speed lock is used in Original (Deluxe 1985) encounters.");
   if(actor.type!=="vehicle")throw new Error("Only a vehicle can lock a turn speed.");
   if(state.phase!==1||state.movementStarted)throw new Error("Speed choices can only be locked in Phase 1 before movement begins.");
-  const {speed}=prepareSpeedChange(actor,payload,state);
   const currentTurn=turnKey(state);
+  if(state.accStage?.revealedTurn===currentTurn)throw new Error("Turn speeds have already been revealed.");
+  const {speed}=prepareSpeedChange(actor,payload,state);
+  await saveSecretSpeed(currentTurn,actor.uuid,{speed:speed.speed,pushPlant:Boolean(payload.pushPlant),byUserId:user?.id??""});
   await mutateEncounter(latest=>{
     if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1||latest.movementStarted) {
       throw new Error("The speed-selection window has closed; refresh and try again.");
     }
+    if(latest.accStage?.revealedTurn===currentTurn)throw new Error("Turn speeds have already been revealed.");
     const existing=latest.accStage?.turn===currentTurn&&latest.accStage.locked&&typeof latest.accStage.locked==="object"?latest.accStage.locked:{};
-    latest.accStage={turn:currentTurn,open:true,locked:{...existing,[actor.uuid]:{speed:speed.speed,pushPlant:Boolean(payload.pushPlant),byUserId:user?.id??""}}};
+    latest.accStage={turn:currentTurn,open:true,locked:{...existing,[actor.uuid]:true}};
   });
   return `${actor.name} locked in a speed choice for Turn ${state.turn}.`;
 }
@@ -2027,24 +2031,48 @@ async function revealSpeeds(user,payload) {
   if(payload.phase&&payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before revealing speeds.");
   if(state.phase!==1||state.movementStarted)throw new Error("Speeds can only be revealed in Phase 1 before movement begins.");
   const currentTurn=turnKey(state);
-  const locked=state.accStage?.turn===currentTurn&&state.accStage?.locked&&typeof state.accStage.locked==="object"?clone(state.accStage.locked):{};
-  const entries=Object.entries(locked);
-  const updated=await mutateEncounter(latest=>{
-    if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1||latest.movementStarted) {
-      throw new Error("The speed-selection window has closed; refresh and try again.");
-    }
-    latest.accStage={turn:currentTurn,open:false,revealedTurn:currentTurn,locked:{}};
-  });
-  Object.assign(state,updated);
-  if(!entries.length)return `Turn ${state.turn} speed selection closed with no speed changes.`;
-  const reports=[];
-  for(const [uuid,choice] of entries) {
-    const actor=await fromUuid(uuid);
-    if(!actor||actor.type!=="vehicle"||actor.system.destroyed)continue;
-    if(actor.system.turnState?.speedChangedTurn===currentTurn)continue;
-    reports.push(await applyVehicleSpeedChange(actor,{speed:choice.speed,pushPlant:choice.pushPlant},state));
+  const lockedFlags=state.accStage?.turn===currentTurn&&state.accStage?.locked&&typeof state.accStage.locked==="object"?clone(state.accStage.locked):{};
+  const lockedUuids=Object.keys(lockedFlags).filter(uuid=>Boolean(lockedFlags[uuid]));
+  if(!lockedUuids.length) {
+    await mutateEncounter(latest=>{
+      if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1||latest.movementStarted)return;
+      latest.accStage={turn:currentTurn,open:false,revealedTurn:currentTurn,locked:{}};
+    });
+    return `Turn ${state.turn} speed selection closed with no speed changes.`;
   }
-  return reports.length?`Simultaneous speed reveal (Turn ${state.turn}): ${reports.join(" ")}`:`Turn ${state.turn} speed selection closed with no speed changes.`;
+  const secretChoices=await readSecretSpeeds(currentTurn);
+  const reports=[],succeeded=[],failed=[];
+  for(const uuid of lockedUuids) {
+    const actor=await fromUuid(uuid);
+    if(!actor||actor.type!=="vehicle"||actor.system.destroyed){succeeded.push(uuid);continue;}
+    if(actor.system.turnState?.speedChangedTurn===currentTurn){succeeded.push(uuid);continue;}
+    const choice=secretChoices[uuid];
+    if(!choice||!Number.isFinite(choice.speed)) {
+      failed.push(`${actor.name}: locked speed record could not be read; set speed manually.`);
+      continue;
+    }
+    try {
+      reports.push(await applyVehicleSpeedChange(actor,{speed:choice.speed,pushPlant:Boolean(choice.pushPlant)},state));
+      succeeded.push(uuid);
+    } catch(error) {
+      failed.push(`${actor.name}: ${rejectionText(error)}`);
+    }
+  }
+  if(succeeded.length)await clearSecretSpeeds(currentTurn,succeeded).catch(()=>{});
+  await mutateEncounter(latest=>{
+    if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1)return;
+    const prev=latest.accStage?.turn===currentTurn&&latest.accStage.locked&&typeof latest.accStage.locked==="object"?{...latest.accStage.locked}:{};
+    for(const uuid of succeeded)delete prev[uuid];
+    const remaining=Object.keys(prev).filter(uuid=>Boolean(prev[uuid]));
+    latest.accStage={
+      turn:currentTurn,
+      open:remaining.length>0,
+      ...(remaining.length===0?{revealedTurn:currentTurn}:{}),
+      locked:remaining.length?prev:{}
+    };
+  });
+  const combined=[...reports,...failed.map(msg=>`Failed to apply — ${msg}`)];
+  return combined.length?`Simultaneous speed reveal (Turn ${state.turn}): ${combined.join(" ")}`:`Turn ${state.turn} speed selection closed with no speed changes.`;
 }
 async function togglePhaseStop(actor,payload,state,user) {
   if(!state.active)throw new Error("Phase stops can only be toggled during an active encounter.");
@@ -2075,7 +2103,7 @@ async function togglePriorityPause(user,payload) {
     nextValue=typeof payload.enabled==="boolean"?payload.enabled:!Boolean(latest.priorityPause);
     latest.priorityPause=nextValue;
   });
-  return nextValue?"GM enabled Priority Pause (confirm higher-reflex choices before moving).":"GM switched to Auto-Flow.";
+  return nextValue?"GM enabled Priority Pause indicator (table pauses to confirm higher-reflex choices).":"GM switched to Auto-Flow.";
 }
 async function skipEmptyPhases(user,payload) {
   requireGM(user);
@@ -4142,13 +4170,15 @@ const stopNote=async(key,name,error)=>{
 // The steps a queued hit on this target can take, each tokened when the record is made (an unforeseen step gets one before it writes).
 const hitSteps=target=>["damage","interior","aero","hazard","light","tire","tireCrash","sidecar","trikeWheel","cycle",...(target.system.tires??[]).map(tire=>`tireHazard-${tire.corner}`),...[target.id,...(target.system.crew??[]).map(member=>member.actorId)].map(id=>`injury-${id}`)];
 // Phase ends run one at a time on the GM's client (Foundry's FIFO semaphore), so two advances never resolve one queue head; the later finds the phase changed.
-let phaseEndLock;
+let phaseEndLock,phaseLockDepth=0;
 // Each checks the active GM again when its turn comes (a handoff meanwhile).
 function runPhaseLocked(task) {
   phaseEndLock??=new foundry.utils.Semaphore(1);
-  return phaseEndLock.add(()=>{
+  return phaseEndLock.add(async()=>{
     if(!primaryGM())throw new Error("Only the active GM resolves shared commands.");
-    return task();
+    phaseLockDepth++;
+    try{return await task();}
+    finally{phaseLockDepth--;}
   });
 }
 // The vehicle counters on a race's scene, for the lap count.
@@ -4170,6 +4200,9 @@ async function advancePhase(user,payload) {
   requireGM(user);
   let state = encounter();
   if(!state.active || payload.phase !== phaseKey(state)) throw new Error("The phase has changed; refresh before advancing.");
+  if(deluxe(state)&&state.phase===1&&!state.movementStarted&&state.accStage?.turn===turnKey(state)&&Object.values(state.accStage?.locked??{}).some(Boolean)) {
+    throw new Error("Reveal locked turn speeds before advancing Phase 1.");
+  }
   if(state.pendingSweeps?.length) throw new Error("Resolve pending area-sweep casualty selection before advancing the phase.");
   // A damaged debris record stops the advance before any phase-end effect
   // (checked again at the debris step).
@@ -7512,8 +7545,9 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     // Only after the attack has landed. A reply cannot start a return-fire chain.
     if(contacts.length)await answerIncomingFire(actor,contacts,state,reports,contact);
     // Deluxe 1985 p. 14: direct attacks resolve and apply damage immediately and sequentially.
-    if(deluxe(state)&&!scheduledAuto&&state.pending.length&&encounterHolds(state)) {
-      await settleImmediateHits(state,reports);
+    // Phase-end calls (phaseLockDepth > 0, e.g. missile arrival or automatic fire) already drain pending hits inside advancePhase.
+    if(deluxe(state)&&!scheduledAuto&&phaseLockDepth===0&&!entries.some(entry=>entry.shot?.missile)&&state.pending.length&&encounterHolds(state)) {
+      await runPhaseLocked(()=>settleImmediateHits(state,reports));
     }
     return reports;
   }catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}

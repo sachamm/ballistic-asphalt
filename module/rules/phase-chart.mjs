@@ -59,9 +59,10 @@ export function participantReflexSummary(actor,driver,state,{viewerIsGM=false,is
   const check=actor.system?.turnState?.reflexCheck;
   const effective=driverReflexes(actor,driver,state);
   const showDetail=Boolean(viewerIsGM||isOwn);
+  const resolvedRank=Number.isInteger(rank)?rank:(Number.isInteger(actor.publicReflexRank)?actor.publicReflexRank:null);
   if(check?.version===1&&check.encounterId===state?.id&&check.status==="rolled"&&Number.isSafeInteger(check.total)) {
     const tieRolls=Array.isArray(check.tie?.rolls)&&check.tie.rolls.every(Number.isSafeInteger)?[...check.tie.rolls]:[];
-    const rankLabel=Number.isInteger(rank)?`R${rank}`:"";
+    const rankLabel=Number.isInteger(resolvedRank)?`R${resolvedRank}`:"";
     const totalLabel=showDetail?`Ref ${check.total}`:(rankLabel||"Rolled");
     const summary=showDetail
       ?`Reflex ${check.total} (1d6 [${check.die}]${check.modifier>=0?`+${check.modifier}`:check.modifier}; HC +${check.handlingBonus})${tieRolls.length?` · Tie: ${tieRolls.join(", ")}`:""}`
@@ -69,7 +70,7 @@ export function participantReflexSummary(actor,driver,state,{viewerIsGM=false,is
     return {
       hasRoll:typeof effective==="number",
       status:"rolled",
-      rank:Number.isInteger(rank)?rank:null,
+      rank:resolvedRank,
       rankLabel,
       total:showDetail?check.total:null,
       die:showDetail?check.die:null,
@@ -79,6 +80,10 @@ export function participantReflexSummary(actor,driver,state,{viewerIsGM=false,is
       label:rankLabel&&showDetail?`${rankLabel} · Ref ${check.total}`:(rankLabel||totalLabel),
       summary
     };
+  }
+  if(Number.isInteger(resolvedRank)) {
+    const rankLabel=`R${resolvedRank}`;
+    return {hasRoll:true,status:"rolled",rank:resolvedRank,rankLabel,total:null,die:null,modifier:null,handlingBonus:0,tieRolls:[],label:rankLabel,summary:`Reflex standing ${rankLabel}`};
   }
   if(check?.version===1&&check.status==="not-rolled") {
     return {hasRoll:false,status:"not-rolled",rank:null,rankLabel:"",total:null,handlingBonus:0,tieRolls:[],label:"No reflex",summary:"No reflex roll: no available driver at encounter start."};
@@ -136,7 +141,7 @@ export function nextActivePhase({state,participants=[],viewerIsGM=true,ruleset=e
   const skippedPhases=[];
   for(let p=current+1;p<=perTurn;p++) {
     const hasMover=schedules.some(entry=>(entry.schedule[p-1]??0)>EPS);
-    const hasStop=stopsForPhase(state,p,visibleUuids,true).length>0;
+    const hasStop=stopsForPhase(state,p,visibleUuids,viewerIsGM).length>0;
     const hasTimer=phaseHasDueTimers(state,p,ruleset);
     const isTurnEnd=p===perTurn;
     if(hasMover||hasStop||hasTimer||isTurnEnd) {
@@ -189,7 +194,8 @@ export function buildPhaseChart({
   const ranks=reflexRankMap(rankPool,state);
   const turnKey=`${state.id}:${state.turn}`;
   const currentPhase=Number(state.phase)||1;
-  const accBeatOpen=Boolean(deluxe&&currentPhase===1&&!state.movementStarted);
+  const accRevealed=Boolean(state.accStage?.revealedTurn===turnKey);
+  const accBeatOpen=Boolean(deluxe&&currentPhase===1&&!state.movementStarted&&!accRevealed);
   const accLocks=state.accStage?.turn===turnKey&&state.accStage?.locked&&typeof state.accStage.locked==="object"
     ?state.accStage.locked
     :{};
@@ -207,7 +213,7 @@ export function buildPhaseChart({
     const remaining=mover?mover.remaining:movement.remaining;
     const owesMovement=!destroyed&&remaining>EPS;
     const isOwn=Boolean(viewerIsGM||actor.isOwner||ownSet.has(actor.uuid));
-    const rank=ranks.get(actor.uuid)??null;
+    const rank=Number.isInteger(actor.publicReflexRank)?actor.publicReflexRank:(ranks.get(actor.uuid)??null);
     const reflex=participantReflexSummary(actor,actor.driver,state,{viewerIsGM,isOwn,rank});
     const gun=gunReadiness(actor,state);
     const sched=scheduleForParticipant(actor,state,effectiveRuleset);
@@ -216,14 +222,16 @@ export function buildPhaseChart({
 
     // ACC beat speed status for Deluxe turn start
     const lockEntry=isVehicle?accLocks[actor.uuid]??null:null;
+    const isLocked=Boolean(lockEntry);
     const speedChanged=isVehicle&&actor.system?.turnState?.speedChangedTurn===turnKey;
     let accStatus="closed",accLabel=`${round2(speed)}`;
     if(!isVehicle||destroyed) {
       accStatus="none";accLabel="—";
     } else if(accBeatOpen) {
-      if(lockEntry) {
+      if(isLocked) {
         accStatus="locked";
-        accLabel=isOwn?`Locked ${round2(lockEntry.speed)}`:"Locked";
+        const secretNum=typeof lockEntry==="object"&&Number.isFinite(lockEntry?.speed)?lockEntry.speed:null;
+        accLabel=isOwn&&secretNum!==null?`Locked ${round2(secretNum)}`:"Locked";
       } else if(speedChanged) {
         accStatus="confirmed";
         accLabel=`${round2(speed)} ok`;
@@ -311,6 +319,7 @@ export function buildPhaseChart({
       choosesOver,
       canHold,
       canJumpIn,
+      canToggleStop:Boolean(isOwn),
       currentState,
       currentStateLabel,
       canElectHalfNow:Boolean(cells[currentPhase-1]?.canElectHalf&&owesMovement),

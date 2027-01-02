@@ -99,10 +99,12 @@ test("Deluxe secret ACC lock and simultaneous reveal apply pre-deceleration brak
   const lock1=await command("lockSpeed",c1,{speed:target1});
   assert.match(lock1,/locked in a speed choice/i);
   assert.doesNotMatch(lock1,new RegExp(String(target1)),"public lock notice must not leak secret speed");
+  assert.equal(saved.accStage.locked[c1.uuid],true,"shared encounter state stores only boolean locked marker");
   assert.equal(c1.system.speed,50,"speed unchanged until reveal");
 
   await command("lockSpeed",c2,{speed:20});
   assert.equal(Object.keys(saved.accStage.locked).length,2);
+  await assert.rejects(command("next"),/Reveal locked turn speeds/i,"cannot advance Phase 1 while unrevealed locks exist");
 
   const reveal=await command("revealSpeeds");
   assert.match(reveal,/Simultaneous speed reveal/i);
@@ -110,6 +112,7 @@ test("Deluxe secret ACC lock and simultaneous reveal apply pre-deceleration brak
   assert.equal(c2.system.speed,20);
   assert.equal(Object.keys(saved.accStage.locked).length,0);
   assert.equal(saved.accStage.revealedTurn,`${saved.id}:1`);
+  await assert.rejects(command("lockSpeed",c1,{speed:50}),/already been revealed/i,"cannot re-lock after reveal");
   // Anvil dropped 20 mph (D3) at -6 handling -> control target 5 (pre-deceleration 40 mph, vs target 2 at 20 mph).
   assert.ok(c2.system.turnState.crash,"20 mph Deluxe rapid decel triggers control check");
   assert.match(reveal,/control target 5/,"Deluxe rapid decel control check uses pre-deceleration speed (40 mph -> target 5)");
@@ -117,6 +120,51 @@ test("Deluxe secret ACC lock and simultaneous reveal apply pre-deceleration brak
   await command("skipMovement",c1);
   await command("next");
   await assert.rejects(command("lockSpeed",c1,{speed:60}),/Phase 1/);
+});
+
+test("revealSpeeds isolates per-vehicle failures without losing other locked speeds",async()=>{
+  const p1=driver("Kira"),p2=driver("Jax");
+  const c1=vehicle("Viper",p1),c2=vehicle("Anvil",p2);
+  game.actors.push(p1,p2,c1,c2);
+  await command("build",c1);await command("build",c2);
+  c1.system.speed=40;c2.system.speed=40;
+  token(c1,300,600,0);token(c2,500,600,0);
+  canvas.scene=scene;
+  await command("start");
+
+  await command("lockSpeed",c1,{speed:40+c1.system.acceleration});
+  await command("lockSpeed",c2,{speed:30});
+  // Disable Viper's power unit before reveal so Viper's acceleration fails while Anvil's braking still succeeds.
+  const plant=c1.items.find(i=>i.system.kind==="plant");
+  plant.system.durability.value=0;
+
+  const reveal=await command("revealSpeeds");
+  assert.match(reveal,/Failed to apply — Viper/i);
+  assert.equal(c2.system.speed,30,"Anvil still applied despite Viper failure");
+  assert.equal(saved.accStage.locked[c1.uuid],true,"failed lock preserved for GM review");
+  assert.equal(saved.accStage.locked[c2.uuid],undefined,"succeeded lock cleared");
+});
+
+test("non-GM redacted participants preserve accurate public reflex ranks without leaking opponent rolls",()=>{
+  const opponentRedacted={
+    id:"v1",uuid:"Actor.v1",tokenUuid:"Scene.s.Token.v1",name:"Opponent",type:"vehicle",hidden:false,isOwner:false,
+    publicReflexRank:1,
+    system:{speed:60,destroyed:false,turnState:{phase:"e1:1:1",spent:0,heldMove:null,heli:null,halfMovePhase:null}}
+  };
+  const ownCar=mockCar("v2","OwnCar",{speed:60,reflexTotal:3,die:3,isOwner:true});
+  ownCar.publicReflexRank=2;
+  const state={active:true,id:"e1",turn:1,phase:1,movementStarted:false,rules:rulesOf(deluxe),
+    participants:[opponentRedacted.uuid,ownCar.uuid]};
+  const chart=buildPhaseChart({state,participants:[opponentRedacted,ownCar],viewerIsGM:false,viewerActorUuids:new Set([ownCar.uuid])});
+  const oppRow=chart.rows.find(r=>r.uuid===opponentRedacted.uuid);
+  const ownRow=chart.rows.find(r=>r.uuid===ownCar.uuid);
+  assert.equal(oppRow.reflex.rank,1);
+  assert.equal(oppRow.reflex.label,"R1");
+  assert.equal(oppRow.reflex.total,null);
+  assert.equal(oppRow.canToggleStop,false);
+  assert.equal(ownRow.reflex.rank,2);
+  assert.equal(ownRow.reflex.label,"R2 · Ref 3");
+  assert.equal(ownRow.canToggleStop,true);
 });
 
 test("reclaimMovement lets a holding higher-reflex driver jump back in ahead of equal-speed peers",async()=>{
