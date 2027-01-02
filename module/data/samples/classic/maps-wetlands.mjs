@@ -63,7 +63,7 @@ const tide = {
     ...walls(close(northPlant)), ...walls(close(reflect(northPlant)))
   ],
   scenario: {
-    brief: "The 2034 inspection contract pays for the first complete survey of the outlet. The rotors are locked for sixteen seconds. Two crews have heard the same rumor about a cut between the powerhouses. Only one launch fits across it.",
+    brief: "This year's inspection contract pays for the first complete survey of the outlet. The rotors are locked for sixteen seconds. Two crews have heard the same rumor about a cut between the powerhouses. Only one launch fits across it.",
     objectives: [
       "Enable Compendium 2e (1990). Use two Sounding Plover speedboats with equally skilled Boat Pilots, no passengers and no weapons. Start east at 40 mph in calm water with no current or optional wake hazards. Centers in pixels from the upper left are (300, 1250) and (300, 1550).",
       "Pass between the banks by any channel. To log the survey, cross the double white beam eastbound with the counter center at x 4400, y 1000 to 1800 inclusive. A missed beam can be tried again. Finish the phase and resolve damage. Only an upright boat with a conscious pilot and working propulsion qualifies.",
@@ -105,7 +105,7 @@ const reed = {
     ...walls(close(filter)), ...walls(close(across(filter)))
   ],
   scenario: {
-    brief: "The 2034 reed harvest is down by half. Two growers dispute the weigh tickets. Each buried scale has one flash left in its backup cell. The first crew to line up a bow lamp takes the only copy of that reading.",
+    brief: "The reed harvest is down by half. Two growers dispute the weigh tickets. Each buried scale has one flash left in its backup cell. The first crew to line up a bow lamp takes the only copy of that reading.",
     objectives: [
       "Enable Compendium 2e (1990). Use two Fen Skim hovercraft with equally skilled Hover Pilots and no passengers. Begin at 30 mph with facing and travel aligned. In pixels from the upper left, start at (1800, 250) heading south and (1800, 3350) heading north. Bow lamps serve only as readers. No attacks.",
       "At each phase end after damage, take one point for an unread octagon if your center is on or inside its white rim at 10 to 30 mph and your bow is within 15 degrees of a painted arrow. You need a working lamp, pilot, lift and propulsion. North points south, South points north, West points east and East points west. The hub accepts east or west. Mark each scanned plate spent. Two valid scans of the same plate in one phase give each pilot half a point.",

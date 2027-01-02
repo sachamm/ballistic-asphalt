@@ -49,7 +49,7 @@ const cinder = {
   ],
   walls: [...walls(vents), ...walls(east(vents)), ...walls(north(vents)), ...walls(east(north(vents)))],
   scenario: {
-    brief: "In 2034 the county buys heat by the acre. Two survey crews have one last satellite pass to sell their readings. The county pays extra for a slow reading on each side of the fault. The first upload leaves the rival just one second.",
+    brief: "The county buys heat by the acre. Two survey crews have one last satellite pass to sell their readings. The county pays extra for a slow reading on each side of the fault. The first upload leaves the rival just one second.",
     objectives: [
       "Draw lanes for identical armed cars with off-road suspension, off-road tires and matched drivers. Both start northbound at 30 mph. Place centers in pixels from the upper left at (1100, 4050) and (2100, 4050). Fire is live from the start.",
       "Drive north across a single white stripe at y 3150, then one at y 1250. At each row take the first northbound center crossing within either stripe, west (x 800 to 1300) or east (x 1900 to 2400), endpoints included. Earn premium grade by taking the readings on opposite sides at 30 mph or less on both crossings. Any other pair earns standard.",
@@ -92,7 +92,7 @@ const seedfall = {
   ],
   walls: [...walls(vault), ...walls(nursery), ...walls(south(nursery))],
   scenario: {
-    brief: "A failed crop has left three valleys short of winter grain. The bank insists its 2034 trials never showed a blight. A lab technician has left two induction loops broadcasting the raw results. The patrol knows about both.",
+    brief: "Three valleys are about to sow winter grain on the seed bank's word that it can stand a hard frost. The bank has kept quiet about a failed cold store and the badly calibrated chambers behind its frost trials. A lab technician has left two induction loops broadcasting the raw logs. The patrol knows about both.",
     objectives: [
       "Play two heats, swapping roles and restoring cars, crews and field. Use identical armed cars with off-road suspension, off-road tires and matched drivers. Both start at 30 mph. Measure centers in pixels from the upper left. Face the collector east at (400, 1500) and the patrol west at (4200, 1500). Both may fire immediately.",
       "At turn end the collector copies a fragment with its center in either white square, edges included (x 2050 to 2550, y 450 to 950 or 2050 to 2550). Two consecutive turn ends in the same square give a complete copy. Keep the best copy. The patrol can ram or fire but cannot jam the loop.",

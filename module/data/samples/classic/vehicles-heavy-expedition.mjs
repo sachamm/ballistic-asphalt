@@ -23,7 +23,7 @@ export const EXPEDITION = [
     marketing: {
       headline: "Which bridges would you take twice?",
       tagline: "Take the Gazetteer out to find water. Go back with the Index to drill.",
-      modelYear: "2034",
+      modelYear: "Series I",
       brochureCopy: "A map card will tell you where the bridge ought to be. At Red Pan the drivers keep a shorter list in pencil inside the cab door. Those are the crossings they'll trust with the drill. Swing the searchlight down the planks and give the last car a call before you start across.\n\nThe Spine pulls either Ledger flatbed, one at a time. We left the shooting to your escort and put the money into long-range radar and a Super truck plant. When the test crew asks for one more night, there's a bunk behind the wheel and a shop case for the morning rounds.",
       highlights: [
         "80,000 lb combined rating and 13,880 lb tractor weight with one driver",
@@ -48,7 +48,7 @@ export const EXPEDITION = [
     marketing: {
       headline: "Walk the last bend before breakfast",
       tagline: "Leave a little room for the tail of the drill.",
-      modelYear: "2034",
+      modelYear: "Series II",
       brochureCopy: "The quarry road looks plenty wide through the windshield. Walk it with a length of cord and you'll see where the back wheels have to go. The Index gives you forty feet of open deck to lay the mast down low and chain the drill where a driver in the chase car can watch it.\n\nWe fitted wheel ramps for the pump cart and tucked an emergency plate underneath. That plate takes two spaces. You get the other 48 for your own rig. Bring a Spine to the scales and you can put 59,040 lb of freight on the empty Index before you reach the plant rating.",
       highlights: [
         "7,080 lb empty with eight solid tires on two rear axles",
@@ -73,7 +73,7 @@ export const EXPEDITION = [
     marketing: {
       headline: "The case you want is always on the bottom",
       tagline: "Reach it from the side.",
-      modelYear: "2034",
+      modelYear: "Series III",
       brochureCopy: "At two in the morning a warm line shows up under the schoolyard. By the time a sleepy crew can untie a stack of tripods and dig out the right case, the ground is cold again. Pack the Gazetteer with the long gear upstairs and every latch on the lower deck facing out.\n\nCheck the bubbles at the corners, slip a shim under the survey table and you're ready for the next reading. You have 50 spaces on the lower deck and 20 on the upper deck. Once you've picked the well site, the Spine can leave the Gazetteer on its legs and go fetch the drill.",
       highlights: [
         "40-foot dual-level semitrailer with a quick-release kingpin and eight solid rear tires",

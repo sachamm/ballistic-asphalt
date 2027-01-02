@@ -145,7 +145,7 @@ test("Classic marine designs import with occupants and initialize at brochure sp
       }
     }
     const html = journal.pages[0].text.content;
-    for (const value of [v.image, v.name, "2034", "$" + stats.cost.toLocaleString("en-US")]) {
+    for (const value of [v.image, v.name, v.marketing.modelYear, "$" + stats.cost.toLocaleString("en-US")]) {
       assert.ok(html.includes(value), v.key + " " + value);
     }
     if (v.key === "cv-oar") {

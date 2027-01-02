@@ -21,7 +21,7 @@ export const AIR = [
     marketing: {
       headline: "The tower stayed put",
       tagline: "Look where the pines went.",
-      modelYear: "2034",
+      modelYear: "Mark II",
       brochureCopy: "Fly the ridge when the shadow of the lookout tower just touches the fire road. Lay this spring's pictures beside last year's and line up the tower roofs. See that stand of white pines a little closer to the tracks? Time to call the switchyard.\n\nThe Samara carries a ten-cube camera for the long survey and a long-distance radio for the short conversation that follows. Leave the passenger seat open on the way up and you can bring the lookout down with you. His kit can come up on the winch.",
       highlights: [
         "One pilot, one passenger and three open interior spaces",
@@ -53,7 +53,7 @@ export const AIR = [
     marketing: {
       headline: "Save a seat for the hand she holds",
       tagline: "All three ride up the hill together.",
-      modelYear: "2034",
+      modelYear: "Mark III",
       brochureCopy: "The lift doors open on the cinema roof. Out comes a little girl with her arm in a sling, a medic carrying his bag and a father halfway through a story. The Crown has a seat for each of them. Dad can finish the story on the way to the hospital.\n\nPut the right-hand door toward the lift and the whole party has a short walk across the roof. On a wet night the pilot can call the Larch crew below for a check on the lamps and pick out the edge of the roof with the armored searchlight.",
       highlights: [
         "Three passenger seats leave three cargo spaces free",
@@ -86,7 +86,7 @@ export const AIR = [
     marketing: {
       headline: "Leave the weighbridge road open",
       tagline: "Put the Snag over the other fork.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "The orchard patrol can spare one aircraft and the grade has two ways down. Send the ground crew to the scales. From the packing sheds the Snag climbs out over the fork, where a pilot can watch the road to market while a gunner follows the bend below.\n\nWe put one autocannon in a universal turret between the skids. The pilot can hold a steady course while the gunner turns with the truck. Ten rounds ride in the magazine. On a good morning the scale crew gets a signature and you bring all ten home.",
       highlights: [
         "One pilot and one gunner with a three-space universal belly turret",
@@ -118,7 +118,7 @@ export const AIR = [
     marketing: {
       headline: "Count the trucks before the shadows shrink",
       tagline: "Two pairs of eyes over the orchard.",
-      modelYear: "2034",
+      modelYear: "Mark II",
       brochureCopy: "A white tanker slips under the trees. Its shadow keeps going across the pale dirt between the rows. From the back seat of the Ash your observer can follow that shadow to the next gap and catch the truck on camera as it comes out.\n\nTake a grease pencil along. A circle on the side glass for each pump house gives the observer a place to look for a signal cloth on the return pass. The pilot has long-range radar and a radio to pass the count to the crew at the scales.",
       highlights: [
         "Two counter-rotating main rotors with 4 armor points apiece and no tail rotor",

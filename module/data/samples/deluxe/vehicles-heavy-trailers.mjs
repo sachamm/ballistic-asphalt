@@ -34,7 +34,7 @@ export const HEAVY_TRAILERS = [
     "marketing": {
       "headline": "The Courthouse Closes at Four",
       "tagline": "Give the last pickup a place to ride.",
-      "modelYear": "2034",
+      "modelYear": "Series II",
       "brochureCopy": "At three fifteen the clerk hands you two bundles for the county court. The clinic across the street still has a rack of vials waiting, and every inch of your cycle is spoken for. Crossroads gives you three open spaces behind the saddle in the Pod-3.\n\nLoad the first stop nearest the lid. A fireproof shell puts its thickest panel toward following traffic, and two puncture-resistant tires take the alley route in stride. Behind a stock Cairn Dispatch 1, you can take on 335 lb of parcels if the bike carries no extra load.",
       "highlights": [
         "670 lb before parcels, with three open spaces and 410 lb of chassis capacity to spare",
@@ -89,7 +89,7 @@ export const HEAVY_TRAILERS = [
     "marketing": {
       "headline": "Bring the Shop to the Scrap Yard",
       "tagline": "Take the motor home. Leave the dead weight.",
-      "modelYear": "2034",
+      "modelYear": "Series III",
       "brochureCopy": "A seized pump can tie up a whole loading bay. Roll a Crossroads Deck-10 alongside, lay out the four shop cases and strip the motor on site. The open deck gives a yard crane a clear shot at the remaining nine spaces, even when the lifting eyes stand proud of the crate.\n\nTwenty points of plastic under the deck take the punishment on the way out of the yard. Behind a stock Foundry Homestead you have 885 lb left for freight and any extra gear in the wagon combined. Weigh the tool kit before you bid on the haul.",
       "highlights": [
         "Four separate 75 lb portable shop cases occupy four of the flatbed's 13 spaces",
@@ -151,7 +151,7 @@ export const HEAVY_TRAILERS = [
     "marketing": {
       "headline": "From the Bonded Yard to Pit Row",
       "tagline": "Pack the spare wheels last. You'll want them first.",
-      "modelYear": "2034",
+      "modelYear": "Series I",
       "brochureCopy": "On Friday the Crossroads Vault-20 delivers a sealed run of drive assemblies. By Saturday morning the same twenty-foot box is parked behind the pits, with tires at the doors and fresh armor sheets stacked down the sides. Even with a gunner aboard, 32 spaces are yours to arrange.\n\nYour gunner can swing the forward roof turret to cover either flank with the rotary machine gun or lay smoke behind the trailer to cover a turnoff. Book a separate tow vehicle with a heavy hitch for the trip between arenas. A Meridian Consulate can escort the load but cannot pull it.",
       "highlights": [
         "146 points of fireproof plastic armor across ten sections, four solid tires and an improved extinguisher",
@@ -214,7 +214,7 @@ export const HEAVY_TRAILERS = [
     "marketing": {
       "headline": "Two Manifests, One Mountain Pass",
       "tagline": "Drop the first order with the second still sealed.",
-      "modelYear": "2034",
+      "modelYear": "Series II",
       "brochureCopy": "The valley grocer wants his produce at daybreak. The clinic up the pass takes its delivery at noon. Put the first order on the truck and seal the second inside a Crossroads Frost-25. At the first dock the doors of your twenty-five-foot reefer stay shut.\n\nOut on the grade, one gunner can train the aft roof turret on the switchback below. Save the autocannon for a clear shot, or lay heavy smoke once your last escort is ahead. Pair the Frost with a heavy-hitch truck and check the plant rating with both orders on board.",
       "highlights": [
         "Deluxe leaves 35 freight spaces and 2,163 lb. In the current Compendium builder, keep freight within 32 spaces and 2,163 lb to satisfy both limits.",

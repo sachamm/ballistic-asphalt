@@ -22,7 +22,7 @@ export const PATROL = [
     marketing: {
       headline: "First car out of the pits",
       tagline: "Set a pace the last row can follow.",
-      modelYear: "2034",
+      modelYear: "Series II",
       brochureCopy: "Take the passenger seat for the night inspection lap. While the driver sweeps the apron with the searchlight, call out any loose gravel where the old pavement joins the new on the high bank. Back in the pits, swap seats and show the field the line.\n\nArclight gives the Metronome a broad band of color that a rookie can pick out three rows back. There are no guns aboard. Your club gets anti-lock brakes, a fire extinguisher and enough armor at the tail to put a little distance between a nervous starter and a very expensive repair.",
       highlights: [
         "Room for a driver and a course observer in the quoted weight",
@@ -57,7 +57,7 @@ export const PATROL = [
     marketing: {
       headline: "Keep a lane open for the heavy trucks",
       tagline: "Ride at the cab door. Cover the whole turn.",
-      modelYear: "2034",
+      modelYear: "Spec A",
       brochureCopy: "A loaded ore truck needs half the grade to get moving again. Give it a clear run. Put the Facet Inlay beside the cab on the climb and let the driver track the outside of the switchback with the roof laser while the sedan stays in its lane.\n\nEach flank carries seven points of metal over twenty-two of plastic. That balance lets you trade places with the lead truck when the road narrows and put the other side to work on the descent. Send the spare parts up in the hauler. The Inlay has just 70 lb left on its chassis.",
       highlights: [
         "Two-space turret with a medium laser drawing two power units per shot",
@@ -90,7 +90,7 @@ export const PATROL = [
     marketing: {
       headline: "The short way through the mill",
       tagline: "Be waiting when the gate rolls up.",
-      modelYear: "2034",
+      modelYear: "Mark III",
       brochureCopy: "Ask a mill driver how far it is to the west gate. Then ask how many corners. The Ravel takes the service road, slips between the sheds and comes out facing the one stretch of pavement every loaded van has to cross.\n\nReel pairs solid radial tires with active suspension for HC 5. Straighten up before you fire. The autocannon points where the nose points, and ten rounds go quickly. Travel light, too. Carry up to 41 lb extra at the quoted acceleration. The next pound cuts it in half.",
       highlights: [
         "Fixed front autocannon with ten rounds and a high-resolution targeting computer",
@@ -123,7 +123,7 @@ export const PATROL = [
     marketing: {
       headline: "One wagon from scales to furnace",
       tagline: "Let the seal break at the lab.",
-      modelYear: "2034",
+      modelYear: "Spec B",
       brochureCopy: "Put the first case against the back of the seat and the last one just inside the hatch. Both crews can count the seals from the scale deck. The Carat gives you seven cargo spaces, so even the witness samples can travel under the same roof.\n\nForty points of rear armor and a rotary machine gun cover the road you just left. If the weigh house looks wrong, back out early and find room to turn. The gun only fires aft. Keep added weight to 475 lb for full acceleration, or carry up to 1,075 lb at a slower start.",
       highlights: [
         "Extra-heavy wagon chassis with a 6,600 lb gross limit",
@@ -158,7 +158,7 @@ export const PATROL = [
     marketing: {
       headline: "Every gate on the night shift",
       tagline: "See the latch from the driver's seat.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "On the midnight round the difference between a closed gate and a locked one can be a few inches of hanging chain. The Reel Seam brings an armored searchlight right up to the arch. Slow down, check the latch and let the gate crew get a good look at you, too.\n\nIf a call comes in from the yard behind you, the roof gun can cover the approach while you keep the exit clear. Forty points of plastic protect each side on the way through. The midsize body leaves two interior spaces free, with 134 lb to spare for the night's kit.",
       highlights: [
         "Armored searchlight for the gate round and four solid tires for the yards",
@@ -195,7 +195,7 @@ export const PATROL = [
     marketing: {
       headline: "Give the stands a good look at the dents",
       tagline: "Show them the scar. Save the turn.",
-      modelYear: "2034",
+      modelYear: "Series III",
       brochureCopy: "The first thing you see from the cheap seats at Tumbler Park is the flash of the Umbra's side plates. Watch the front wheels instead. A driver can hold a battered flank in view for half a lap, then turn the fresh metal into the next pass.\n\nArclight fits a ten-round autocannon low in the nose for the straight and a light infrared laser on the roof for the crossing shot. One driver chooses which to fire. With active suspension and four solid radials, the long luxury body can bring the nose back around for an encore.",
       highlights: [
         "23 points of laser-reflective metal over 78 points of plastic armor",

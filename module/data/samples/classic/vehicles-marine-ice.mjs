@@ -23,7 +23,7 @@ export const ICE = [
     marketing: {
       headline: "The finish line moved overnight",
       tagline: "Count the flags. Then count the flag crew.",
-      modelYear: "2034",
+      modelYear: "Mark III",
       brochureCopy: "Yesterday the last amber flag lined up with the boathouse door. This morning it lines up with the church. Get the starter on the radio and take the Firn out for the two marshals assigned to the finish. Sweep the gap between the floes with the bow light. One of them may be waving from water level.\n\nOnce they're aboard, keep the bow pointed home. We left a gap between the two thrust fans so you can bring the roof laser to bear astern. That layout costs one point of handling class. Allow room to turn at the ramp.",
       highlights: [
         "Two turbofans for thrust, four heavy fireproof skirts and 130 points of fireproof hull armor",
@@ -56,7 +56,7 @@ export const ICE = [
     marketing: {
       headline: "The milk goes on last",
       tagline: "It's the first thing the night watch asks for.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "Twelve cases of batteries go out to the weather station. Twelve cases of spent cells come back. The observer keeps a crate of empties by the steps and a pot of coffee on the stove. Call from the point and both will be waiting.\n\nWe put heavy skirts on the bow and stern of the Flake. You'll appreciate the second one when you back off the island's gravel spit. Check the scale before you leave the mainland. The last 500 pounds of carrying capacity are handy on battery day. Use any of them and you'll need twice as long to reach 40 mph from rest.",
       highlights: [
         "14 dedicated cargo spaces and 5,275 lb of payload with the pilot aboard",

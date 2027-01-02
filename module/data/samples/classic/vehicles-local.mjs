@@ -18,7 +18,7 @@ export const LOCAL = [
     marketing: {
       headline: "Three pay envelopes in one parking space",
       tagline: "Split the fare three ways.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "At ten past six the bus is full. At a quarter past, the watchman locks the short gate. The Spool slips into the gap by the dye house so you can pick up two friends at the whistle and still have time to wave him good night.\n\nWe gave every inch of the cabin to the three of you. Hang on to your lunch tin. The reinforced tires and anti-lock brakes earn their keep on the wet cobbles, and a single smoke charge under the rear bumper is there for the night somebody follows you home.",
       highlights: [
         "One driver and two passengers fill seven interior spaces. The plant can move just 15 lb more.",
@@ -46,7 +46,7 @@ export const LOCAL = [
     marketing: {
       headline: "Send the Crumb up first",
       tagline: "Find the washout before the flour truck does.",
-      modelYear: "2034",
+      modelYear: "Series II",
       brochureCopy: "The lights are on at the bakery and the ridge is still black. Take the Crumb up with a measuring cord and a thermos. Aim the searchlight down the old wheel tracks and you can see where the rain took the shoulder away.\n\nPull over and call the width back to the loading dock. The big rig can still take the valley fork. Off-road suspension and tread are standard on the Crumb, and we put as much armor under your boots as we did across the nose.",
       highlights: [
         "Off-road suspension and four reinforced off-road tires",
@@ -74,7 +74,7 @@ export const LOCAL = [
     marketing: {
       headline: "Let the last press be the last press",
       tagline: "Sell the coat with the crease you put in it.",
-      modelYear: "2034",
+      modelYear: "Mark II",
       brochureCopy: "Watch a good cutter load a Bobbin. The longest coats go in first, the sleeves tuck in and the empty hangers ride back on the same rail. The high roof lets the hems hang clear of the floor. A glance through the side glass tells the receiving clerk which order has arrived.\n\nThe rail takes the place of the back seat. That leaves two spaces for the order and 525 lb to the chassis limit. Fireproof armor and an extinguisher look after the goods on the mill run. A tail that stays too close gets a new shade of paint.",
       highlights: [
         "Solo driver and two free interior spaces for garments",
@@ -105,7 +105,7 @@ export const LOCAL = [
     marketing: {
       headline: "The last signature is always uphill",
       tagline: "Take the checks all the way to the door.",
-      modelYear: "2034",
+      modelYear: "Series III",
       brochureCopy: "The route ends at the water on the old map card. Keep a pencil handy. The Slip carries the day's checks in a fireproof safe and leaves two spaces for the parcels people ask you to bring when they hear you're coming up the hill.\n\nA yellow roof gives the next house a little notice. Solid tires take the rough edge of the climb, and anti-lock brakes are standard for the trip down. Carry up to 605 lb in the two open spaces and the big electric plant still gives you ten miles an hour per turn.",
       highlights: [
         "Navigation computer with one map card",
@@ -136,7 +136,7 @@ export const LOCAL = [
     marketing: {
       headline: "Open for business in the rain",
       tagline: "Follow the stripes for the first hot loaf.",
-      modelYear: "2034",
+      modelYear: "Series III",
       brochureCopy: "Pull the Proof in with the striped awning toward the queue. Your helper can take the first order through the right side while you bring the next tray forward. Set the day's change in the little safe and leave the window full of rye. It does a fine job of selling seconds.\n\nAt the ferry stop, shut the cargo door before you join traffic. Those 27 points of right-side armor count only with the door closed. A rear smokescreen gives you ten chances to discourage anyone with an eye on the morning's receipts.",
       highlights: [
         "Driver and one passenger with five free cargo spaces",
@@ -169,7 +169,7 @@ export const LOCAL = [
     marketing: {
       headline: "A clear report from the tunnel mouth",
       tagline: "Give the flight crew a pair of eyes on the ground.",
-      modelYear: "2034",
+      modelYear: "Mark III",
       brochureCopy: "Two sets of lights in the alley and only one lift to the roof. Send the Larch in first. Its armored searchlight picks out the service entrance, and the long-distance radio lets the crew talk the pilot to the right building while the rotors are still a mile away.\n\nBring a seated patient, a medic and a companion through the right-side door. The armored cooler keeps supplies close at hand. Once the door is shut, active suspension and anti-lock brakes help the driver take a steady line over the tram rails to the lift.",
       highlights: [
         "Three passengers plus the driver, with three cargo spaces free",

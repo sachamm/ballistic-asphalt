@@ -21,7 +21,7 @@ export const SOUNDING = [
     marketing: {
       headline: "Four bowls go out on the early watch",
       tagline: "Leave the pot for the late one.",
-      modelYear: "2034",
+      modelYear: "Mark II",
       brochureCopy: "A bell sounds different with a cracked skirt. At Gannet Harbor the person who can hear the difference used to stay ashore and wait for somebody to bring the bell in. Now the whole bench crew goes out on the Plover.\n\nEase up to the shoal on twin screws, watch the depth finder and pick out the split with the bow light. Call the parts counter on the 25-mile radio. By the time you tie up, the next watch can have a replacement on the cart. All they ask is that you leave them something hot in the harbor office galley.",
       highlights: [
         "One pilot and three passengers under a full roof, with a four-person life raft",
@@ -54,7 +54,7 @@ export const SOUNDING = [
     marketing: {
       headline: "The last stop is under the pier",
       tagline: "Follow the rails from the wheelhouse.",
-      modelYear: "2034",
+      modelYear: "Mark III",
       brochureCopy: "Line up the tip of the pier crane with the red roof on shore. Check the sonar against the chart under the compass. There, just off the old platform, is the gap where the rails go over the edge.\n\nStop both screws before the divers go in. The Gimbal keeps the forward half under cover and leaves the stern clear for the tender to pay out line. Send the pier office a view of the crane from the bow camera, then switch to the stern camera so they can watch the pair come home.",
       highlights: [
         "Pilot and three passengers aboard, with nine cargo spaces and 3,950 lb left for gear",
@@ -95,7 +95,7 @@ export const SOUNDING = [
     marketing: {
       headline: "All morning at five miles an hour",
       tagline: "Keep the yellow rail where the deckhands can see it.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "Ask a barge master at Far Sisters what an escort ought to do at five miles an hour. Stay put, she'll tell you. Ask her again when a stranger cuts across the tow.\n\nThe Oar can pick up 15 mph a turn as you clear the bow of the barge. Give the lead gunner the raised laser turret and let the second gunner watch the wake with ten rounds for the recoilless rifle. That leaves the pilot free to bring the yellow rail alongside anyone who went over. Count heads before you call the tow clear.",
       highlights: [
         "One pilot, two gunners and one passenger under a full roof, with a four-person life raft",

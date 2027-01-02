@@ -44,7 +44,7 @@ export const REGULAR = [
         notes: "In the metal-armored Facet Inlay she rides beside the lead truck, leaving the median clear for a disabled hauler."
       }
     ],
-    backstory: "Veda Quill made her copper earrings from the first pour she ever tested. Twenty years at the furnace taught her how much a stray fleck of gold in a sample can cost a buyer. Taking custody of the samples herself taught her what a buyer will pay to lose one.\n\nShe photographs every fresh seal against the palm of the person who pressed it. At a roadblock she asks her escort to keep talking on the open channel while she eases the Carat back to the last place she could turn around.\n\nThe east pit crew put up their homes to buy the tailings from the 2034 spring dig. According to the mill, the pile is worthless. Veda has a second sample and a booking at the public furnace at noon. The mill has hired her own relief driver to meet her at the scales. She knows exactly how long he'll talk."
+    backstory: "Veda Quill made her copper earrings from the first pour she ever tested. Twenty years at the furnace taught her how much a stray fleck of gold in a sample can cost a buyer. Taking custody of the samples herself taught her what a buyer will pay to lose one.\n\nShe photographs every fresh seal against the palm of the person who pressed it. At a roadblock she asks her escort to keep talking on the open channel while she eases the Carat back to the last place she could turn around.\n\nThe east pit crew put up their homes to buy the tailings from the spring dig. According to the mill, the pile is worthless. Veda has a second sample and a booking at the public furnace at noon. The mill has hired her own relief driver to meet her at the scales. She knows exactly how long he'll talk."
   },
   {
     key: "c-regular-nico-aranda",
@@ -73,7 +73,7 @@ export const REGULAR = [
       log: [
         { month: 1, note: "Traded a winter of engine work for a share in the Mantle. My half has the sink." },
         { month: 7, note: "Stalled on the front row at Lime Kiln. Restarted, finished third and picked up six paying customers." },
-        { month: 15, note: "Posted two entries for the 2034 pairs sprint and gave Luz the better set of tires." }
+        { month: 15, note: "Posted two entries for the pairs sprint and gave Luz the better set of tires." }
       ]
     },
     personalGear: [
@@ -90,7 +90,7 @@ export const REGULAR = [
         notes: "The Arclight Mantle doubles as a traveling workshop. Customers write their place in line in grease pencil on the camper door."
       }
     ],
-    backstory: "Nico Aranda used to do impressions of sick engines on the pit radio. People started calling in for a diagnosis. Now he and his cousin Luz follow the sprint circuit in a camper, fixing other people's cars on Friday and trying to beat them on Saturday.\n\nNico likes to let a rival hear him lift off the gas just before a bend. When they cut across to close the door he swings wide for a clean run down the straight. Luz taught him that one. She still falls for it.\n\nIn the 2034 pairs sprint the purse goes to the team whose second car crosses first. Luz broke her wrist this morning starting a customer's generator. She can call the race from the pits, provided Nico finds a driver with a car by sundown. The fastest volunteer so far is the man who owes them three months' worth of repair bills."
+    backstory: "Nico Aranda used to do impressions of sick engines on the pit radio. People started calling in for a diagnosis. Now he and his cousin Luz follow the sprint circuit in a camper, fixing other people's cars on Friday and trying to beat them on Saturday.\n\nNico likes to let a rival hear him lift off the gas just before a bend. When they cut across to close the door he swings wide for a clean run down the straight. Luz taught him that one. She still falls for it.\n\nIn the pairs sprint the purse goes to the team whose second car crosses first. Luz broke her wrist this morning starting a customer's generator. She can call the race from the pits, provided Nico finds a driver with a car by sundown. The fastest volunteer so far is the man who owes them three months' worth of repair bills."
   },
   {
     key: "c-regular-ellis-han",
@@ -140,7 +140,7 @@ export const REGULAR = [
         notes: "The Ledger Slip waits at the junction for the last stretch up the stair road. Two quick taps of the horn bring the dogs out."
       }
     ],
-    backstory: "Give Ellis Han an envelope addressed to the blue house past the goats and he'll want to know what year you visited. He sorted mail for the reservoir valley until the water came up. These days he drives the night rig and spends his breakfast hour penciling new addresses into the old route book.\n\nHe'll wait out a running fight in a siding. Get between him and a carrier working on foot, though, and he'll swing the whole rig across the road to give them cover.\n\nThe 2034 resettlement checks arrived with a catch. Every household has to sign in person by Friday or the money goes back to the county. Sixty-three families share one official address, a post office under eighty feet of water. Ellis needs someone to guard the sorting trailer while he takes the Slip uphill. A county tow crew is already measuring the gate."
+    backstory: "Give Ellis Han an envelope addressed to the blue house past the goats and he'll want to know what year you visited. He sorted mail for the reservoir valley until the water came up. These days he drives the night rig and spends his breakfast hour penciling new addresses into the old route book.\n\nHe'll wait out a running fight in a siding. Get between him and a carrier working on foot, though, and he'll swing the whole rig across the road to give them cover.\n\nThe resettlement checks arrived with a catch. Every household has to sign in person by Friday or the money goes back to the county. Sixty-three families share one official address, a post office under eighty feet of water. Ellis needs someone to guard the sorting trailer while he takes the Slip uphill. A county tow crew is already measuring the gate."
   },
   {
     key: "c-regular-orla-voss",
@@ -187,7 +187,7 @@ export const REGULAR = [
         notes: "She takes the Canopy Burr up the fire road to check clearings on foot before sending a pilot in to land."
       }
     ],
-    backstory: "Orla Voss spent six summers climbing seed trees. From the top of a fir she could see the survey helicopter go by every Thursday, and one day she climbed down early enough to catch the pilot at lunch. He offered to teach her to fly if she'd teach him how to get his camera out of a tree.\n\nShe still makes a little pencil sketch of every ridge before she takes a photograph. That's how she caught the whole west slope moving in the 2034 thaw. A stand of white pines had crept downhill past the lookout tower, roots and all.\n\nFinn is up there with a broken ankle and a radio that only receives. Fog is swallowing the landing sites from the bottom up. Orla can try for the highest clearing now or lead a crew up the fire road in the Burr. Either way, somebody has to get down to the switchyard and turn the morning train around."
+    backstory: "Orla Voss spent six summers climbing seed trees. From the top of a fir she could see the survey helicopter go by every Thursday, and one day she climbed down early enough to catch the pilot at lunch. He offered to teach her to fly if she'd teach him how to get his camera out of a tree.\n\nShe still makes a little pencil sketch of every ridge before she takes a photograph. That's how she caught the whole west slope moving in the spring thaw. A stand of white pines had crept downhill past the lookout tower, roots and all.\n\nFinn is up there with a broken ankle and a radio that only receives. Fog is swallowing the landing sites from the bottom up. Orla can try for the highest clearing now or lead a crew up the fire road in the Burr. Either way, somebody has to get down to the switchyard and turn the morning train around."
   },
   {
     key: "c-regular-benjie-lazaro",
@@ -234,6 +234,6 @@ export const REGULAR = [
         notes: "The Fen Shoe carries blades and hot meals out to the reed cutters. A bright yellow patch makes it easy to spot among the rushes."
       }
     ],
-    backstory: "Benjie Lazaro can tell which of the west bank families is getting married by the smell of the rice cooking on the dock. As a boy he rang the bell on his uncle's taxi whenever a bride stepped aboard. Now he keeps a spare bouquet in the taxi for couples who elope. On weekdays he tends the cutting crews who supply the roofers on both banks.\n\nHe starts his turns early and lets the hovercraft slide sideways into the narrow cuts. Anyone chasing him by the sound of the fan usually ends up a channel over.\n\nFor the 2034 lantern wedding, the brides hired Benjie to lead twenty little boats home in the dark. This afternoon a toll crew strung a boom across the bridal route. One bride wants to pay up. The other has a cousin on the cutters and a plan to open a fresh channel. Benjie has two craft, a roll of ribbon for marking turns and just enough daylight to show a second pilot the way."
+    backstory: "Benjie Lazaro can tell which of the west bank families is getting married by the smell of the rice cooking on the dock. As a boy he rang the bell on his uncle's taxi whenever a bride stepped aboard. Now he keeps a spare bouquet in the taxi for couples who elope. On weekdays he tends the cutting crews who supply the roofers on both banks.\n\nHe starts his turns early and lets the hovercraft slide sideways into the narrow cuts. Anyone chasing him by the sound of the fan usually ends up a channel over.\n\nFor tonight's lantern wedding, the brides hired Benjie to lead twenty little boats home in the dark. This afternoon a toll crew strung a boom across the bridal route. One bride wants to pay up. The other has a cousin on the cutters and a plan to open a fresh channel. Benjie has two craft, a roll of ribbon for marking turns and just enough daylight to show a second pilot the way."
   }
 ];

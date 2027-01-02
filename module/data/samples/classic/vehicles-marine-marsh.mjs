@@ -21,7 +21,7 @@ export const MARSH = [
     marketing: {
       headline: "Two fares and twenty boats",
       tagline: "Give the last boat a verse of its own.",
-      modelYear: "2034",
+      modelYear: "Spec B",
       brochureCopy: "The brides have a song for each turn on the way home. At the willow you play the waltz. At the fork you put the fiddler on again. By the time you reach the landing, half the west bank is singing along.\n\nTake the pair aboard the Skim and lead the procession from the right-hand seat. The sound system carries the tune down the line. Pick out the landing steps with the bow light and ease off early. One pilot keeps a teacup on the dash. If it rattles in the saucer, the ride is free.",
       highlights: [
         "One pilot and two passengers with 135 lb left for baggage",
@@ -51,7 +51,7 @@ export const MARSH = [
     marketing: {
       headline: "Sharp blades out, dull blades home",
       tagline: "Leave room for lunch.",
-      modelYear: "2034",
+      modelYear: "Spec C",
       brochureCopy: "Put the blade cases under the aft hatches and the dinner tins up by the cab. That leaves the middle of the Shoe for the big enamel pots. Down at the cut, the crew can pass the empties back as fast as you hand out the full ones.\n\nOne west bank pilot mended the side skirt with a scrap of yellow roofing. Now the cutters can spot lunch coming through a gap in the reeds. For the run home, radio the tool shop and let them know how many blades need grinding before dawn.",
       highlights: [
         "Seven cargo spaces and 1,985 lb of payload with the pilot aboard",
@@ -84,7 +84,7 @@ export const MARSH = [
     marketing: {
       headline: "First to the far side of the bend",
       tagline: "Take your bearings from the birds.",
-      modelYear: "2034",
+      modelYear: "Spec A",
       brochureCopy: "Watch the waders on the East Flats. Wherever they can stand, a loaded launch has to go the long way round. Mark the oyster beds on your chart and take the Surge across the mud. By the time the launch comes through the bridge, you can be waiting on the other side.\n\nAt speed the vertical fin helps you turn the whole craft to aim the heavy laser in the bow. For the midnight watch we fitted a separate infrared sight. Cross the flats in the dark, then switch on the searchlight when you're close enough to read the name on the stern.",
       highlights: [
         "Four thrust fans with the turbofan upgrade and a vertical stabilizer effective from 60 mph",

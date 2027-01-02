@@ -15,7 +15,7 @@ export const CYCLES = [
     marketing: {
       headline: "Still warm when it gets there",
       tagline: "Give the next batch a head start.",
-      modelYear: "2034",
+      modelYear: "Spec A",
       brochureCopy: "The firing shed has a fresh set of test plates ready. The range office closes for lunch in six minutes. Pop the two catches on the orange case and slide the plates in flat. You can leave your gloves on.\n\nWe put a little extra armor behind the saddle because the most expensive thing on a Dab usually rides back there. If someone takes an interest in your delivery, lay smoke across the turn and take the short way through the sheds.",
       highlights: [
         "One open body space and 150 lb to spare with the rider aboard",
@@ -40,7 +40,7 @@ export const CYCLES = [
     marketing: {
       headline: "Bring home the little pieces",
       tagline: "One tray for every test.",
-      modelYear: "2034",
+      modelYear: "Spec B",
       brochureCopy: "A broken tile can tell the lab exactly where a shot hit. A sack of broken tiles can keep three technicians busy till Tuesday. Pull a shallow drawer out of the Glaze, lay the pieces on felt where they fell and slide the whole pattern back in.\n\nThe chest sits low between two solid rear tires. Take the cattle grids slowly and listen for a rattle. If the noise turns out to be a bike on your tail, the paint nozzle under the bottom drawer gives you a way to spoil the view.",
       highlights: [
         "Five open body spaces with 528 lb of weight capacity left",
@@ -68,7 +68,7 @@ export const CYCLES = [
     marketing: {
       headline: "How much blue will you leave on the wall?",
       tagline: "The outside line is open.",
-      modelYear: "2034",
+      modelYear: "Spec C",
       brochureCopy: "Watch the rider ahead tip into the bend. See that strip of clean pavement between the rear tire and the wall? We tucked the laser into the nose of the Enamel so you can take the whole bike through there without leaving a gun pod behind.\n\nA high-resolution targeting computer helps you pick up the next rider as the track straightens out. Make the shot count. The laser draws from the same plant that drives the bike, and nine points of tail armor make a long chase an expensive proposition.",
       highlights: [
         "Forward medium laser draws two power units per shot",
@@ -98,7 +98,7 @@ export const CYCLES = [
     marketing: {
       headline: "The best seat in the convoy is ten lengths back",
       tagline: "Kiln takes the back shift.",
-      modelYear: "2034",
+      modelYear: "Spec A",
       brochureCopy: "Drop back until you can see daylight down both sides of the last tile truck. From there the Frit can keep pace with the load and give anyone coming up the middle a long look down the bore of a rear autocannon.\n\nLeave a bike a little room on the shoulder and watch which way it breaks. Each side gun can follow a pass into the forward arc. With one rider and three independent weapons, you get to choose which shot is worth taking.",
       highlights: [
         "Rear autocannon with ten rounds behind 44 points of armor",

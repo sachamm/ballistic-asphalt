@@ -78,7 +78,7 @@ export const STOPS = [
       {id: "south", x: 350, y: 1600, rotation: 90}
     ],
     scenario: {
-      brief: "Emberline, 2034. Enable Truck Stop (1983). Start two identical armed cars with matched crews eastbound at 30 mph in the white brackets. Both may fire immediately. Use counter centers and pixel coordinates from the upper left.",
+      brief: "Emberline. Enable Truck Stop (1983). Start two identical armed cars with matched crews eastbound at 30 mph in the white brackets. Both may fire immediately. Use counter centers and pixel coordinates from the upper left.",
       objectives: [
         "The GM stamps each car on its first eastbound crossing of x 2500 inside any yellow scanner line. The three spans are y 640–960, 1340–1660 and 2040–2360, inclusive. The outer scanners start live. The middle scanner opens on turn 7, phase 5. Retry an early or missed scan by crossing again.",
         "Scenario rule. The blast interrupts inspection telemetry. After movement on turn 7, phase 5, check each car center against the actual impact. Within 300 pixels inclusive, even behind cover, the scanner rejects that car from this phase through the end of turn 8. Keep any earlier stamp. Check this before awarding a new stamp.",
@@ -99,7 +99,7 @@ export const STOPS = [
       {id: "south", x: 1800, y: 3800, rotation: 0}
     ],
     scenario: {
-      brief: "Rimehook, 2034. Enable Truck Stop (1983). Place two matching armed cars with equal crews in the white brackets at 30 mph. North faces south and South faces north. Fire is live from the start. The quay is heated pavement between two solid seawalls.",
+      brief: "Rimehook. Enable Truck Stop (1983). Place two matching armed cars with equal crews in the white brackets at 30 mph. North faces south and South faces north. Fire is live from the start. The quay is heated pavement between two solid seawalls.",
       objectives: [
         "At turn end score a socket if your car center is in its white ring and the other center is outside that ring. Include the rim. Each radius is 170 pixels. From the upper left the outer sockets at (950, 2100) and (2650, 2100) pay one point each. The middle at (1800, 2100) pays two.",
         "You must score a different socket before scoring the same one again. Leaving it empty or sharing it does not reset this restriction. Both cars may score in the same turn.",

@@ -24,7 +24,7 @@ export const FEN = [
     marketing: {
       headline: "Six at the red fence",
       tagline: "Tell the shelter to put the kettle on.",
-      modelYear: "2034",
+      modelYear: "Spec A",
       brochureCopy: "Somewhere under that brown water is the corner of Poplar and Third. Pick out the red fence with the searchlight. The family on the porch will tell you where the curb used to be.\n\nBring the Weir alongside, count six aboard and chalk the address inside the door. The propeller and rudder fold away in one turn at the ramp. Six solid tires take over for the climb, and everybody keeps the same seat right up to the shelter. Call ahead on the long-distance radio. They like a little warning about the dog.",
       highlights: [
         "One driver, six passengers and 499 lb to spare with every seat filled",
@@ -57,7 +57,7 @@ export const FEN = [
     marketing: {
       headline: "Keep the dent in the rail",
       tagline: "It puts Pier Nine in the picture.",
-      modelYear: "2034",
+      modelYear: "Spec B",
       brochureCopy: "Line up the dent with the bottom rung of the ladder. Now the starboard camera has the same view it had last month. Send the picture up to the gate house. Ask the engineer how much daylight she remembers seeing through that joint.\n\nThe Spill gives her a place beside the pilot if she wants a closer look. Run the wall on your right, watch the sonar for submerged debris and keep the open stern clear for her gear. When the release horn sounds, the jet gives you fifteen miles an hour more speed each turn.",
       highlights: [
         "Large electric boat plant and jet drive, with no exposed propeller",
@@ -94,7 +94,7 @@ export const FEN = [
     marketing: {
       headline: "The keeper lives on the far bank",
       tagline: "Leave the passenger seat free.",
-      modelYear: "2034",
+      modelYear: "Spec C",
       brochureCopy: "The swing bridge has been shut since breakfast. Three blips on the long-range radar, right on time for the evening run. Take the Ebb down the old ferry slip and give the propeller and rudder one full turn to swing out. Cross upstream of the chain.\n\nSee that line of waders? That's the edge of the mud. Aim for the gravel beyond it. On shore the four solid off-road tires can take you right to the keeper's gate. If anyone objects to his coming back with you, the driver can turn the roof laser on the trouble and keep the nose pointed home.",
       highlights: [
         "Sport electric plant with platinum catalysts and superconductors for 3,450 power factors",
@@ -128,7 +128,7 @@ export const FEN = [
     marketing: {
       headline: "Two copies and two witnesses",
       tagline: "Leave the pink one on the houseboat.",
-      modelYear: "2034",
+      modelYear: "Spec A",
       brochureCopy: "The clerk goes over first with the book. Send both witnesses after her. From the helm you can turn the port camera toward the handover and send the pictures straight to the customs pontoon. The fresh rope fenders are a courtesy to the man who painted that hull last Sunday.\n\nBring the signed original back across the open afterdeck and lock it in the little safe. The Neap draws more water than a speedboat, so check the depth finder before you follow anybody home through the shallows.",
       highlights: [
         "One pilot and three passengers, with nine cargo spaces and 3,135 lb still available",

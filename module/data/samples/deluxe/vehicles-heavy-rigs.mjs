@@ -48,7 +48,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "Two Loads Before Lunch",
       "tagline": "Drop the timber. Go back for the mill.",
-      "modelYear": "2034",
+      "modelYear": "Series I",
       "brochureCopy": "The first call out of Iron Mesa is usually for lumber. The second might be for the loader that put it on the truck. Crossroads builds the Draught Cab for the owner who wants to say yes to both jobs.\n\nPut a Deck-40 on the fifth wheel and the pair weighs 15,420 lb before freight. That leaves 24,580 lb on the plant rating. The driver can cover the road ahead with a computer-assisted machine gun. For the return trip with a valuable load, book an escort to watch the open deck.",
       "highlights": [
         "40,000 lb combined weight rating with the Regular truck plant",
@@ -116,7 +116,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "The Night Shift Starts at Milepost Junction",
       "tagline": "Take the bunk and the tools with you.",
-      "modelYear": "2034",
+      "modelYear": "Series II",
       "brochureCopy": "Ask a freight boss what a loose fitting costs. At the yard it costs a few minutes. A hundred miles down the line it can cost a delivery bonus. The Linehaul 60 packs one portable shop case in the sleeper cab. That gives you a 25% chance of finding the part you need.\n\nOn the Capital Depot run, put a gunner on the roof rotary and leave the driver the forward launcher. Couple a Citadel-40 and its rear smoke unit can cover a withdrawal. Even with both crews aboard, the pair leaves 35,065 lb on the plant rating for the manifest.",
       "highlights": [
         "Large truck plant rated for 60,000 lb of combined weight",
@@ -181,7 +181,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "First Through the Checkpoint",
       "tagline": "Keep the convoy in the mirrors.",
-      "modelYear": "2034",
+      "modelYear": "Mark I",
       "brochureCopy": "The gates at Fort Redoubt open one lane at a time. That leaves the lead cab in the clear while the rest of the column threads the concrete. Sentinel gives the Garrison Tractor a high-resolution targeting computer at the wheel and a separate gunner to watch the approaches.\n\nPut the forward machine gun on the lane ahead and let the roof autocannon follow movement along the wall. For fuel duty, the Garrison and a Refinery-40 weigh 28,750 lb together before loading. Both carry fireproof armor, right down to the panels facing the pavement.",
       "highlights": [
         "Heavy chassis with a 13,200 lb cab limit and one sleeper area. All 24 spaces are occupied, so stow personal tool kits separately.",
@@ -223,7 +223,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "Bring Home the Whole Machine",
       "tagline": "Roll it on at the quarry. Roll it off at the shop.",
-      "modelYear": "2034",
+      "modelYear": "Series III",
       "brochureCopy": "A dead power plant can strand a hauler at the quarry for weeks. Bring a tow crew and a Crossroads Deck-40. The crew can line the wheels up with the ramps and pull the wreck aboard. Fifty open spaces leave room for the parts that came off on the way down.\n\nWe put the armor below the load and kept the deck clear of gun boxes. Eight solid tires carry the back end. Send a tractor with a roof gun or bring a chase car along, because this flatbed leaves every shot to the escort.",
       "highlights": [
         "50 open spaces with wheel ramps included in the 5,740 lb empty weight",
@@ -297,7 +297,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "Last in Line by Choice",
       "tagline": "Send the valuables home in the tail truck.",
-      "modelYear": "2034",
+      "modelYear": "Series I",
       "brochureCopy": "The last driver in a convoy spends half the trip looking back. Give that job to the two gunners aboard a Citadel-40. A rotary machine gun rides over the front of the box, with the autocannon set higher at the rear to keep a clear shot down the road behind you.\n\nWhen the line turns off the highway, the rear gunner can trade a shot for a curtain of heavy smoke. Inside the box, 69 spaces remain for freight. Two front wheels let the trailer stand on its own while the next tractor backs into place.",
       "highlights": [
         "40-foot box full trailer with two front wheels, eight rear wheels and a quick-release kingpin",
@@ -367,7 +367,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "The Fuel Run That Opens the Yard",
       "tagline": "Every truck at the pumps is waiting for this one.",
-      "modelYear": "2034",
+      "modelYear": "Series II",
       "brochureCopy": "At first light the line at Iron Mesa can stretch all the way back to the off-ramp. The Refinery-40 brings the next delivery in behind 420 points of fireproof armor. Even the two roof sections carry 30 points apiece.\n\nThe higher forward autocannon gives the lead gunner a view over the rear turret. Leave the rotary gunner to watch the tail as the tractor turns into the plaza. With both stations occupied and the improved extinguisher aboard, the tanker still has 51 open spaces for the load.",
       "highlights": [
         "40-foot tank semi with eight solid truck tires and a quick-release kingpin",
@@ -422,7 +422,7 @@ export const HEAVY_RIGS = [
     "marketing": {
       "headline": "Ballast Out, Gravel Back",
       "tagline": "One trailer for the firing line and the road crew.",
-      "modelYear": "2034",
+      "modelYear": "Mark II",
       "brochureCopy": "At the Proving Grounds the morning detail shoots over a measured lane. The afternoon detail fills the holes. Sentinel built the Bulwark-40 for both shifts, with a single gunner behind a rear-facing tank gun and 57 open spaces for the haul back to the works.\n\nFour front wheels and eight at the rear support the dumper on solid rubber. The back carries a hundred points of reflective fireproof armor. The bed stays open overhead, so pick a level firing lane with a good view of the high ground and point the tail at the targets.",
       "highlights": [
         "Rear tank gun with ten rounds, using all ten weapon spaces",
