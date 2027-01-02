@@ -82,3 +82,35 @@ test("coined book terms stay out of the labels players see and only answer searc
   assert.deepEqual(findPersonal("gyroslugger").sort(),["gyroslugger1","gyroslugger2","underRifleGyroslugger"]);
   assert.ok(findPersonal("URGS").includes("underRifleGyroslugger"));assert.ok(findPersonal("TWGM").includes("tripodWireMissileReload"));
 });
+
+test("dispatched actions use plain feedback and pending cards while preserving command keys",async t=>{
+  const gameplay=new URL("../module/services/gameplay.mjs",import.meta.url);
+  const source=await readFile(gameplay,"utf8");
+  const {requestAction}=await import(gameplay);
+  const {actionFeedbackText}=await import("../module/sheets/action-feedback.mjs");
+  // Include direct comparisons, inline lists and both local and imported action groups.
+  const actions=new Set(Array.from(source.matchAll(/\baction\s*===\s*["'](\w+)["']/g),match=>match[1]));
+  for(const [,local,inline] of source.matchAll(/(?:\b\w+_ACTIONS\s*=\s*\[([^\]]+)\]|\[([^\]]+)\]\.includes\(action\))/g)) {
+    for(const [,key] of (local??inline).matchAll(/["'](\w+)["']/g))actions.add(key);
+  }
+  for(const [,names,path] of source.matchAll(/import\s*\{([^}]*_ACTIONS[^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+    const service=await import(new URL(path,gameplay));
+    for(const name of names.match(/\w+_ACTIONS/g))for(const key of service[name])actions.add(key);
+  }
+  for(const key of ["fireGyroslugger","loadGyroslugger","reloadGyroslugger","setupGyroShell","buyGyroShell","toggleWindjammer","stockDesign","pickUpObstacle","personalAttack"])assert.ok(actions.has(key),key);
+  for(const [key,value] of Object.entries({game:{users:{activeGM:{}}},foundry:{utils:{escapeHTML:String}},ChatMessage:{create:data=>data}})) {
+    const prior=Object.getOwnPropertyDescriptor(globalThis,key);
+    t.after(()=>prior?Object.defineProperty(globalThis,key,prior):delete globalThis[key]);
+    globalThis[key]=value;
+  }
+  for(const action of actions) {
+    const message=await requestAction(action,"Actor.example");
+    assert.equal(message.flags["ballistic-asphalt"].command.action,action);
+    const feedback=actionFeedbackText({action,stage:"pending"});
+    const coined=/gyroslugger|gyro\s*shell|grasshopper|stowaway|windjammer|stock\s*design/i;
+    assert.doesNotMatch(feedback,coined,action);
+    assert.doesNotMatch(message.content,coined,action);
+    if(coined.test(action))assert.ok(message.content.includes(feedback.match(/^Last request: ([^.]+)\./)[1]+": awaiting GM resolution"),action);
+    if(action==="personalAttack")assert.match(message.content,/personalAttack: awaiting GM resolution/);
+  }
+});

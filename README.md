@@ -18,7 +18,7 @@ game this system is compatible with.
 New worlds default to Deluxe Edition (1985), with ten phases per turn. Classic
 (2014) uses five. The ruleset and enabled publications determine which options
 are available. The system supports cars, cycles, trikes, racing vehicles, ten-wheel trucks, buses,
-tractor-trailers, car trailers, boats, hovercraft and helicopters.
+tractor-trailers, car trailers, boats, personal watercraft, hovercraft and helicopters.
 
 Start with a two-car practice duel. Use the Tactical Workbench to manage a
 character in the Driver Hub, fit a vehicle with the Vehicle Blueprint and

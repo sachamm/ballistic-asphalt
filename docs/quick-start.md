@@ -4,7 +4,7 @@ In a new Foundry v14 world, Ballistic Asphalt defaults to **Original (Deluxe 198
 with ten phases per turn. Choose **Classic (2014)** for five phases per turn.
 Depending on the ruleset and enabled publications, you can use
 cars, cycles, trikes, racing vehicles, ten-wheel trucks, buses,
-tractor-trailers, car trailers, boats, hovercraft and helicopters.
+tractor-trailers, car trailers, boats, personal watercraft, hovercraft and helicopters.
 Keep your rules reference handy for GM rulings.
 
 For a first game, follow the practice steps below. For your own encounter, the

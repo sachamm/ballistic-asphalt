@@ -340,6 +340,7 @@ import {advanceWorldEffects,personalEffectAction,afflictionUpdate,tearGasUpdate}
 import {tearGasExposures} from "./tear-gas.mjs";
 import {createCommandGate,withCommandLock,finishedCommands,recordFinished} from "./command-lock.mjs";
 import {closeInterruptedCommands,interruptedNotice} from "./stranded-commands.mjs";
+import {actionDisplayLabel} from "../sheets/action-feedback.mjs";
 import {pendingCard,resultCard,refusalCard,refusalText,cardTiming,workshopChangesCard} from "./chat-cards.mjs";
 import {showMovementOverlay,clearMovementOverlay,movementOverlayLabel} from "../sheets/movement-overlay.mjs";
 import {runViewerSafePreview} from "../sheets/preview-core.mjs";
@@ -883,7 +884,7 @@ async function postWorkshopCard(entry) {
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
   return ChatMessage.create({
-    content: pendingCard(action,{escape}),
+    content: pendingCard(actionDisplayLabel(action),{escape}),
     flags: {[ID]: {command: {version:COMMAND_VERSION,action,actorUuid,payload},status: "pending"}}
   });
 }

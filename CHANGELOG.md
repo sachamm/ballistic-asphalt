@@ -397,14 +397,15 @@
   fatal explosion + random smoke cloud on a 1 on a second die).
 
 - New personal weapons from the Compendium (pp. 47–48): single-barrel and
-  double-barrel rocket-shell guns (GS1: $1,200, 2 GE, 1 shot; GS2: $1,500, 3 GE,
+  double-barrel rocket-shell guns (single: $1,200, 2 GE, 1 shot; double: $1,500, 3 GE,
   2 shots; to-hit 8, full damage to vehicles, eligible for folding stocks and
   laser targeting scopes), all seven rocket shell types (standard,
   AP, HESH, incendiary, flare, smoke, and paint, 1/2 GE spare shells, 1-second
-  break-open reload per shell), and under-rifle launchers (URGL: $200, 1 GE,
-  to-hit 7, 1 grenade; URGS: $1,200, 1 GE, to-hit 8, 1 shell) attaching to any
-  rifle or rocket-shell gun (+1 GE to host, shared turn firing except GS + URGS
-  firing both in the same turn).
+  break-open reload per shell), and under-rifle launchers (grenade: $200, 1 GE,
+  to-hit 7, 1 grenade; rocket shell: $1,200, 1 GE, to-hit 8, 1 shell) attaching to any
+  rifle or rocket-shell gun (+1 GE to host). Normally only one of the pair
+  can fire per turn. A rocket-shell gun and its attached rocket-shell
+  launcher can both fire in the same turn.
 
 - New gated Compendium car trailer bodies, construction, hitches and towing
   rules (pp. 11, 16–17, 29, 58–59; gated behind `TRAILERS_OFFERED = false`
