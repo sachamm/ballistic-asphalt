@@ -92,7 +92,7 @@ const seedfall = {
   ],
   walls: [...walls(vault), ...walls(nursery), ...walls(south(nursery))],
   scenario: {
-    brief: "Three valleys are about to sow winter grain on the seed bank's word that it can stand a hard frost. The bank has kept quiet about a failed cold store and the badly calibrated chambers behind its frost trials. A lab technician has left two induction loops broadcasting the raw logs. The patrol knows about both.",
+    brief: "Three valleys are about to sow winter grain on the seed bank's word that the crop can stand a hard frost. The bank has kept quiet about a failed cold store and the badly calibrated chambers behind its frost trials. A lab technician has left two induction loops broadcasting the raw logs. The patrol knows about both.",
     objectives: [
       "Play two heats, swapping roles and restoring cars, crews and field. Use identical armed cars with off-road suspension, off-road tires and matched drivers. Both start at 30 mph. Measure centers in pixels from the upper left. Face the collector east at (400, 1500) and the patrol west at (4200, 1500). Both may fire immediately.",
       "At turn end the collector copies a fragment with its center in either white square, edges included (x 2050 to 2550, y 450 to 950 or 2050 to 2550). Two consecutive turn ends in the same square give a complete copy. Keep the best copy. The patrol can ram or fire but cannot jam the loop.",
