@@ -625,3 +625,43 @@ test("a push shows where each choice of pivot would leave the struck vehicle (#9
   assert.equal(unseen.actor.uuid,car.uuid,"without the rammer the bar is still built");
   assert.deepEqual(unseen.pushGhosts??[],[]);
 });
+
+test("player phase state includes only visible boolean locks and stops, then closes on reveal",async()=>{
+  const {get,state,actor,place,car,enemy}=setup();
+  const hidden=actor("invisible","vehicle",false);
+  place(hidden,850).document.hidden=true;
+  state.rules={ruleset:"deluxe-1985"};
+  state.accStage={turn:"e:1",open:true,locked:{[car.uuid]:true,[enemy.uuid]:{speed:75},[hidden.uuid]:true}};
+  state.phaseStops={3:[car.uuid,hidden.uuid,null],4:[hidden.uuid],5:[enemy.uuid]};
+  state.priorityPause=true;
+  const input=await get(),strip=bar(input).phaseStrip;
+  assert.deepEqual(input.state.accStage,{turn:"e:1",open:true,locked:{[car.uuid]:true,[enemy.uuid]:true}});
+  assert.deepEqual(input.state.phaseStops,{3:[car.uuid],5:[enemy.uuid]});
+  assert.equal(strip.accSummary,"ACC 2/2 locked");
+  assert.equal(strip.priorityPause,true);
+  assert.deepEqual(strip.beats.filter(b=>b.hasStop).map(b=>b.beat),[3,5]);
+  assert.doesNotMatch(JSON.stringify(input),/invisible|"speed":75/);
+  state.accStage={turn:"e:1",open:false,revealedTurn:"e:1",locked:{}};
+  const revealed=bar(await get());
+  assert.equal(revealed.phaseStrip.accBeatOpen,false);
+  assert.equal(revealed.tray.speed.canLockSpeed,false);
+});
+
+test("visible opponent pedestrian carries a full schedule without private movement data",async()=>{
+  const {deps,state,actor,place}=setup();
+  const walker=actor("walker","driver",false);
+  walker.system.onFoot=true;
+  walker.system.pedestrian={pace:"crawl",prone:true};
+  place(walker,800);
+  state.rules={ruleset:"deluxe-1985"};
+  const calls=[];
+  const get=createTacticalBarInput({...deps,footSpeed:()=>5,runningLimit:()=>12.5,
+    footAllowance:(_,s)=>{calls.push(s.phase);return [4,7].includes(s.phase)?.25:0;}});
+  const input=await get(),row=input.participants.find(p=>p.uuid===walker.uuid);
+  assert.deepEqual(calls,[1,2,3,4,5,6,7,8,9,10]);
+  assert.deepEqual(row.footSchedule,[0,0,0,.25,0,0,.25,0,0,0]);
+  assert.equal(row.system.health,undefined);
+  assert.equal(row.system.pedestrian.pace,undefined);
+  const beats=bar(input).phaseStrip.beats;
+  assert.deepEqual(beats.filter(b=>!b.isAcc&&b.pips.some(p=>p.uuid===walker.uuid)).map(b=>b.beat),[4,7]);
+});

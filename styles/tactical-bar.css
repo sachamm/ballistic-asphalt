@@ -101,6 +101,150 @@ body.ba-bar-docked [data-ba-dock-panel] .ba-drawer-part { overflow: visible; }
 .ballistic-asphalt .ba-drawer-blocker { flex: 0 0 auto; padding: 0.4rem 0.6rem; background: var(--ba-surface-raised); border-bottom: 1px solid var(--ba-border-subtle); }
 .ballistic-asphalt .ba-drawer-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0.4rem 0.6rem; scroll-padding-block: 0.5rem; }
 .ballistic-asphalt .ba-drawer-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.35rem 0; border-bottom: 1px solid var(--ba-border-subtle); }
+/* 11-Beat Phase Strip (ACC + Phases) and Master Phase Chart Matrix (#1029). */
+.ballistic-asphalt .ba-phase-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding: 0.25rem 0.35rem;
+  background: var(--ba-surface-inset);
+  border: 1px solid var(--ba-border-subtle);
+  border-radius: 4px;
+}
+.ballistic-asphalt .ba-phase-strip__beats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.ballistic-asphalt .ba-phase-strip__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ballistic-asphalt .ba-phase-strip__notice {
+  font-size: 0.85rem;
+  color: var(--ba-status-warn-text);
+}
+.ballistic-asphalt .ba-phase-beat {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0.1rem 0.25rem;
+  border: 1px solid var(--ba-border-subtle);
+  border-radius: 4px;
+  background: var(--ba-surface-base);
+  color: var(--ba-text-primary);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ballistic-asphalt .ba-phase-beat--acc {
+  min-width: 2.6rem;
+  cursor: default;
+}
+.ballistic-asphalt .ba-phase-beat.is-current {
+  border-color: var(--ba-border-strong);
+  background: var(--ba-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--ba-border-strong);
+}
+.ballistic-asphalt .ba-phase-beat.is-past,
+.ballistic-asphalt .ba-phase-beat.is-empty {
+  color: var(--ba-text-muted);
+  border-style: dashed;
+}
+.ballistic-asphalt .ba-phase-beat.is-stop {
+  border-color: var(--ba-status-warn-edge);
+  background: var(--ba-status-warn-bg);
+  color: var(--ba-status-warn-text);
+}
+.ballistic-asphalt .ba-phase-beat__label { font-weight: bold; font-size: 0.8rem; line-height: 1.1; }
+.ballistic-asphalt .ba-phase-beat__sub { font-size: 0.7rem; color: var(--ba-text-muted); line-height: 1.1; }
+.ballistic-asphalt .ba-reflex-chip,
+.ballistic-asphalt .ba-gun-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  border: 1px solid var(--ba-status-info-edge);
+  background: var(--ba-status-info-bg);
+  color: var(--ba-status-info-text);
+  font-size: 0.78rem;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+.ballistic-asphalt .ba-gun-chip {
+  border-color: var(--ba-border-subtle);
+  background: var(--ba-surface-raised);
+  color: var(--ba-text-primary);
+}
+.ballistic-asphalt .ba-drawer-choice-note,
+.ballistic-asphalt .ba-drawer-held-note,
+.ballistic-asphalt .ba-drawer-wait-note {
+  font-size: 0.82rem;
+  color: var(--ba-status-warn-text);
+}
+.ballistic-asphalt .ba-drawer-matrix {
+  flex: 0 0 auto;
+  overflow-x: auto;
+  padding: 0.35rem 0.5rem;
+  background: var(--ba-surface-inset);
+  border-bottom: 1px solid var(--ba-border-subtle);
+}
+.ballistic-asphalt .ba-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.ballistic-asphalt .ba-matrix-table th,
+.ballistic-asphalt .ba-matrix-table td {
+  border: 1px solid var(--ba-border-subtle);
+  padding: 0.15rem 0.25rem;
+  text-align: center;
+  white-space: nowrap;
+}
+.ballistic-asphalt .ba-matrix-name-col {
+  text-align: left;
+  background: var(--ba-surface-base);
+}
+.ballistic-asphalt .ba-matrix-row-name {
+  font-weight: bold;
+  margin-inline-end: 0.25rem;
+}
+.ballistic-asphalt .ba-matrix-col.is-col-current,
+.ballistic-asphalt .ba-matrix-cell.is-col-current {
+  background: var(--ba-surface-raised);
+  border-color: var(--ba-border-strong);
+}
+.ballistic-asphalt .ba-matrix-cell.is-active {
+  background: var(--ba-status-warn-bg);
+  color: var(--ba-status-warn-text);
+}
+.ballistic-asphalt .ba-matrix-cell.is-done {
+  background: var(--ba-status-ok-bg);
+  color: var(--ba-status-ok-text);
+}
+.ballistic-asphalt .ba-matrix-cell.is-stop {
+  background: var(--ba-status-info-bg);
+  color: var(--ba-status-info-text);
+}
+.ballistic-asphalt .ba-matrix-cell-btn {
+  width: 100%;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  padding: 0.1rem 0.2rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
 /* Dual-theme Side-Elevation cross-section inset (graphical strokes >= 3:1; ordinary text >= 4.5:1). */
 .ballistic-asphalt .ba-elevation-inset {
   height: auto;

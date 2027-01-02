@@ -863,3 +863,18 @@ test("editing a specialized checkbox saves a draft without routing a generic fie
   assert.equal(app.ui.specialDraft.values.get("tieBreak"),true);
   assert.equal(calls.length,0);
 });
+
+test("measured dock height is retained with the corrected expanded panel",async t=>{
+  const {app,win,doc}=fixture(t);
+  win.innerHeight=650;
+  await app.render();
+  const original=app.context.layout.docked.restingBarHeightPx;
+  const measured=original+20;
+  app.element.querySelector("[data-ba-dock-bar]").rect={height:measured};
+  app._applyLayout(app.context);
+  assert.equal(app.context.layout.docked.restingBarHeightPx,original);
+  assert.equal(app._layout.docked.restingBarHeightPx,measured);
+  assert.equal(app._layout.docked.expandedPanel.restingHeightPx,measured);
+  assert.equal(doc.body.style.getPropertyValue("--ba-resting-bar-height"),measured+"px");
+  await app.close();
+});
