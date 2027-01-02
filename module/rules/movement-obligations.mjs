@@ -154,7 +154,7 @@ export function projectPhaseObligations({state,participants=[],viewerIsGM=false,
   function mayReclaim(actorUuid) {
     const mover=allMovers.find(entry=>entry.uuid===actorUuid);
     if(!mover||mover.onFoot||!mover.held)return false;
-    const peers=allMovers.filter(other=>other.uuid!==actorUuid&&(viewerIsGM||!other.hidden));
+    const peers=allMovers.filter(other=>other.uuid!==actorUuid);
     return canReclaimPriority(mover,peers);
   }
 

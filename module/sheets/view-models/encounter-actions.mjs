@@ -253,6 +253,8 @@ export function encounterActionDescriptors({
   const remoteLinked=isVehicle&&Boolean(system.guidance?.senderId);
   const ruleset=state?.rules?.ruleset??CLASSIC_RULESET;
   const deluxe=isDeluxeRuleset(ruleset);
+  const accLocksPending=Boolean(deluxe&&state.phase===1&&!movementStarted&&state.accStage?.turn===turnKey&&Object.values(state.accStage?.locked??{}).some(Boolean));
+  const accLockBlocker=accLocksPending?{reason:"Reveal locked turn speeds before movement begins.",remedy:"The GM uses Reveal speeds before Phase 1 movement starts."}:null;
   const midMoveActor=deluxe
     ?effectiveParticipants.find(p=>p&&!p.system?.destroyed&&(() => {
       const m=projectParticipantMovement(p,state,{ruleset});
@@ -319,7 +321,7 @@ export function encounterActionDescriptors({
       previewSpec:{kind:"speed",brakeLadder:brakeLadderFor(system,items,state)}
     }));
 
-    const moveGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??(orderBlock?{reason:orderBlock.message}:null));
+    const moveGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,accLockBlocker??moveBlock??(orderBlock?{reason:orderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"move",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.move,...moveGate,
       warnings:[...(maneuverBlock?[{code:"straight-only",message:maneuverBlock.reason}]:[]),...(waterNames.length?[{code:"water",message:`In water (${waterNames.join(", ")}): maneuvers and braking capped at D3.`}]:[])],
@@ -353,7 +355,7 @@ export function encounterActionDescriptors({
         pivotBudgetBlock={reason:error.message};
       }
     }
-    const pivotGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,moveBlock??steeringBlock??pivotBudgetBlock??(orderBlock?{reason:orderBlock.message}:null));
+    const pivotGate=checkGate(ENCOUNTER_ACTION_CATALOG.move,accLockBlocker??moveBlock??steeringBlock??pivotBudgetBlock??(orderBlock?{reason:orderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"pivot",slot:slot++,def:{...ENCOUNTER_ACTION_CATALOG.move,label:"Pivot"},...pivotGate,
       payload:{phase:phaseKey,kind:"pivot",distance:Math.abs(speed)===5&&!poweredFlight?0.25:0,angle:0},
@@ -432,7 +434,7 @@ export function encounterActionDescriptors({
       ?{reason:pedMove.advancedOn?"This pedestrian has already completed movement for this phase.":"No quarter-inch step remains this phase."}
       :null;
     const orderBlock=noStepBlock?null:obligations?.orderRefusalFor(actor.uuid);
-    const stepGate=checkGate(ENCOUNTER_ACTION_CATALOG.movePedestrian,noStepBlock??(orderBlock?{reason:orderBlock.message}:null));
+    const stepGate=checkGate(ENCOUNTER_ACTION_CATALOG.movePedestrian,accLockBlocker??noStepBlock??(orderBlock?{reason:orderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"movePedestrian",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.movePedestrian,...stepGate,
       payload:{phase:phaseKey,dx:0,dy:0},
@@ -440,7 +442,7 @@ export function encounterActionDescriptors({
     }));
 
     const walkOrderBlock=obligations?.orderRefusalFor(actor.uuid,{speedOverride:CYCLE_PUSH_SPEED,onFootOverride:true});
-    const walkGate=checkGate(ENCOUNTER_ACTION_CATALOG.walkCycle,walkOrderBlock?{reason:walkOrderBlock.message}:null);
+    const walkGate=checkGate(ENCOUNTER_ACTION_CATALOG.walkCycle,accLockBlocker??(walkOrderBlock?{reason:walkOrderBlock.message}:null));
     actions.push(makeDescriptor({
       id:"walkCycle",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.walkCycle,...walkGate,
       payload:{phase:phaseKey,direction:"forward"}

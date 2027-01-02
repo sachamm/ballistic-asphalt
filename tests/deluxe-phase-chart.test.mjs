@@ -104,6 +104,7 @@ test("Deluxe secret ACC lock and simultaneous reveal apply pre-deceleration brak
 
   await command("lockSpeed",c2,{speed:20});
   assert.equal(Object.keys(saved.accStage.locked).length,2);
+  await assert.rejects(command("move",c1,{kind:"straight",distance:1}),/Reveal locked turn speeds/i,"cannot move in Phase 1 while unrevealed locks exist");
   await assert.rejects(command("next"),/Reveal locked turn speeds/i,"cannot advance Phase 1 while unrevealed locks exist");
 
   const reveal=await command("revealSpeeds");
@@ -141,8 +142,12 @@ test("revealSpeeds isolates per-vehicle failures without losing other locked spe
   const reveal=await command("revealSpeeds");
   assert.match(reveal,/Failed to apply — Viper/i);
   assert.equal(c2.system.speed,30,"Anvil still applied despite Viper failure");
-  assert.equal(saved.accStage.locked[c1.uuid],true,"failed lock preserved for GM review");
-  assert.equal(saved.accStage.locked[c2.uuid],undefined,"succeeded lock cleared");
+  assert.equal(Object.keys(saved.accStage.locked).length,0,"failed lock cleared so Phase 1 is not wedged");
+  assert.equal(saved.accStage.revealedTurn,`${saved.id}:1`);
+  // Phase 1 movement can now proceed normally.
+  await command("skipMovement",c1);
+  await command("next");
+  assert.equal(saved.phase,2);
 });
 
 test("non-GM redacted participants preserve accurate public reflex ranks without leaking opponent rolls",()=>{

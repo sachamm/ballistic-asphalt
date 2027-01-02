@@ -2004,6 +2004,13 @@ async function reclaimMovement(actor,state) {
   await actor.update({"system.turnState.heldMove":null});
   return `${actor.name} jumps in ahead of the other ${own.speed} mph vehicles (better reflexes).`;
 }
+// Deluxe 1985 p. 8: while secret speed choices are locked in Phase 1 before movement begins,
+// movement and phase advancement wait for the GM to reveal them simultaneously.
+function assertSpeedLocksRevealed(state) {
+  if(deluxe(state)&&state?.active&&state.phase===1&&!state.movementStarted&&state.accStage?.turn===turnKey(state)&&Object.values(state.accStage?.locked??{}).some(Boolean)) {
+    throw new Error("Reveal locked turn speeds before movement begins.");
+  }
+}
 // Deluxe 1985 p. 8: start-of-turn secret speed selection and simultaneous reveal.
 // Secret target speeds are kept in the GM-only store; shared state records only boolean locked markers.
 async function lockSpeed(actor,payload,state,user) {
@@ -2041,28 +2048,29 @@ async function revealSpeeds(user,payload) {
     return `Turn ${state.turn} speed selection closed with no speed changes.`;
   }
   const secretChoices=await readSecretSpeeds(currentTurn);
-  const reports=[],succeeded=[],failed=[];
+  const reports=[],processed=[],failed=[];
   for(const uuid of lockedUuids) {
     const actor=await fromUuid(uuid);
-    if(!actor||actor.type!=="vehicle"||actor.system.destroyed){succeeded.push(uuid);continue;}
-    if(actor.system.turnState?.speedChangedTurn===currentTurn){succeeded.push(uuid);continue;}
+    if(!actor||actor.type!=="vehicle"||actor.system.destroyed){processed.push(uuid);continue;}
+    if(actor.system.turnState?.speedChangedTurn===currentTurn){processed.push(uuid);continue;}
     const choice=secretChoices[uuid];
     if(!choice||!Number.isFinite(choice.speed)) {
-      failed.push(`${actor.name}: locked speed record could not be read; set speed manually.`);
+      failed.push(`${actor.name}: locked speed record could not be read (lock cleared; vehicle keeps ${actor.system.speed} mph).`);
+      processed.push(uuid);
       continue;
     }
     try {
       reports.push(await applyVehicleSpeedChange(actor,{speed:choice.speed,pushPlant:Boolean(choice.pushPlant)},state));
-      succeeded.push(uuid);
     } catch(error) {
-      failed.push(`${actor.name}: ${rejectionText(error)}`);
+      failed.push(`${actor.name}: ${rejectionText(error)} (lock cleared; vehicle keeps ${actor.system.speed} mph).`);
     }
+    processed.push(uuid);
   }
-  if(succeeded.length)await clearSecretSpeeds(currentTurn,succeeded).catch(()=>{});
+  if(processed.length)await clearSecretSpeeds(currentTurn,processed).catch(()=>{});
   await mutateEncounter(latest=>{
     if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1)return;
     const prev=latest.accStage?.turn===currentTurn&&latest.accStage.locked&&typeof latest.accStage.locked==="object"?{...latest.accStage.locked}:{};
-    for(const uuid of succeeded)delete prev[uuid];
+    for(const uuid of processed)delete prev[uuid];
     const remaining=Object.keys(prev).filter(uuid=>Boolean(prev[uuid]));
     latest.accStage={
       turn:currentTurn,
@@ -2336,6 +2344,7 @@ export async function gatherVehicleMove(actor,payload,user,state=encounter(),{se
   return {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet};
 }
 export async function prepareVehicleMove(actor,payload,user,state=encounter()) {
+  assertSpeedLocksRevealed(state);
   const {token,geometry,local,snapshot,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet}=await gatherVehicleMove(actor,payload,user,state);
   verifyTokenGeometry(token,sourceGeometry);
   verifyMoveParticipants(actor,participantReadSet);
@@ -4520,8 +4529,10 @@ async function advancePhase(user,payload) {
     }
   }
   const previousTurn=state.turn;
+  const previousTurnKey=turnKey(state);
   const nextClock=nextPhase(state,edition(state));
   const newTurn=nextClock.turn!==previousTurn;
+  if(newTurn)await clearSecretSpeeds(previousTurnKey).catch(()=>{});
   Object.assign(state,nextClock,{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{},...(newTurn?{phaseStops:{},accStage:deluxe(state)?{turn:`${state.id}:${nextClock.turn}`,open:true,locked:{}}:null}:{})});
   for(const craft of closingActors) {
     if(craft.type!=="vehicle"||!(craft.system.amphibious?.pending||craft.system.amphibious?.water))continue;
@@ -4905,11 +4916,11 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="detectHazard"){requireGM(user);return detectHazard(actor,payload,encounter());}
   if(action==="fallPerson")return gmFall(actor,payload,encounter(),user,pedestrianDeps());
   if(action==="climb")return climb(actor,payload,encounter(),user,{tokenPose,updatePose,footFor:person=>linkedFoot(person,encounterScene(encounter())),climbables:person=>climbablesAt(person,encounterScene(encounter()),{tokenPose}),blocker:(person,from,to)=>{const token=linkedFoot(person,encounterScene(encounter()));return token?inWayOfClimb(token,from,to,{tokenPose}):null;},...pedestrianDeps()});
-  if(action==="walkCycle")return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment,fallDeps:pedestrianDeps()});
+  if(action==="walkCycle"){assertSpeedLocksRevealed(encounter());return walkCycle(actor,payload,encounter(),user,{tokenFor,tokenPose,occupants,offGround,phaseKey,localState,saveEncounter,processZones,afterMove:processPedestrianZones,refresh:refreshHandlingEquipment,fallDeps:pedestrianDeps()});}
   if(action==="stopPickUp")return stopPickUp(actor,payload,encounter(),user);
   if(OBSTACLE_ACTIONS.includes(action))return obstacleAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,assertMovementComplete});
   if(action==="jumpFromVehicle")return jumpFromVehicle(actor,payload,encounter(),user,{tokenPose,updatePose,saveEncounter,roll,afterMove:processPedestrianZones});
-  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action))return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});
+  if(["pedestrianPace","movePedestrian","finishPedestrianMove","dropProne","standUp","personalCover","climbDitch","lookForCover"].includes(action)){if(["movePedestrian","finishPedestrianMove"].includes(action))assertSpeedLocksRevealed(encounter());return pedestrianAction(actor,action,payload,encounter(),user,{tokenFor,tokenPose,updatePose,saveEncounter,afterMove:processPedestrianZones,collisionDeps:pedestrianDeps});}
   if(action==="launchHangGlider")return launchHangGlider(actor,payload,encounter(),user,{tokenFor});
   if(action==="maneuverHangGlider")return maneuverHangGlider(actor,payload,encounter(),user,{roll,scene:encounterScene(encounter())});
   if(action==="gliderTurbulence")return gliderTurbulence(actor,payload,encounter(),user,{roll});
@@ -5467,8 +5478,8 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(timer.device)return `${weapon.name}: automatic fire programmed. ${timerText(timer,edition(state))}.`;
     return `${weapon.name}: automatic fire ${next?"enabled":"disabled"}.`;
   }
-  if(action==="skipMovement") {requireGM(user);await actor.update({"system.turnState":replace({...local,...waiveMovement(local,state,vehicleAllowance(actor,state))})});return `${actor.name}: remaining movement waived by GM.`;}
-  if(action==="continueSpecial")return continueSpecial(actor,payload,state,user);
+  if(action==="skipMovement") {requireGM(user);assertSpeedLocksRevealed(state);await actor.update({"system.turnState":replace({...local,...waiveMovement(local,state,vehicleAllowance(actor,state))})});return `${actor.name}: remaining movement waived by GM.`;}
+  if(action==="continueSpecial"){assertSpeedLocksRevealed(state);return continueSpecial(actor,payload,state,user);}
   if(action==="move") {
     const {token,geometry,local:moveLocal,halfMovePhase,phaseAllowance,sourceGeometry,participantReadSet,ownInputReadSet,sceneInputReadSet,special,skid,difficulty,ground,bank,spent,tokenPatch,path,airborne,travel,pushing=[],sliding}=await prepareVehicleMove(actor,payload,user,state);
     // A vehicle turning into its skid is still travelling along it, not the way it faces.
@@ -6202,6 +6213,7 @@ async function losePintle(actor) {
 }
 
 async function resolveCrash(actor,payload,state,user) {
+  assertSpeedLocksRevealed(state);
   const token=await tokenFor(actor,payload.tokenUuid,user),geometry=tokenPose(token),local=localState(actor,state),crash=local.crash;
   if(!crash)throw new Error("No crash is pending.");
   // Crash travel in flight counts toward the jump distance and ends with it.
@@ -8342,11 +8354,14 @@ async function applyVehicleSpeedChange(actor,payload,state) {
   return `${actor.name}: speed ${speed.speed} mph${boosted}.${strain.push?" Plant strain is checked each turn above the rating. Slow down to avoid the roll.":""} ${summary}${wear.length?`${summary?"; ":""}${wear.join("; ")}`:""}${timing?`.${timing}`:""}`;
 }
 async function settleImmediateHits(state,summaries) {
-  if(!state.pending.length)return;
+  // Always re-read fresh encounter state inside the phase lock so a preceding advance cannot cause double application.
+  const fresh=encounter();
+  if(!fresh.active||fresh.id!==state.id||phaseKey(fresh)!==phaseKey(state)||!fresh.pending?.length)return;
+  Object.assign(state,fresh);
   let made;
   try{made=await ensureHitStore();}
   catch(error){let key=null;try{key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
-  if(made){const latest=encounter();if(!latest.active||latest.id!==state.id||phaseKey(latest)!==phaseKey(state))return;Object.assign(state,latest);}
+  if(made){const latest=encounter();if(!latest.active||latest.id!==state.id||phaseKey(latest)!==phaseKey(state)||!latest.pending?.length)return;Object.assign(state,latest);}
   let watched=watchLosses(state),settled=false;
   summaries.push(...await injuredDrivers(state,true));
   const respond=async()=>{
