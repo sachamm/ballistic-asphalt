@@ -144,7 +144,7 @@ export const HELICOPTER_REFUSED_KINDS = Object.freeze({
   seaAnchor: "Sea anchors cannot be fitted to a helicopter."
 });
 
-// Grasshopper convertible helicopter rules (p. 74).
+// Convertible helicopter rules (p. 74).
 export const GRASSHOPPER_SPEC = Object.freeze({
   cost: 15000,
   extraPlantSpaces: 1,
@@ -436,7 +436,7 @@ export function helicopterDesign(options = {}) {
   };
 }
 
-// Grasshopper conversion validation & performance (p. 74; Deluxe 1985 p. 52).
+// Helicopter conversion validation & performance (p. 74; Deluxe 1985 p. 52).
 export function grasshopperSpec(options = {}) {
   const deluxe = isDeluxeRuleset(options.ruleset ?? CLASSIC_RULESET);
   const {body, plant, weight, turrets = 0, cacr = false, extraMainBlades = 0, extraTailBlades = 0, retractableLandingGear = false} = options;

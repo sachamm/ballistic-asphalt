@@ -38,7 +38,7 @@ export function foldingStockToHitModifier(weapon) {
 // long arms start folded (-1 GE, -1 to hit).
 export function planFoldingStockFit(weapon) {
   const kind=foldingStockClass(weapon);
-  if(!kind)throw new Error("A folding stock fits pistols, rifles, shotguns, rocket-shell pistols and submachine guns only.");
+  if(!kind)throw new Error("A folding stock fits pistols, rifles, shotguns, rocket-shell guns and submachine guns only.");
   if((weapon.system.quantity??1)!==1)throw new Error("Split grouped weapons into individual records before fitting a folding stock.");
   if(weapon.system.storedIn)throw new Error("Retrieve this weapon before fitting a folding stock.");
   if(hasFoldingStock(weapon))throw new Error("This weapon already has a folding stock.");

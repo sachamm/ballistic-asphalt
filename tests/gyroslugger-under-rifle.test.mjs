@@ -81,7 +81,7 @@ test("under-rifle attachment adds GE to host, coexists with bayonet, enforces ri
   await command("setupPersonal",trooper,{preset:"heavyPistol"});
   const pistol=trooper.items.at(-1);
   await command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:""});
-  await assert.rejects(command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:pistol.id}),/available rifle or rocket-shell pistol/);
+  await assert.rejects(command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:pistol.id}),/available rifle or rocket-shell gun/);
 
   // Attach URGL back to rifle, load 1 grenade, confirm firing rifle blocks URGL in same turn
   await command("attachUnderRifle",trooper,{itemId:urgl.id,hostId:rifle.id});
@@ -258,8 +258,8 @@ test("detached UR weapons cannot fire, attached URGL fires cleanly, packing host
   await command("pedestrianPace",target,{pace:"stationary"});
   await command("finishPedestrianMove",shooter);
   await command("finishPedestrianMove",target);
-  await assert.rejects(command("fireGyroslugger",shooter,{itemId:urgs.id,targetUuid:targetTok.uuid}),/Attach this under-rifle weapon to a rifle or rocket-shell pistol first/);
-  await assert.rejects(command("firePersonalGrenadeLauncher",shooter,{itemId:urgl.id,x:4,y:2}),/Attach this under-rifle weapon to a rifle or rocket-shell pistol first/);
+  await assert.rejects(command("fireGyroslugger",shooter,{itemId:urgs.id,targetUuid:targetTok.uuid}),/Attach this under-rifle weapon to a rifle or rocket-shell gun first/);
+  await assert.rejects(command("firePersonalGrenadeLauncher",shooter,{itemId:urgl.id,x:4,y:2}),/Attach this under-rifle weapon to a rifle or rocket-shell gun first/);
 
   // Attach URGL to rifle between encounters and verify it fires cleanly (to-hit 7, 1 round)
   await command("end");

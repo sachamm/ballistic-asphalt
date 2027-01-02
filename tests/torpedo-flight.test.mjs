@@ -134,7 +134,7 @@ test("Catalog alone cannot fit a boat launch, and a helicopter cannot take a wir
 });
 
 test("a torpedo passes beneath a flying boat but hits the same hull on the water",async()=>{
-  const {a}=boat("Grasshopper",100,0);
+  const {a}=boat("Test launch",100,0);
   a.system.design.grasshopper=true;
   a.system.turnState.heli={airborne:true,altitude:2};
   const state={participants:[a.uuid],phase:1,turn:1,id:"sea",pending:[]};

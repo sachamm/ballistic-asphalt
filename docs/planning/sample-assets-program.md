@@ -174,7 +174,7 @@ creation costs 10 points, `$1,000`, and 3 downtime months.
 *Buses (4 — all 3 bodies + luxury seating):*
 30. `v-bus-mini-d25` — Highline Hopper (minibus, Div 25, municipal shuttle)
 31. `v-bus-mini-lux-d30` — Meridian Parlor Mini (minibus w/ luxury seating, Div 30, executive)
-32. `v-bus-30-d40` — Highline Express 30 (30-foot bus, Div 40, regional transit)
+32. `v-bus-30-d40` — Highline Crosstown 30 (30-foot bus, Div 40, regional transit)
 33. `v-bus-40-d80` — Highline Flagship 40 (40-foot bus w/ luxury seating, Div 80, executive/command)
 
 *Car Trailers (4 — mini, flatbed, box, Deluxe reefer):*

@@ -129,7 +129,7 @@ test("helicopterDesign prices and validates bodies, CACR, extra blades, foils, r
   assert.equal(onePass.usedSpaces - noPass.usedSpaces, 1);
   assert.equal(onePass.weight - noPass.weight, 150);
 
-  // Stowaway heliOneMan exposes its 13-space cargo breakdown footprint (p. 72).
+  // Collapsible one-seat helicopter exposes its 13-space cargo breakdown footprint (p. 72).
   const stow = helicopterDesign({body: "heliOneMan", plant: "heliMini", stowaway: true});
   assert.equal(stow.valid, true, stow.errors.join("; "));
   assert.equal(stow.stowawayCargoSpaces, 13);
@@ -341,7 +341,7 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
   assert(badCar.errors.some(e => /helicopter power plant fits only/i.test(e)));
   assert(badCar.errors.some(e => /only be carried by aircraft/i.test(e)));
 
-  // Grasshopper conversion on eligible car, hovercraft, boat, and trike bodies (p. 74).
+  // Helicopter conversion on eligible car, hovercraft, boat, and trike bodies (p. 74).
   assert.equal(isGrasshopperEligibleBody("midsize"), true);
   assert.equal(isGrasshopperEligibleBody("van"), false);
   const hopper = construction({body: "midsize", plant: "heliMini", grasshopper: true});
@@ -377,7 +377,7 @@ test("construction() handles all 4 helicopter bodies, turrets, bombs, grasshoppe
   const trikeHopper = construction({body: "trikeMedium", plant: "heliMini", grasshopper: true});
   assert.equal(trikeHopper.errors.some(e => /does not match the vehicle family/i.test(e)), false);
 
-  // Grasshopper refuses non-pop-up turrets and CACR/extra blades/retractable gear.
+  // The conversion rejects non-pop-up turrets and CACR/extra blades/retractable gear.
   const badHopper = construction({
     body: "midsize",
     plant: "heliMini",

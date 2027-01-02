@@ -5,6 +5,7 @@ import {mkdtemp,mkdir,writeFile,readFile,copyFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join,resolve,sep} from "node:path";
 import {execFileSync} from "node:child_process";
+import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {archiveEntries,crc32,prohibitedReleasePath} from "../scripts/archive.mjs";
 
@@ -56,6 +57,20 @@ test("candidate preparation audits real archives, retains matching source and re
   await writeFile(join(output,"SHA256SUMS"),"0  other.zip\n");assert.throws(()=>run("check-publishable.mjs",output),/SHA256SUMS does not match/);
   await writeFile(join(output,"ballistic-asphalt-0.2.0-alpha.1-source.zip"),Buffer.from("corrupt"));
   assert.throws(()=>run("check-release.mjs",archive),/checksum mismatch/);
+  await t.test("install ZIP must include every template in corresponding source",async()=>{
+    await writeFile(join(root,"templates/example.hbs"),"<p>Example</p>\n");
+    git("add","templates/example.hbs");commit();
+    const incomplete=join(root,"dist/omission",build.package.file);
+    run("package.mjs",incomplete);
+    run("check-release.mjs",incomplete);
+    const metadata=JSON.parse(await readFile(`${incomplete}.build.json`,"utf8"));
+    // The previous install differs only by the new template.
+    await copyFile(archive,incomplete);
+    metadata.package.sha256=createHash("sha256").update(await readFile(incomplete)).digest("hex");
+    await writeFile(`${incomplete}.sha256`,`${metadata.package.sha256}  ${metadata.package.file}\n`);
+    await writeFile(`${incomplete}.build.json`,JSON.stringify(metadata));
+    assert.throws(()=>run("check-release.mjs",incomplete),/Missing packaged files in install archive: templates\/example\.hbs/);
+  });
   git("tag","v0.2.0-alpha.1");assert.throws(()=>run("prepare-candidate.mjs"),/version tag already exists/);
   git("tag","-d","v0.2.0-alpha.1");
   const link=execFileSync("git",["hash-object","-w","--stdin"],{cwd:root,input:"../secret.mjs",encoding:"utf8"}).trim();

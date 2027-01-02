@@ -946,7 +946,7 @@ export function deluxeHelicopterDesign({
   };
 }
 
-// --- Car-Only Convertible Helicopter ("Grasshopper", p. 52) ---
+// --- Car-Only Convertible Helicopter (p. 52) ---
 
 export const DELUXE_GRASSHOPPER_SPEC = Object.freeze({
   cost: 15000,

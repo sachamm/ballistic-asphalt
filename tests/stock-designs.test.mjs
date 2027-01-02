@@ -39,7 +39,7 @@ const EXPECTED={
   basaltSled:{cost:19614,weight:5257,maxLoad:5760,usedSpaces:13,spaces:13,cargoSpaces:0,acceleration:5,topSpeed:117.5,handlingClass:3},
   meridianFormula:{cost:27420,weight:3776,maxLoad:4400,usedSpaces:10,spaces:15,cargoSpaces:0,acceleration:10,topSpeed:157.5,handlingClass:8},
   velvetTouring:{cost:27724,weight:6572,maxLoad:6600,usedSpaces:16,spaces:19,cargoSpaces:0,acceleration:5,topSpeed:112.5,handlingClass:3},
-  mesaCaravan:{cost:31345,weight:7358,maxLoad:7800,usedSpaces:17,spaces:17,cargoSpaces:7,acceleration:5,topSpeed:102.5,handlingClass:3},
+  mesaWayfarer:{cost:31345,weight:7358,maxLoad:7800,usedSpaces:17,spaces:17,cargoSpaces:7,acceleration:5,topSpeed:102.5,handlingClass:3},
   quarryEscort:{cost:32566,weight:5813,maxLoad:6120,usedSpaces:12,spaces:16,cargoSpaces:0,acceleration:10,topSpeed:122.5,handlingClass:4},
   solsticeTrack:{cost:33060,weight:4935,maxLoad:4950,usedSpaces:14,spaces:18,cargoSpaces:0,acceleration:10,topSpeed:135,handlingClass:7},
   gantryVault:{cost:33550,weight:6915,maxLoad:7200,usedSpaces:18,spaces:24,cargoSpaces:6,acceleration:5,topSpeed:107.5,handlingClass:2},

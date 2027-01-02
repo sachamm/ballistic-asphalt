@@ -368,7 +368,7 @@ export function deluxeConstruction(entry) {
   const isGrasshopper = Boolean(d.grasshopper);
   const validGrasshopperBody = isGrasshopper && ["midsize", "luxury"].includes(body);
   if (isGrasshopper && !validGrasshopperBody) {
-    errors.push("Deluxe 1985 Grasshopper fits midsize or luxury cars only.");
+    errors.push("The Deluxe 1985 helicopter conversion fits midsize or luxury cars only.");
   }
   if (!isGrasshopper && (d.plant === "car5" || (typeof d.plant === "string" && isGasEngine(d.plant)))) {
     errors.push(`Power plant "${d.plant}" is not available in Deluxe 1985.`);
@@ -472,15 +472,15 @@ export function deluxeConstruction(entry) {
 
     if (isGrasshopper) {
       if (d.plant && !HELI_GRASS_PLANTS.has(d.plant)) {
-        errors.push(`Grasshopper cannot use power plant "${d.plant}"; choose heliMini or heliSmall only.`);
+        errors.push(`Helicopter conversion cannot use power plant "${d.plant}"; choose heliMini or heliSmall only.`);
       }
       if (d.grasshopperPlant && d.plant && d.grasshopperPlant !== d.plant) {
-        errors.push(`Conflicting Grasshopper plants: plant="${d.plant}" vs grasshopperPlant="${d.grasshopperPlant}".`);
+        errors.push(`Conflicting conversion power plants: plant="${d.plant}" vs grasshopperPlant="${d.grasshopperPlant}".`);
       }
       const gPlantKey = d.grasshopperPlant || d.plant || "";
       const hPlant = own(HELICOPTER_PLANTS, gPlantKey);
       if (!hPlant || !HELI_GRASS_PLANTS.has(gPlantKey)) {
-        errors.push("Grasshopper requires a mini or small helicopter power plant.");
+        errors.push("Helicopter conversion requires a mini or small helicopter power plant.");
       } else {
         cost += GRASSHOPPER_SPEC.cost + hPlant[0];
         weight += hPlant[1];
@@ -760,7 +760,7 @@ export function deluxeConstruction(entry) {
     baseCost = bc; baseWeight = bw; spaces = bs; cargoSpaces = bcs; armorCostRate = ac; armorWeightRate = aw; hc = bhc;
     cost += bc; weight += bw;
     if (d.stowaway) {
-      if (body !== "heliOneMan") errors.push("Stowaway kit is for the one-seat helicopter only.");
+      if (body !== "heliOneMan") errors.push("Collapsible kit is for the one-seat helicopter only.");
       else cost += 1000;
     }
     const hPlant = own(HELICOPTER_PLANTS, d.plant);
@@ -806,7 +806,7 @@ export function deluxeConstruction(entry) {
   if (d.kingpin && !isSemiTrailer(body)) errors.push("Kingpin options apply to 40-foot semi-trailers only.");
   if (frontWheels > 0 && !isSemiTrailer(body)) errors.push("trailerFrontWheels applies to 40-foot semi-trailers only.");
   if (d.pontoons && !isHelicopterBody(body)) errors.push("Pontoons apply to helicopters only.");
-  if (d.stowaway && !isHelicopterBody(body)) errors.push("Stowaway kit applies to the one-seat helicopter only.");
+  if (d.stowaway && !isHelicopterBody(body)) errors.push("Collapsible kit applies to the one-seat helicopter only.");
   if (d.plant && isTrailerBody(body)) errors.push("Trailers cannot mount a power plant.");
   if (d.grasshopperPlant && !isGrasshopper) errors.push("grasshopperPlant requires design.grasshopper = true.");
 
@@ -1432,7 +1432,7 @@ export function deluxeConstruction(entry) {
     if (plantPF < totalWeight) { acceleration = 0; airAcceleration = 0; topSpeed = 0; errors.push("Helicopter is underpowered."); }
     else { acceleration = plantPF >= 1.5 * totalWeight ? 10 : 5; airAcceleration = acceleration; topSpeed = plantTop; }
   } else if (validGrasshopperBody) {
-    if (plantPF < totalWeight) { acceleration = 0; airAcceleration = 0; topSpeed = 0; errors.push("Grasshopper is underpowered for lift-off."); }
+    if (plantPF < totalWeight) { acceleration = 0; airAcceleration = 0; topSpeed = 0; errors.push("Helicopter conversion is underpowered for lift-off."); }
     else { acceleration = 5; airAcceleration = plantPF >= 1.5 * totalWeight ? 10 : 5; topSpeed = plantTop; }
   } else if (oversized || isTruckBody(body) || isBusBody(body) || isTractorBody(body)) {
     acceleration = totalWeight <= plantPF ? 2.5 : 0;
