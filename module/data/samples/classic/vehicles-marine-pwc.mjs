@@ -21,7 +21,7 @@ export const PWC = [
     marketing: {
       headline: "Red Six rings twice",
       tagline: "Give the bell shop a look at the far hinge.",
-      modelYear: "2034",
+      modelYear: "Mark II",
       brochureCopy: "From the grain pier every bell in Gannet Harbor looks about the size of a shirt button. From the bow of a Teal you can count the threads on a hinge bolt. Ease past the buoy and ask the stern camera for the other end of that bolt. The shop can see the missing nut before you finish the call.\n\nFor the last test, cut the engine. Let the wake of the grain barge roll under the bell and listen for that second knock.",
       highlights: [
         "Two cameras, one facing forward and one aft, with a long-distance radio for live pictures",
@@ -51,7 +51,7 @@ export const PWC = [
     marketing: {
       headline: "Which side of the pier?",
       tagline: "Tell the launch to look for yellow.",
-      modelYear: "2034",
+      modelYear: "Mark III",
       brochureCopy: "The last tram has stalled and somebody on the beach has heard a whistle out beyond the pilings. The launch is still waiting for a crane to clear the ramp. Take the Awl straight off the sand.\n\nUse infrared to pick your way out in the dark. Once you spot the swimmer, put the beam on the nearest piling and send a picture back to the launch. Stay alongside while the crew comes in. There's one saddle on the Awl, and the swimmer gets a ride home in the launch.",
       highlights: [
         "Mini electric boat plant with 200 power units and a built-in stern jet",
@@ -81,7 +81,7 @@ export const PWC = [
     marketing: {
       headline: "The bow cleared it",
       tagline: "Now show the judges the stern.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "Half the deckhands at the Far Sisters swear you brushed the last red buoy. The other half had a turbine leg in the way. Give the judges a live view off the tail of the Skeg and let them see daylight between the buoy and the hull.\n\nAt 35 mph the foils lift you clear of the chop. Hold that lift through the gates for the extra point of handling. Then bring her in, top up the three-gallon tank and hand the bars to the loudest man on the dock.",
       highlights: [
         "Hand-balanced, supercharged 150 cu in gas engine with tuned exhaust and a stern waterjet",

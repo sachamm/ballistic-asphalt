@@ -105,7 +105,7 @@ test("Classic heavy fleet initializes with advertised occupants, stats and illus
     assert.equal(v.manufacturer, manufacturerName.toLowerCase());
     const html = buildBrochureJournalData(v, { stats, manufacturerName }).pages[0].text.content;
     assert.ok(v.marketing.brochureCopy.trim() && v.marketing.highlights.length && v.marketing.tagline.trim());
-    for (const value of [v.image, v.name, "2034", "$" + stats.cost.toLocaleString("en-US")]) {
+    for (const value of [v.image, v.name, v.marketing.modelYear, "$" + stats.cost.toLocaleString("en-US")]) {
       assert.ok(html.includes(value), v.key + " " + value);
     }
     assert.doesNotMatch(html, /\b(?:NaN|undefined)\b/);

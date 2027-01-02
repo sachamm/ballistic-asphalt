@@ -20,7 +20,7 @@ export const MAIL = [
     marketing: {
       headline: "Put the gate in your windshield",
       tagline: "Back in once. Leave on the first bell.",
-      modelYear: "2034",
+      modelYear: "Series I",
       brochureCopy: "The junction yard has one gate. By dawn there will be six little yellow roofs lined up outside it. Get the night mail in early, back your Folio up to the dock and put the Tally's searchlight on the latch. You can see who opens up for the morning shift.\n\nCall the carriers on the long-distance radio before you start down the grade. We fit heavy-duty brakes to all ten wheels and put 32 points of armor across the nose. If the road is hot, ask dispatch for an escort. The lamp is the only thing we aim out front.",
       highlights: [
         "Regular truck plant rated for 40,000 lb combined",
@@ -51,7 +51,7 @@ export const MAIL = [
     marketing: {
       headline: "Keep the old brass pigeonholes",
       tagline: "The town moved. The mail still comes.",
-      modelYear: "2034",
+      modelYear: "Series II",
       brochureCopy: "Bring the sorting case up from the valley office. Leave the little nameplates where they are. At the junction, roll up the back of the Folio and the carriers can find their rounds by touch, even if the old streets are under the reservoir.\n\nKeep the registered letters in the big safe until the uphill driver brings the Slip around. Count your counter and case in the load along with the mail. Allow 60 spaces and 6,000 lb for the lot and a Tally can haul the office to work with 15 spaces still clear.",
       highlights: [
         "75 spaces free after the large 30 DP safe and fire extinguisher",

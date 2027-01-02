@@ -97,7 +97,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Honest Daily Steel for Unpredictable Streets",
       "tagline": "Small footprint, honest armor, zero commuter drama.",
-      "modelYear": "2034",
+      "modelYear": "Series I",
       "brochureCopy": "Built in Redstone Basin for drivers who just want groceries, spare parts, and themselves home in one piece, the Mesa Pocket 4 keeps operating costs low without cutting corners on survival. Its heavy subcompact chassis and improved suspension soak up rough pavement while leaving a full open interior space and 85 lb of usable payload for daily hauling.\n\nWhen trouble pulls up behind you, the Pocket 4 does not pick a fight—it breaks contact. Seventy points of molded plastic armor, four puncture-resistant tires, rear wheel guards, and a ten-shot rear smokescreen turn a routine commute into a dependable round trip.",
       "highlights": [
         "70 points of plastic armor (18F / 14R / 13L / 13Rt / 5T / 7U) plus 5-point plastic rear wheel guards",
@@ -170,7 +170,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Entry-Bracket Iron That Refuses to Fold",
       "tagline": "Built to take a first-heat punch and still roll home.",
-      "modelYear": "2034",
+      "modelYear": "Series I",
       "brochureCopy": "Foundry Motor Works stamped the Rivet S for hungry newcomers who want a real arena chassis without mortgaging their garage. Heavy suspension locks in a full Handling Class 3 so you can hug the inside wall past wider cars, while a twenty-round forward machine gun keeps pressure on any opponent who opens a flank.\n\nEvery pound on the heavy chassis earns its keep under the stadium lights. Forty-seven points of plastic armor, puncture-resistant rubber on all four corners, five-point rear wheel guards, and a ten-shot rear smokescreen let you survive a bad bounce and still roll back into the paddock under your own power.",
       "highlights": [
         "Forward-mounted machine gun (20 rounds) paired with a 10-shot rear smokescreen",
@@ -223,7 +223,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Fast Routes, Intact Parcels, Room to Spare",
       "tagline": "Quick on the throttle, roomy in the hatch.",
-      "modelYear": "2034",
+      "modelYear": "Series II",
       "brochureCopy": "Built by Mesa Fabrication for district couriers and field technicians, the City Post reaches 90 mph on a medium electric plant. Acceleration is 10 mph/turn empty and 5 mph/turn once parcels weigh more than 4 lb. Two open interior spaces and 904 lb of spare load leave ample room for bonded parcels or a mechanic tool kit.\n\nWhen suburban corridors turn hostile, the City Post makes its own exit. Forty-one points of plastic armor, puncture-resistant tires, a ten-shot front micro-missile launcher, and a rear smokescreen deter ambushers and clear the lane.",
       "highlights": [
         "Medium electric plant achieving 90 mph top speed and 10 mph/turn unloaded acceleration",
@@ -458,7 +458,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Quiet Miles Between Sanctioned Towns",
       "tagline": "Steady highway poise with room for the long trip.",
-      "modelYear": "2034",
+      "modelYear": "Series II",
       "brochureCopy": "For inter-city commuters and circuit regulars traveling between meets, the Foundry Ridgeway-4 delivers calm highway manners without feeling stripped down. Its heavy-chassis midsize frame and large electric plant deliver 100 mph and Handling Class 3. Three interior spaces take up to 1,285 lb. Acceleration is 10 mph/turn unloaded and 5 mph/turn with a passenger or more than 5 lb of luggage.\n\nPractical defense comes standard: 84 points of plastic armor, puncture-resistant tires, six-point rear wheel guards, a front machine gun, rear smoke, and a fire extinguisher.",
       "highlights": [
         "3 open interior spaces and 1,285 lb of spare payload capacity for passengers, luggage, or stowed tools",
@@ -658,7 +658,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Close the Gap Before the Exit Ramp",
       "tagline": "Calibrated for clean highway interdiction at triple digits.",
-      "modelYear": "2034",
+      "modelYear": "Mark III",
       "brochureCopy": "Built at Capital Depot for county patrol bureaus and highway enforcement units, the Sentinel Pursuer M pairs a heavy-chassis midsize frame with a 100 mph electric drive capable of 10 mph-per-turn acceleration. Heavy suspension, radial tires, front air dam, and rear spoiler hold Handling Class 3 through sharp lane changes even with full four-wheel armor guards.\n\nA two-space roof turret mounts a rotary machine gun backed by a targeting computer and radar to track fleeing targets in any arc, while a searchlight, rear tear-gas smokescreen, fire extinguisher, and 108 points of plastic armor keep officers in command.",
       "highlights": [
         "Two-space roof turret with rotary machine gun, targeting computer, radar, searchlight, and rear tear-gas smoke",
@@ -850,7 +850,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Arrive Unannounced, Depart Untouched",
       "tagline": "Coachbuilt discretion for high-value principals.",
-      "modelYear": "2034",
+      "modelYear": "Mark II",
       "brochureCopy": "Hand-finished at Meridian Coachbuilders in Harbor Point, the Sovereign conceals 165 points of plastic armor beneath composed luxury sedan lines. Seating a professional chauffeur and two executive passengers in a sound-insulated cabin with a full audio system, its extra-heavy chassis, heavy suspension, and radial tires deliver Handling Class 3 composure even with four 10-point wheel guards.\n\nWhen a corridor turns hostile, a flush pop-up roof turret deploys a computer-aimed machine gun while rear smoke, oil, and paint dispensers sever pursuit cleanly. An improved fire extinguisher safeguards the cabin to 100 mph.",
       "highlights": [
         "Concealed one-space pop-up turret with machine gun and targeting computer, plus rear smoke, oil, and paint",
@@ -1050,7 +1050,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Haul the Load, Hold the Highway",
       "tagline": "Steel Valley's armored workhorse for cargo and tow.",
-      "modelYear": "2034",
+      "modelYear": "Series III",
       "brochureCopy": "Stamped at Foundry Motor Works for regional parcel runners and working families, the Homestead combines an extra-heavy wagon chassis, heavy suspension, and puncture-proof solid tires with a 100 mph electric drive. Pack up to 1,435 lb into six free cargo spaces. The standard hitch is rated for 6,000 lb, but the plant allows 2,635 lb of trailer weight before cargo. Subtract the cargo weight from that allowance.\n\nA front machine gun with an extra magazine and targeting computer answers roadblocks, while rear oil and smoke dispensers, 100 points of plastic armor, rear 10-point wheel guards, and a fire extinguisher protect both cab and cargo.",
       "highlights": [
         "Front machine gun with extra magazine and targeting computer, plus rear oil jet and smokescreen",
@@ -1107,7 +1107,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Six Wheels of Redstone Grit",
       "tagline": "Six wheels for the last mile to the barn.",
-      "modelYear": "2034",
+      "modelYear": "Series III",
       "brochureCopy": "Built by Mesa Fabrication for back-country grain hauls and washboard ranch tracks, the Workhand 6 rides on an extra-heavy six-wheel chassis, full off-road suspension, and six puncture-proof solid off-road tires. Load the 11 open bed spaces or hook up a trailer. The heavy hitch is rated for 12,000 lb, but cargo and trailer together can weigh up to 1,473 lb. Handling drops from HC 2 to HC 1 above 5,500 lb on the truck itself.\n\nA welded front brushcutter parts scrub and fence-line debris, while a forward micro-missile launcher deters highway hijackers before they close. Fifty-two points of plastic armor, a cab fire extinguisher, and a 100 mph drive keep every harvest moving.",
       "highlights": [
         "Extra-heavy 6-wheel pickup chassis with off-road suspension (HC 2) and six solid off-road tires",
@@ -1204,7 +1204,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Into the Wreckage, Out Alive",
       "tagline": "Armored trauma extraction with zero lethal ordnance.",
-      "modelYear": "2034",
+      "modelYear": "Mark I",
       "brochureCopy": "Commissioned from Sentinel Fleet Systems for arena medics and highway trauma crews, the Mercy Van pairs a heavy-chassis four-wheel van with heavy suspension and radial tires to maintain Handling Class 3 stability up to 100 mph. A reinforced right-side cargo door opens straight into a spacious trauma bay configured for four patients or medics plus two free cargo spaces for triage kits.\n\nBuilt strictly for survival rather than dueling, it carries 81 points of fireproof armor, rear 10-point fireproof wheel guards, an improved fire extinguisher, radar, and a roof searchlight. Multi-facing smoke, rear tear gas, and paint spray veil every extraction.",
       "highlights": [
         "Pure non-lethal defensive suite: left, right, and rear smokescreens, rear tear-gas smoke, and paint spray",
@@ -1249,7 +1249,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Beat the Clock, Ditch the Tail",
       "tagline": "Built for tight alleys, hard deadlines, and clean getaways.",
-      "modelYear": "2034",
+      "modelYear": "Mark I",
       "brochureCopy": "Built at Iron Ridge for solo urban runners, the Dispatch 1 pairs Cairn's nimble light frame with a cycle-2 electric plant and heavy suspension. Radial tires push handling to class 3 so couriers can thread crowded cross-streets at up to 100 mph without losing composure.\n\nWith no free interior space and just 5 lb to spare on the bike, parcels ride in a mini trailer. A reusable quick release lets riders drop the trailer and recover it later. When highway scavengers close in, 25 points of plastic armor and a rear paint spray buy the breathing room needed to finish the run.",
       "highlights": [
         "Cycle-2 electric plant delivering 100 mph top speed and 10 mph/turn acceleration without a trailer",
@@ -1296,7 +1296,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Sharp Lines, Sudden Sting",
       "tagline": "Every ounce tuned for the inside apex.",
-      "modelYear": "2034",
+      "modelYear": "Mark II",
       "brochureCopy": "The Cairn Sparrow strips away every non-essential pound to dominate Division 5 pit circuits and midnight street sprints. Heavy suspension and radial rubber lock in Handling Class 3, letting skilled riders dive inside bulkier compacts while a cycle-2 plant pulls cleanly to 100 mph.\n\nInstead of trading slow volleys, the Sparrow strikes on the turn exit. A nose-mounted micro-missile launcher backed by a targeting computer puts ten explosive 1d6 rounds on vulnerable rear plates, while 16 points of contoured plastic armor keep the frame intact.",
       "highlights": [
         "Cycle-2 electric drive with 100 mph top speed and 10 mph/turn acceleration at 799 lb",
@@ -1415,7 +1415,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Double-Time Payload, Three-Wheel Poise",
       "tagline": "Lockbox capacity or a protected seat without sacrificing speed.",
-      "modelYear": "2034",
+      "modelYear": "Mark III",
       "brochureCopy": "Engineered for bonded highway messengers, the Cairn Tandem Lt pairs a medium cycle frame with a right-mounted light sidecar tuned for balanced cornering. Matched improved suspensions and three radial tires deliver Handling Class 3, while the cycle-3 electric plant sustains 100 mph cruise with crisp 10 mph/turn acceleration.\n\nThe open-top sidecar retains all 2 spaces and 150 lb of payload margin for sealed lockboxes or an escorted rider. Up front, 42 points of cycle armor and a computer-aimed machine gun keep highway toll crews back.",
       "highlights": [
         "Right-hand light sidecar with 2 open cargo spaces and 150 lb payload reserve for lockboxes or a passenger",
@@ -1545,7 +1545,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Three Wheels Built for Work, Priced for Real Roads",
       "tagline": "Simple steel, clean lines, zero wasted weight.",
-      "modelYear": "2034",
+      "modelYear": "Mark I",
       "brochureCopy": "Built in Iron Ridge for rural commuters and ranch hands, the Cairn Tripod strips three-wheel travel to honest essentials. Its standard one-front, two-rear layout pairs improved suspension with three puncture-resistant tires, holding steady across gravel spurs, fence lines, and dry washes while leaving two interior spaces open for tools or supplies.\n\nWhen trouble blocks the county road, a forward machine gun and steel brushcutter clear the path while a rear smokescreen lets a lone driver break contact. Forty points of plastic armor and a responsive electric plant keep the Tripod firmly inside Division 5.",
       "highlights": [
         "Standard 1-front / 2-rear light trike with improved suspension (HC 1) and 3 puncture-resistant tires",
@@ -1610,7 +1610,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Fast Over Caliche, Unstoppable Off the Pavement",
       "tagline": "Three solid wheels built to outrun badlands dust.",
-      "modelYear": "2034",
+      "modelYear": "Series I",
       "brochureCopy": "Built in Redstone Basin for badlands scouts and fast-attack outriders, the Mesa Dune Dart turns rough trails into an advantage. Its standard one-front, two-rear medium frame combines off-road suspension with three off-road solid tires, shrugging off rock and scrub while delivering crisp 10 mph/turn acceleration.\n\nA one-space roof turret mounts a 360-degree machine gun for ridge-line harassment, backed by a front micro-missile launcher, steel brushcutter, and rear paint sprayer to blind pursuing gunners. Sixty points of plastic armor keep the Dune Dart fighting long after highway cars bog down.",
       "highlights": [
         "Standard 1-front / 2-rear medium trike with off-road suspension (HC 2) and 3 off-road solid tires",
@@ -1758,7 +1758,7 @@ export const DELUXE_LIGHT_VEHICLES = deepFreeze(attachTokenImage([
     "marketing": {
       "headline": "Precision Interdiction for Hostile Highway Corridors",
       "tagline": "Hold the shoulder. Own the pursuit.",
-      "modelYear": "2034",
+      "modelYear": "Mark II",
       "brochureCopy": "Built at Capital Depot for highway patrol units and convoy outriders, the Sentinel Three-Point packs cruiser-grade fire control into a nimble heavy-trike frame. Its standard one-front, two-rear layout pairs heavy suspension with three radial tires for Handling Class 3 lane discipline and 10 mph/turn pursuit acceleration.\n\nA two-space roof turret houses a computer-assisted laser that strips fugitive tires and rear plates from any bearing, while onboard radar and a mounted searchlight cut through night ambushes. Fifty-five points of plastic armor and a rear spike dropper complete a contract-ready Division 20 interceptor.",
       "highlights": [
         "Standard 1-front / 2-rear heavy trike with heavy suspension and 3 radial tires (HC 3)",

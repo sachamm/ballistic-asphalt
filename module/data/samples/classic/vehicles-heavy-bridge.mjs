@@ -20,7 +20,7 @@ export const BRIDGE = [
     marketing: {
       headline: "A pie says the corner lands on the cross",
       tagline: "Bring a spotter who likes apple.",
-      modelYear: "2034",
+      modelYear: "Series I",
       brochureCopy: "At Pearl Mill the chalk comes out before the keys. Ride down with your spotter, pick a mark together and light it up with the armored searchlight. Once your partner steps out to walk the turn, keep the radio clear for the one word that counts. Stop.\n\nThe Quire takes either a Leaf full of decking or a Binding with a pylon aboard. Haul them one at a time. If the ferry only gives you one pass, put another tractor on the Leaf and keep the Quire for the towpath.",
       highlights: [
         "Large electric truck plant rated for 60,000 lb combined",
@@ -45,7 +45,7 @@ export const BRIDGE = [
     marketing: {
       headline: "Which panel goes down first?",
       tagline: "Give each crew its own stack.",
-      modelYear: "2034",
+      modelYear: "Series II",
       brochureCopy: "The crew at the east abutment wants the short panels first. The gang out on the span wants the long ones before the wind gets up. With a Leaf you can reach either stack from the side and leave the other tied down.\n\nAt Pearl Mill the steel decking weighs 24,000 lb and takes up 40 spaces below and 20 above. That puts a Quire and Leaf at 40,725 lb with both seats occupied. Lower the landing legs beside the abutment and release the kingpin from the cab. Your tractor can go back to work while the crews sort out lunch.",
       highlights: [
         "40-foot dual-level flatbed with 50 spaces below, 20 above and a quick-release kingpin",
@@ -70,7 +70,7 @@ export const BRIDGE = [
     marketing: {
       headline: "Leave the sky clear for the hook",
       tagline: "One long bed for one long lift.",
-      modelYear: "2034",
+      modelYear: "Series III",
       brochureCopy: "A crane gets one good place to stand on the Pearl Mill towpath. Back the Binding in until your spotter calls the stop. The operator can drop the slings straight down to the pylon and lift it clear without threading a beam through a rack.\n\nAllow 44 spaces and 36,000 lb for the replacement pylon and its blocking. With a Quire and both seats filled, the outfit weighs 52,157 lb. Send someone back to the coupling when the lift is over. The standard kingpin releases by hand.",
       highlights: [
         "40-foot single-level flatbed with 50 open spaces and a standard kingpin",

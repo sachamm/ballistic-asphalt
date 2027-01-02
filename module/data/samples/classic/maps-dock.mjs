@@ -58,7 +58,7 @@ export const DOCK = [{
   ],
   summary: "The navy has wired a retired patrol ship for one last trial. Take a slow reading close alongside or race out to the offshore receiver.",
   scenario: {
-    brief: "Needle Sound, 2034. Two naval crews have one live-fire trial to win the harbor patrol contract. Enable Compendium, second edition (1990). Use calm seas and two identical armed amphibious cars with working conversions and hulls retracted. Match the crews and give each driver both Driving and Boat Pilot. Start at 20 mph on the white brackets, West facing east and East facing west. Weapons go live for both cars at the start of turn 4.",
+    brief: "Needle Sound. Two naval crews have one live-fire trial to win the harbor patrol contract. Enable Compendium, second edition (1990). Use calm seas and two identical armed amphibious cars with working conversions and hulls retracted. Match the crews and give each driver both Driving and Boat Pilot. Start at 20 mph on the white brackets, West facing east and East facing west. Weapons go live for both cars at the start of turn 4.",
     objectives: [
       "Pick up either signal by crossing x 2600 afloat toward the opposite bank. The amber north gate (y 800–1200) reads at 20 mph or less. The mint south gate (y 2550–2950) reads at any speed. A miss can be retried. Use counter centers and include endpoints, in pixels from the upper left.",
       "Then deliver on wheels. Cross either double white stripe on the far bank toward its road exit, hull fully retracted. West finishes at x 4600, East at x 600. On both banks the stripes span y 700–1300 and 1900–2500.",

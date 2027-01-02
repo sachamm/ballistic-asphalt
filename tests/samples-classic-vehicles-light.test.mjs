@@ -185,12 +185,12 @@ test("GM imports preserve installed parts, art and priced Classic brochures", as
     assert.equal(actor.system.topSpeed, stats.topSpeed);
     assert.equal(actor.system.handlingClass, stats.handlingClass);
     const m = v.marketing;
-    assert.equal(String(m.modelYear), "2034");
+    assert.match(m.modelYear, /^(?:Mark|Series) [IV]+$|^Spec [A-Z]$/, v.key);
     assert.ok(m.headline.trim() && m.tagline.trim() && m.brochureCopy.trim() && m.highlights.length, v.key);
     taglines.add(m.tagline.trim().toLowerCase());
     assert.ok(actor.system.notes.includes(m.brochureCopy));
     const html = journal.pages[0].text.content;
-    for (const value of [v.name, v.image, "$" + stats.cost.toLocaleString("en-US"), "2034"]) {
+    for (const value of [v.name, v.image, "$" + stats.cost.toLocaleString("en-US"), m.modelYear]) {
       assert.ok(html.includes(value), v.key + " " + value);
     }
     assert.doesNotMatch(html, /\b(?:NaN|undefined)\b/);

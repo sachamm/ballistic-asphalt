@@ -25,7 +25,7 @@ export const FIELD = [
     marketing: {
       headline: "First in line gets the good light",
       tagline: "Hang your shingle on the camper door.",
-      modelYear: "2034",
+      modelYear: "Series I",
       brochureCopy: "Pull into the paddock on Friday and leave the broad side of the Mantle facing the pits. The door takes grease pencil beautifully. By the time you get the fourth case out, you may have enough work on the books to cover both entry fees.\n\nCarry the whole shop to the car that threw a belt on the warm-up lap. Your partner can stay in the camper, take calls on the long-distance radio and put the kettle on. The galley even has a sink for the one job nobody ever volunteers for at the track.",
       highlights: [
         "Four separate 2-DP cases make up the portable shop",
@@ -61,7 +61,7 @@ export const FIELD = [
     marketing: {
       headline: "Which truck is still on the hill?",
       tagline: "Give every call sign a place at the table.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "One magnet per truck. Slide each one across the map table as its driver checks in. When the last engine falls quiet, a single magnet on the wrong side of the pass tells the dispatcher exactly whom to call.\n\nPark the Scree where the long-range radar has a view down the grade. The dispatcher plots check-ins at the map table as they come over the long-distance radio. The gunner covers the road with the roof laser. If the column has to move again, the map folds away with the last known positions still pinned.",
       highlights: [
         "Long-range radar, navigation computer and map card",
@@ -94,7 +94,7 @@ export const FIELD = [
     marketing: {
       headline: "It looked flat from the air",
       tagline: "Walk the clearing before you call the pilot.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "An old logging deck makes a fine landing site until the first thaw lifts a row of stumps through the gravel. Take the Burr up the fire road with a survey partner and a bed full of stakes. The brushcutter gets first crack at the alder growing down the middle.\n\nAt the last switchback, swing the searchlight low across the clearing. Even a short stump throws a long shadow. Leave the pickup at the tree line, walk the site and call the result in on the long-distance radio.",
       highlights: [
         "Off-road suspension and four puncture-resistant off-road tires",
@@ -127,7 +127,7 @@ export const FIELD = [
     marketing: {
       headline: "The tide has the next booking",
       tagline: "Keep the lower ramp open.",
-      modelYear: "2034",
+      modelYear: "Mark I",
       brochureCopy: "A dead launch trailer can put an entire rescue crew in a queue. Bring the Cleat down from the pier with a spotter aboard. The armored searchlight picks out the drawbar in the spray, and the heavy hitch has a quick release for the next changeover.\n\nA tow bar rides in the bed with room left for wet lines and a diver's kit. Keep your own tools dry behind the seat. Inside the tailgate there's a clean strip of paint for marking how far the winter tides came up.",
       highlights: [
         "Heavy hitch with six points of armor and a quick release. Tow up to 3,645 lb before adding onboard cargo.",
@@ -162,7 +162,7 @@ export const FIELD = [
     marketing: {
       headline: "Measure the bend in tankers",
       tagline: "Go ahead for the driver behind you.",
-      modelYear: "2034",
+      modelYear: "Mark II",
       brochureCopy: "Every pass has a turnout that looks generous through the windshield of a pickup. Mark the width of the biggest rig in the column on your mirror in red tape. Then take the Gorge ahead of the tankers and see how much shoulder the spring runoff left you.\n\nA gunner can keep the pulse laser trained back along the road while the driver noses into a turnout. Call the all-clear over the radio or send the column to the next wide spot. All eleven bed spaces are free for cones, lamps and folding barricades.",
       highlights: [
         "Turreted medium pulse laser and a ten-shot rear smokescreen",

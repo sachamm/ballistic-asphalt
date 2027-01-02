@@ -77,7 +77,7 @@ export const BASES = [
       {id: "east", x: 4200, y: 1500, rotation: 270}
     ],
     scenario: {
-      brief: "Cinder Vault, 2034. Carry the recall code to the other team's terminal before they lock you out. Enable Road Atlases. Use matched armed cars and equally skilled drivers. Start at 40 mph in the white brackets, West facing east and East facing west. Fire is live immediately.",
+      brief: "Cinder Vault. Carry the recall code to the other team's terminal before they lock you out. Enable Road Atlases. Use matched armed cars and equally skilled drivers. Start at 40 mph in the white brackets, West facing east and East facing west. Fire is live immediately.",
       objectives: [
         "Arm your code by crossing the cyan stripe toward the rival terminal. The GM records the first crossing by your center at x 2300, y 1100 to 1900 inclusive. Measure pixels from the upper left. Either side of either shaft is legal.",
         "After arming, finish a turn upright at 0 mph with your whole counter inside the opposite amber rectangle. West needs x 3800 to 4400, East needs x 200 to 800. Both span y 1250 to 1750. Borders count. A rival in the rectangle cannot jam the code.",
@@ -98,7 +98,7 @@ export const BASES = [
       {id: "watch", x: 1800, y: 3200, rotation: 0}
     ],
     scenario: {
-      brief: "Pineglass Station, 2034. Enable Road Atlases. Use matching armed cars with off-road suspension and off-road tires, and equally skilled drivers. Set both to off-road surface before the encounter. Tap starts facing south, Watch north, both at 20 mph on the white brackets. Fire is live from the start. Play twice with roles reversed and reset the cars, crews and scene.",
+      brief: "Pineglass Station. Enable Road Atlases. Use matching armed cars with off-road suspension and off-road tires, and equally skilled drivers. Set both to off-road surface before the encounter. Tap starts facing south, Watch north, both at 20 mph on the white brackets. Fire is live from the start. Play twice with roles reversed and reset the cars, crews and scene.",
       objectives: [
         "At each turn end, Tap logs one second if upright with its center in either amber circle and Watch's center outside that circle. The GM checks centers against a 260-pixel radius around (900, 1800) or (2700, 1800) from the upper left. Include the line. Moving and stopped cars qualify.",
         "Tap needs two consecutive seconds on the same cable. A missed turn erases progress. Switching sides starts a new count at one. Watch can jam by entering the same circle, or round the dish to cover the other cable.",

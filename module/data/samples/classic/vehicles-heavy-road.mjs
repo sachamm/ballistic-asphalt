@@ -22,7 +22,7 @@ export const ROAD = [
     marketing: {
       headline: "The first tray off goes in last",
       tagline: "Unless the ferry calls early.",
-      modelYear: "2034",
+      modelYear: "Series I",
       brochureCopy: "Four hundred rolls for the canteen went in at the flour dock. Now the ferry wants them before the mill takes its breakfast order, and every tray you need is up against the cab.\n\nPark the Breadline, slip through the doors behind your seat and count out the order from the front of the box. The rest can stay stacked. Call the boat on the long-distance radio as soon as you know which landing you can reach. If trouble follows you down to the river, the smoke dispenser covers the road behind.",
       highlights: [
         "29 cargo spaces free in the enclosed 15-foot box",
@@ -57,7 +57,7 @@ export const ROAD = [
     marketing: {
       headline: "Twenty lunches on the front bench",
       tagline: "Save a seat for the last stop.",
-      modelYear: "2034",
+      modelYear: "Series I",
       brochureCopy: "At the first gate on Lark Ridge the pickers hand up their lunch tins and climb aboard. By the last gate there ought to be twenty tins. If the count comes up short, put the searchlight on the path between the trees. Somebody may still be running.\n\nOn the way down, the driver keeps an eye on the white line as the back wheels come around each switchback. A second crew member takes the roof gun. We carry the same thirty points of fireproof armor down both sides, right past the last row of seats.",
       highlights: [
         "20 standard passenger places plus a driver and a gunner, with three interior spaces free",
@@ -90,7 +90,7 @@ export const ROAD = [
     marketing: {
       headline: "Take one pear up front",
       tagline: "Let it teach you the turns.",
-      modelYear: "2034",
+      modelYear: "Series II",
       brochureCopy: "Tie a pear by the stem and hang it where you can see it swing. If it taps the windshield on the first bend, ease up. The buyer at the foot of the grade pays by the crate and takes a little back for every bruise.\n\nThe Cask keeps the fruit chilled all the way down. Call ahead for a clear bay while you still have the ridge in sight. A machine gun looks straight down the hood, and a driver who picks up company on the descent can give the car behind a coat of paint.",
       highlights: [
         "24 of 25 refrigerated spaces available for fruit",

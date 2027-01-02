@@ -50,7 +50,7 @@ export const HEAVY_AIR = [
     "marketing": {
       "headline": "First Look at the Far Side of the Ridge",
       "tagline": "Send one pilot ahead of the survey crew.",
-      "modelYear": "2034",
+      "modelYear": "Spec A",
       "brochureCopy": "The best time to find a washout is while the drill rig is still in the yard. Send the Kestrel Pipit up the canyon at first light. Your pilot can check both approaches to Timberline Creek and bring back a case of core samples in the spare cabin space.\n\nFor the long haul, take the Pipit apart in fifteen minutes and give it thirteen cargo spaces on the truck. At the next survey camp, the same one-seat scout doubles as a dispatch ship, with a light laser in the nose for the trip back through the pass.",
       "highlights": [
         "Collapsible kit for a 15-minute breakdown into a 13-space, 4,500 lb freight load without the pilot",
@@ -115,7 +115,7 @@ export const HEAVY_AIR = [
     "marketing": {
       "headline": "Bring Both Patients Out on the First Flight",
       "tagline": "Two stretchers, one call to dispatch.",
-      "modelYear": "2034",
+      "modelYear": "Spec B",
       "brochureCopy": "At Dry Wash the nearest place to land can be a long carry from the wreck. The Kestrel Goshawk brings a searchlight and a rescue winch to the scene. Put a medic and a second rescuer in the cabin and you still have a stretcher on each skid for the flight to the clinic.\n\nOn a quiet shift, take the survey contract. The pilot, two cabin passengers and two patients on external stretchers leave two interior spaces and 550 pounds to spare. That leaves room for the field crew's instruments without taking the rescue gear off the ship.",
       "highlights": [
         "Two skid stretchers plus two cabin passengers and a pilot",
@@ -187,7 +187,7 @@ export const HEAVY_AIR = [
     "marketing": {
       "headline": "Stay Over the Convoy Through Every Switchback",
       "tagline": "Let the gunner follow the bend.",
-      "modelYear": "2034",
+      "modelYear": "Spec C",
       "brochureCopy": "A convoy on Quarry Rim can put its lead truck and its tail guard on opposite sides of the same helicopter. The Kestrel Petrel keeps the pilot on course while the gunner swings a laser beneath the hull. A rotary gun in the nose gives the pilot a separate choice on the approach.\n\nWhen a truck goes over the edge, the patrol can stay on the call. A searchlight and winch go out on every shift, and there is room to bring two people back to Heliport Supply Depot with four cargo spaces still clear for their gear.",
       "highlights": [
         "Two-space universal belly turret with a laser drawing 2 power units per shot",
@@ -252,7 +252,7 @@ export const HEAVY_AIR = [
     "marketing": {
       "headline": "Bring the Squad and Its Supplies",
       "tagline": "Ten troops aboard. Five cargo spaces left.",
-      "modelYear": "2034",
+      "modelYear": "Spec A",
       "brochureCopy": "Count the boots on the pad at Fort Redoubt. Now count the radios, spare cells and water tins stacked beside them. The Kestrel Albatross can take a squad of ten and still offer five cargo spaces for the kit that keeps them in the field.\n\nThe gunner can cover the approach with a belly autocannon, then switch to the rear rotary gun as the pilot turns for home. We put the thickest armor under the cabin and fitted a rescue winch for the load that arrives at the last minute.",
       "highlights": [
         "Super helicopter plant with 3,410 lb of spare lift at full occupancy",
@@ -313,7 +313,7 @@ export const HEAVY_AIR = [
     "marketing": {
       "headline": "From the Circuit Gate to High Mesa Field",
       "tagline": "Keep the same seat all the way home.",
-      "modelYear": "2034",
+      "modelYear": "Spec B",
       "brochureCopy": "Your client wants to leave when the race ends. So does everyone else in the grandstand. The Kestrel Nomad Air takes two passengers through the service gate in a luxury car and flies them home from the paddock beyond it. The luggage stays aboard.\n\nPick a clear spot and stop. Allow one turn to unfold the rotors and three more to warm up before liftoff. For the road leg, a rear smokescreen gives the driver a way to break pursuit while a light laser covers the lane ahead.",
       "highlights": [
         "Luxury body with an extra-heavy chassis, improved suspension and four puncture-resistant tires",
