@@ -5,7 +5,7 @@ import {validateCasualtySelection} from "../rules/area-sweeps.mjs";
 import {actionReportView} from "./action-feedback.mjs";
 import {deluxeStep,movementInputLimits,movementNumberKeys,movementValueError,movementInputPayload} from "./movement-inputs.mjs";
 import {runViewerSafePreview} from "./preview-core.mjs";
-import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset} from "../rules/ruleset.mjs";
+import {CLASSIC_RULESET,DELUXE_RULESET,isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
 import {doorSquare} from "../rules/boarding.mjs";
 import {aimPayload,oppositeDirections,rammerContact} from "./tactical-bar-inputs.mjs";
 import {sweepCasualtyViews,sweepCasualtyPayload} from "./sweep-casualties.mjs";
@@ -197,6 +197,7 @@ async function encounterCommand({action,input,context,target,deps}) {
       return ["acknowledgeReconciliation",{id:data.reconcileId}];
   }
 }
+const rowButtons=["barTogglePhaseStop","barHoldMovement","barReclaimMovement"];
 const encounterButtons=["barStartEncounter","barNextPhase","barSkipEmptyPhases","barRevealSpeeds","barTogglePriorityPause","barEndEncounter","barConfirmPhaseEnd","barDiscardPhaseDebris","barDiscardPendingHit","barAcknowledgeReconcile"];
 
 function editField({target,ui,input,context},field) {
@@ -402,6 +403,33 @@ async function preview({ui,input,context,deps},explicit=false) {
   return result;
 }
 
+function resolveRowParticipant({target,input,context}) {
+  const uuid=target.dataset.participantUuid||input.actor?.uuid;
+  const row=input.participants?.find(actor=>actor?.uuid===uuid)??(input.actor?.uuid===uuid?input.actor:null);
+  check(context.active&&row&&input.state?.participants?.includes(row.uuid)&&!row.system?.destroyed);
+  check(input.user.isGM||row.isOwner===true||(input.actor?.uuid===row.uuid&&context.operator?.authorized),"You do not own this counter.");
+  return row;
+}
+
+function rowParticipantCommand(args) {
+  const {action,input,context,target}=args;
+  const row=resolveRowParticipant(args);
+  const actorUuid=row.uuid;
+  if(action==="barTogglePhaseStop") {
+    const edition=input.state.rules?.ruleset??CLASSIC_RULESET;
+    const stopPhase=number("phase",target.dataset.phase,{min:1,max:phasesPerTurn(edition),integer:true});
+    return {command:"togglePhaseStop",actorUuid,payload:{stopPhase}};
+  }
+  check(row.type==="vehicle");
+  const hold=action==="barHoldMovement";
+  if(input.obligations) {
+    check(hold?input.obligations.mayHold?.(actorUuid):input.obligations.mayReclaim?.(actorUuid));
+  } else if(!target.dataset.participantUuid) {
+    check(hold?context.phaseStrip?.canHold||context.tray?.move?.slots?.find(s=>s.id==="holdMovement")?.available:context.phaseStrip?.canJumpIn);
+  }
+  return {command:hold?"holdMovement":"reclaimMovement",actorUuid,payload:{}};
+}
+
 async function participantCommand(args) {
   const {action,input,ui,target,context,deps}=args;
   const {actor,actingToken,user,state}=input;
@@ -423,24 +451,9 @@ async function participantCommand(args) {
     return make("lockSpeed",{speed:number("speed",ui.speedDraft?.targetSpeed??speed.targetSpeed),
       ...(ui.speedDraft?.pushPlant&&speed.canPushPlant?{pushPlant:true}:{})});
   }
-  if(action==="barTogglePhaseStop") {
-    const stopPhase=number("phase",data.phase,{min:1,integer:true});
-    const targetActorUuid=data.participantUuid||actor.uuid;
-    check(targetActorUuid&&state.participants?.includes(targetActorUuid));
-    return make("togglePhaseStop",{stopPhase},targetActorUuid);
-  }
-  if(action==="barReclaimMovement") {
-    const targetActorUuid=data.participantUuid||actor.uuid;
-    check(targetActorUuid);
-    return make("reclaimMovement",{},targetActorUuid);
-  }
-  if(action==="barHoldMovement"&&data.participantUuid) {
-    return make("holdMovement",{},data.participantUuid);
-  }
   check(visible(actingToken,user)&&(!actingToken.actorUuid||actingToken.actorUuid===actor.uuid)&&
     (user.isGM||actingToken.isOwner!==false)&&(!state.scene||state.scene===input.scene?.id),missing);
   switch(action) {
-    case "barHoldMovement": check(slot("holdMovement")?.available);return make("holdMovement");
     case "barSkipMovement": check(user.isGM&&slot("skipMovement")?.available);return make("skipMovement");
     case "barCommitMove": {
       check(vehicle);
@@ -662,6 +675,7 @@ function applyOverrides(ui,command,payload) {
 async function send(args,{command,actorUuid,payload}) {
   const {input,ui,deps}=args;
   const gate=ui.commandGate;
+  const rowCommand=["togglePhaseStop","holdMovement","reclaimMovement"].includes(command);
   check(input.hasActiveGM!==false,"An active GM is required.");
   if(actorUuid) {
     const fields={speed:["speed"],pedestrianPace:payload.speed===undefined?[]:["runSpeed"],move:movementNumberKeys(payload.kind),jumpFromVehicle:["exitSquareX","exitSquareY"],
@@ -673,11 +687,13 @@ async function send(args,{command,actorUuid,payload}) {
     if(payload.targetType==="convertible")fields.push("crewPosition");
     for(const field of fields)check(!ui.invalidFields?.has(field),"Correct "+field+" before submitting.");
     check(!isPhaseEndBlockingAction(input.phaseDebrisStatusValue,command),"Finish phase recovery first.");
-    if(input.actingToken?.uuid&&command!=="jumpFromVehicle"&&command!=="selectSweepCasualties")payload.tokenUuid=input.actingToken.uuid;
+    if(input.actingToken?.uuid&&!rowCommand&&command!=="jumpFromVehicle"&&command!=="selectSweepCasualties")payload.tokenUuid=input.actingToken.uuid;
     applyOverrides(ui,command,payload);
   }
   if(input.state?.active)payload.phase=phaseKey(input.state);
-  const lock=gate.begin({action:command,actorUuid,sourceActorUuid:input.actor?.uuid,authorId:input.user.id,phase:input.state?.active?phaseKey(input.state):"",now:input.now??Date.now()});
+  // A crew jump still needs its recovery controls on the originating vehicle.
+  const sourceActorUuid=rowCommand?actorUuid||input.actor?.uuid:input.actor?.uuid;
+  const lock=gate.begin({action:command,actorUuid,sourceActorUuid,authorId:input.user.id,phase:input.state?.active?phaseKey(input.state):"",now:input.now??Date.now()});
   check(lock.ok,lock.reason);
   const {key,token}=lock;
   const {actionScope,moveDraft,speedDraft,grenadeDraft,paceDraft,contactScope,previewGeneration}=ui;
@@ -831,8 +847,9 @@ export function createTacticalBarDispatch(overrides={}) {
         return {ok:true,...result};
       }
       const wide=encounterButtons.includes(action);
-      if(!wide&&action!=="barSelectSweep"&&!["barOpenReport","barUnlockGate"].includes(action))bindDrafts(args);
-      if(!wide&&input.actor&&!action.startsWith("barOpen")&&!["barUnlockGate","barSelectSweep","barFocusSender","barReturnToVehicle"].includes(action)) {
+      const row=rowButtons.includes(action),drawerRow=row&&target.dataset.participantUuid;
+      if(!wide&&!drawerRow&&action!=="barSelectSweep"&&!["barOpenReport","barUnlockGate"].includes(action))bindDrafts(args);
+      if(!wide&&!drawerRow&&input.actor&&!action.startsWith("barOpen")&&!["barUnlockGate","barSelectSweep","barFocusSender","barReturnToVehicle"].includes(action)) {
         check(input.user.isGM||context.operator.authorized,"You do not own this counter.");
         check(!context.operator.remoteLinked||context.operator.authorized,"Remote guidance requires both vehicles and a valid operator.");
         check(input.state?.participants?.includes(input.actor.uuid)&&!input.actor.system.destroyed);
@@ -843,6 +860,8 @@ export function createTacticalBarDispatch(overrides={}) {
       if(wide) {
         const [command,payload]=await encounterCommand(args);
         request={command,payload,actorUuid:""};
+      } else if(row) {
+        request=rowParticipantCommand(args);
       } else if(action==="barSelectSweep") {
         const id=target.dataset.sweepId;
         const choice=deps.chooseSweep?await deps.chooseSweep(id,input):ui.sweepSelection?.[id];

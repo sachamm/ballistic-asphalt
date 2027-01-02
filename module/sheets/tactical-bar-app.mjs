@@ -211,6 +211,7 @@ export function createTacticalBarClass(Base) {
         return;
       }
       applyTacticalBarLayout(context.layout, args);
+      this._layout = context.layout;
       if (context.isDocked && !context.collapsedDockBar && context.layout?.docked) {
         const dockBar = this.element.querySelector("[data-ba-dock-bar]");
         const barPart = this.element.querySelector(".ba-tactical-bar-part");
@@ -222,6 +223,7 @@ export function createTacticalBarClass(Base) {
             rootPx: li.rootPx, restingBarHeightPx: liveHeight,
             cameraDock: li.cameraDock, panelOpen: context.panelOpen
           });
+          this._layout = { ...context.layout, docked: { ...context.layout.docked, restingBarHeightPx: panel.restingHeightPx, expandedPanel: panel } };
           const vars = {
             "--ba-dock-height": `${panel.restingHeightPx}px`,
             "--ba-resting-bar-height": `${panel.restingHeightPx}px`,
@@ -230,7 +232,6 @@ export function createTacticalBarClass(Base) {
           for (const [name, value] of Object.entries(vars)) doc.body?.style?.setProperty?.(name, value);
         }
       }
-      this._layout = context.layout;
       this._rootPx = this._input.layoutInput.rootPx;
       this._camera = JSON.stringify(this._input.layoutInput.cameraDock);
     }

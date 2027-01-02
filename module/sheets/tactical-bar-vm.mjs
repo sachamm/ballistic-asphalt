@@ -17,7 +17,7 @@ import {movementSchedule} from "../rules/movement.mjs";
 import {endEncounterBlocker,nextPhaseBlocker,outstandingRecovery,startEncounterBlocker} from "../rules/encounter-readiness.mjs";
 import {PIVOT_LABELS,pivotChoices} from "../rules/vehicle-impact.mjs";
 import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
-import {buildPhaseChart} from "../rules/phase-chart.mjs";
+import {buildPhaseChart,projectPedestrianSchedule} from "../rules/phase-chart.mjs";
 import {halfMoveChoice} from "./movement-inputs.mjs";
 import {damageTiming,rulesetBadge} from "./ruleset-view.mjs";
 import {COLLISION_TYPES,contactAdmission} from "../rules/collision-contact.mjs";
@@ -249,8 +249,7 @@ export function buildPhasePipsContext({actor=null,state=null}={}) {
     try{schedule=movementSchedule(speed,{ruleset,halfMovePhase:takenHalfMove(actor.system?.turnState,state,ruleset)});}
     catch{try{schedule=movementSchedule(speed,{ruleset});}catch{unavailable=true;}}
   } else if(!isVehicle) {
-    const projected=projectParticipantMovement(actor,state);
-    schedule=Array.from({length:perTurn},(_,idx)=>idx+1===currentPhase?projected.allowance:0);
+    schedule=projectPedestrianSchedule(actor,state,{ruleset});
   } else unavailable=true;
 
   const local=isVehicle?phaseTurnState(actor.system?.turnState,state):null;
@@ -282,7 +281,9 @@ function buildSpeedSection({actor,items,state,speedDraft={},canPushPlant=false,d
   const towing=Boolean(speedDraft.towing??sys.towing?.trailerId??sys.tow?.trailerId);
   const brakeControl=installedWorking(items.filter(i=>i.system?.durability),"brakeControl");
   const deluxe=isDeluxeRuleset(editionOf(state));
-  const available=Boolean(speedDesc?.available??(!state?.movementStarted&&(!deluxe||state?.phase===1)));
+  const turnKey=state?.active?`${state.id}:${state.turn}`:"";
+  const accRevealed=deluxe&&turnKey&&state?.accStage?.revealedTurn===turnKey;
+  const available=Boolean(speedDesc?.available??(!accRevealed&&!state?.movementStarted&&(!deluxe||state?.phase===1)));
   const accBeatOpen=Boolean(phaseChart?.accBeatOpen);
   const ownChartRow=phaseChart?.rows?.find(r=>r.uuid===actor?.uuid)??null;
   const isLocked=Boolean(ownChartRow?.acc?.locked);
@@ -299,7 +300,7 @@ function buildSpeedSection({actor,items,state,speedDraft={},canPushPlant=false,d
     ?`Phase 1 before movement only; up to +${sys.acceleration??5} mph/turn, top ${sys.topSpeed??100} mph, reverse max 20 mph (rapid decel >= 20 mph rolls control at pre-decel speed).`
     :`Up to ${sys.acceleration??5} mph faster each turn; top speed ${sys.topSpeed??100} mph.`;
   return {
-    available,disabledReason:speedDesc?.availability?.reason??(deluxe&&state?.phase!==1?"Speed changes are only permitted in Phase 1.":(state?.movementStarted?"Change speed before movement starts in this phase.":"")),
+    available,disabledReason:speedDesc?.availability?.reason??(accRevealed?"Turn speeds have already been revealed for this turn.":deluxe&&state?.phase!==1?"Speed changes are only permitted in Phase 1.":(state?.movementStarted?"Change speed before movement starts in this phase.":"")),
     timing:"before-movement",currentSpeed,targetSpeed,delta,
     deltaLabel:delta===0?"No change":(delta>0?`+${delta} mph`:`${delta} mph`),
     limitNote,isDeluxe:deluxe,accBeatOpen,canLockSpeed,isLocked,canRevealSpeeds,accSummary,

@@ -9,7 +9,9 @@ import {CLASSIC_RULESET as classic,DELUXE_RULESET as deluxe} from "../module/rul
 import {buildPhaseChart,nextActivePhase} from "../module/rules/phase-chart.mjs";
 import {canReclaimPriority,reflexRankMap} from "../module/rules/movement-order.mjs";
 import {buildParticipantDrawerContext} from "../module/sheets/participant-drawer.mjs";
-import {buildTacticalBarContext} from "../module/sheets/tactical-bar-vm.mjs";
+import {encounterActionDescriptors} from "../module/sheets/view-models/encounter-actions.mjs";
+import {readSecretSpeeds,resetSecretSpeedStore,saveSecretSpeed,clearSecretSpeeds} from "../module/services/secret-speed-store.mjs";
+import {buildPhasePipsContext,buildTacticalBarContext} from "../module/sheets/tactical-bar-vm.mjs";
 import {createTacticalBarDispatch} from "../module/sheets/tactical-bar-actions.mjs";
 import {legacyRules} from "../module/rules/profiles.mjs";
 import {command,driver,vehicle,token,gun,scene,resetGameplay,saved,gm,owner,observer,hooks} from "./support/gameplay-fixture.mjs";
@@ -341,7 +343,7 @@ test("Tactical Bar VM and Participant Drawer render 11-beat strip, Master Phase 
   assert.equal(opponentChartRow.canToggleStop,false,"Non-GM viewer cannot toggle stops on an unowned opponent");
 });
 
-test("live-regression: non-GM owner can toggle own phase stops, non-owner is rejected, and lockSpeed chat command is whispered and scrubbed",async()=>{
+test("live-regression: non-GM owner can toggle own phase stops, non-owner is rejected, and lockSpeed uses a private query and a scrubbed report",async()=>{
   const aDrv=driver("Driver A"),bDrv=driver("Driver B");
   const carA=vehicle("Anvil",aDrv),carB=vehicle("Taro",bDrv);
   carB.testUserPermission=u=>Boolean(u?.isGM);
@@ -380,10 +382,20 @@ test("live-regression: non-GM owner can toggle own phase stops, non-owner is rej
     try { return await execute({action:data.action,actorUuid:data.actorUuid,payload:data.payload},owner); }
     finally { globalThis.game.user=caller; }
   }};
-  globalThis.ChatMessage={create:async data=>({id:"m-lock",...structuredClone(data)})};
+  game.messages=[];
+  globalThis.ChatMessage={create:async data=>{const card={id:"m-lock",...structuredClone(data)};game.messages.push(card);return card;}};
   let createdMsg;
   try {
-    createdMsg=await requestAction("lockSpeed",carA.uuid,{speed:30,phase});
+    const original=structuredClone(carA.system);
+    createdMsg=await requestAction("lockSpeed",carA.uuid,{speed:30,pushPlant:false,phase});
+    assert.doesNotMatch(createdMsg.content,/30|pushPlant/);
+    assert.equal(game.journal.length,0);
+    assert.equal(game.messages.length,1);
+    assert.doesNotMatch(JSON.stringify([game.journal,game.messages,saved]),/"speed":30\b|pushPlant/);
+    assert.deepEqual(carA.system,original);
+    game.users.activeGM=gm;
+    await assert.rejects(requestAction("lockSpeed",carB.uuid,{speed:30,phase}),/private GM query transport/);
+    assert.equal(game.messages.length,1);
   } finally {
     globalThis.game.user=prevUser;
     globalThis.game.users.activeGM=prevActiveGM;
@@ -393,4 +405,197 @@ test("live-regression: non-GM owner can toggle own phase stops, non-owner is rej
   assert.equal(payloadAfter?.speed,undefined,"Secret target speed must never be written to lockSpeed ChatMessage flags");
   assert.equal(payloadAfter?.pushPlant,undefined,"Secret pushPlant flag must never be written to lockSpeed ChatMessage flags");
   assert.equal(saved.accStage.locked[carA.uuid],true,"GM query still recorded boolean locked marker");
+});
+
+async function startCars({second=false,pedestrian=null}={}) {
+  const cars=[];
+  for(const name of second?["Viper","Anvil"]:["Viper"]) {
+    const pilot=driver(name+" pilot"),car=vehicle(name,pilot);
+    game.actors.push(pilot,car);
+    await command("build",car);
+    car.system.speed=0;
+    token(car,300+cars.length*200,600,0);
+    cars.push(car);
+  }
+  if(pedestrian) {
+    pedestrian.system.onFoot=true;
+    game.actors.push(pedestrian);
+    token(pedestrian,700,600,0);
+  }
+  canvas.scene=scene;
+  await command("start");
+  return cars;
+}
+
+function browserStorage(t) {
+  const original=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  const data=new Map();
+  const storage={getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value),removeItem:key=>data.delete(key)};
+  Object.defineProperty(globalThis,"localStorage",{value:storage,configurable:true});
+  t.after(()=>{
+    resetSecretSpeedStore();
+    if(original)Object.defineProperty(globalThis,"localStorage",original);
+    else delete globalThis.localStorage;
+  });
+  return data;
+}
+
+test("GM browser reload keeps locks without creating replicated journal records",async t=>{
+  const data=browserStorage(t);
+  game.world={id:"road"};
+  const [car]=await startCars();
+  await command("lockSpeed",car,{speed:5});
+  assert.equal(game.journal.length,0);
+  assert.deepEqual([...data.keys()],["ballistic-asphalt:secret-speeds:road:gm"]);
+  resetSecretSpeedStore({preserveStorage:true});
+  await command("revealSpeeds");
+  assert.equal(car.system.speed,5);
+  assert.equal(data.size,0);
+});
+
+test("a replacement GM without the original store clears locks and preserves speed",async t=>{
+  browserStorage(t);
+  const [car]=await startCars();
+  await command("lockSpeed",car,{speed:5});
+  resetSecretSpeedStore({preserveStorage:true});
+  game.user=game.users.activeGM={id:"other",isGM:true};
+  const report=await command("revealSpeeds");
+  assert.match(report,/not in this GM browser's local store.*vehicle keeps 0 mph/);
+  assert.equal(car.system.speed,0);
+  assert.deepEqual(saved.accStage.locked,{});
+  assert.equal(saved.accStage.revealedTurn,saved.id+":1");
+});
+
+test("GM store sees tab updates, scopes worlds, rejects players and tolerates storage failures",async t=>{
+  const data=browserStorage(t);
+  const key="ballistic-asphalt:secret-speeds:world:gm";
+  await saveSecretSpeed("turn","one",{speed:5});
+  data.set(key,JSON.stringify({turn:{two:{speed:10}}}));
+  assert.deepEqual(await readSecretSpeeds("turn"),{two:{speed:10}});
+  game.world={id:"other"};
+  assert.deepEqual(await readSecretSpeeds("turn"),{});
+  game.world=null;
+  game.user=owner;
+  await assert.rejects(readSecretSpeeds("turn"),/active GM/);
+  await assert.rejects(saveSecretSpeed("turn","one",{speed:15}),/active GM/);
+  await assert.rejects(clearSecretSpeeds("turn"),/active GM/);
+  game.user=gm;
+  localStorage.setItem=()=>{throw Error("quota");};
+  await saveSecretSpeed("turn","three",{speed:15});
+  await clearSecretSpeeds("turn",["two"]);
+  assert.deepEqual(await readSecretSpeeds("turn"),{three:{speed:15}});
+});
+
+test("end and replacement encounter retire the old turn's local choices",async t=>{
+  const data=browserStorage(t);
+  const [car]=await startCars();
+  await command("lockSpeed",car,{speed:5});
+  await command("end");
+  assert.equal(data.size,0);
+  await saveSecretSpeed(saved.id+":"+saved.turn,car.uuid,{speed:5});
+  await command("start");
+  assert.equal(data.size,0);
+});
+
+test("reveal closes direct speed commands and controls even for an unlocked vehicle",async()=>{
+  const [a,b]=await startCars({second:true});
+  await command("lockSpeed",a,{speed:5});
+  await command("revealSpeeds");
+  await assert.rejects(command("speed",b,{speed:5}),/already been revealed/i);
+  assert.equal(a.system.speed,5);
+  assert.equal(b.system.speed,0);
+  const input={state:saved,actor:b,participants:[a,b],items:b.items.contents,user:gm,gm:true,isVehicleOwner:true};
+  const speed=encounterActionDescriptors(input).actions.find(action=>action.id==="speed");
+  assert.equal(speed.available,false);
+  assert.match(speed.availability.reason,/already been revealed/i);
+  const tray=buildTacticalBarContext(input).tray.speed;
+  assert.equal(tray.available,false);
+  assert.match(tray.disabledReason,/already been revealed/i);
+  assert.equal(tray.canLockSpeed,false);
+});
+
+test("Skip refuses unsupported nonparticipant effects before advancing",async()=>{
+  await startCars();
+  const person=driver("Bystander");
+  game.actors.push(person);
+  person.system.rules={profile:"unknown"};
+  person.system.personalEffects={stunned:10};
+  await assert.rejects(command("skipEmptyPhases"),/profile|unsupported|unknown/i);
+  assert.deepEqual(person.system.personalEffects,{stunned:10});
+  assert.equal(saved.phase,1);
+});
+
+test("climbing and out-of-contact travel cannot strand locked speeds",async()=>{
+  const pedestrian=driver("Walker");
+  const [car]=await startCars({pedestrian});
+  await command("lockSpeed",car,{speed:5});
+  for(const action of ["climb","fastForwardOutOfContact"]) {
+    await assert.rejects(command(action,pedestrian),/Reveal locked turn speeds/i);
+    assert.equal(saved.movementStarted,false);
+  }
+  await command("revealSpeeds");
+  assert.equal(car.system.speed,5);
+});
+
+test("runner and crawler forecasts include later moves in matrix, pips and skip preview",()=>{
+  const person=driver("Walker");
+  const state={active:true,id:"e",turn:1,phase:1,participants:[person.uuid],rules:rulesOf(deluxe)};
+  person.system.onFoot=true;
+  person.system.pedestrian={pace:"run",speed:12.5};
+  function verify(actor,phases) {
+    const input={participants:[actor],state};
+    const row=buildPhaseChart(input).rows[0];
+    assert.deepEqual(row.cells.filter(c=>c.moves).map(c=>c.phase),phases);
+    assert.deepEqual(buildPhasePipsContext({actor,state}).pips.filter(p=>p.inches>0).map(p=>p.phase),phases);
+    return nextActivePhase(input);
+  }
+  assert.equal(verify(person,[1,3,5,7,9]).label,"Skip to P3 (+1)");
+  const publicRow={type:"driver",uuid:person.uuid,system:{},footSpeed:12.5,footAllowance:.25};
+  verify(publicRow,[1,3,5,7,9]);
+  person.system.pedestrian={pace:"crawl",prone:true};
+  assert.equal(verify(person,[4,7]).phase,4);
+  verify({...publicRow,footAllowance:0,footSchedule:[0,0,0,.25,0,0,.25,0,0,0]},[4,7]);
+});
+
+test("drawer row actions use row permissions and obligations independently of selection",async()=>{
+  const row=mockCar("v1","Viper",{isOwner:true});
+  const other=mockCar("v2","Other");
+  const sent=[];
+  const dispatch=createTacticalBarDispatch({requestAction:async(action,uuid,payload)=>{
+    sent.push({action,uuid,payload});
+    return {id:"m"+sent.length,flags:{"ballistic-asphalt":{status:"complete"}}};
+  }});
+  const state={id:"e1",turn:1,phase:1,active:true,participants:[row.uuid,other.uuid],rules:rulesOf(deluxe)};
+  const allowed=uuid=>uuid===row.uuid;
+  const obligations={mayHold:allowed,mayReclaim:allowed};
+  async function click(action,{user=owner,actor=null,participant=row,phase="4",permitted=obligations,encounter=state}={}) {
+    const input={state:encounter,user,actor,participants:[participant,other],
+      actingToken:actor?{uuid:actor.tokenUuid,actorUuid:actor.uuid}:null,obligations:{orderRefusalFor:()=>null,...permitted}};
+    const context=buildTacticalBarContext(input);
+    const ui={};
+    const result=await dispatch({action,target:{dataset:{participantUuid:participant.uuid,phase}},ui,app:{},input,context});
+    if(result.ok)assert.equal(ui.commandGate.allEntries()[0].sourceActorUuid,participant.uuid);
+    return result;
+  }
+  for(const [button,command] of [["barTogglePhaseStop","togglePhaseStop"],["barHoldMovement","holdMovement"],["barReclaimMovement","reclaimMovement"]]) {
+    const unowned={...row,isOwner:false};
+    for(const options of [{user:gm,participant:unowned},{user:owner},{actor:other}]) {
+      assert.equal((await click(button,options)).ok,true);
+      assert.deepEqual(sent.at(-1),{action:command,uuid:row.uuid,payload:{phase:"e1:1:1",...(command==="togglePhaseStop"?{stopPhase:4}:{})}});
+    }
+    other.system.destroyed=true;
+    assert.equal((await click(button,{actor:other})).ok,true);
+    other.system.destroyed=false;
+    const count=sent.length;
+    assert.equal((await click(button,{participant:unowned})).ok,false);
+    assert.equal((await click(button,{participant:{...row,system:{...row.system,destroyed:true}}})).ok,false);
+    assert.equal((await click(button,{encounter:{...state,participants:[other.uuid]}})).ok,false);
+    if(command==="togglePhaseStop") {
+      assert.equal((await click(button,{phase:"11"})).ok,false);
+      assert.equal((await click(button,{phase:"6",encounter:{...state,rules:rulesOf(classic)}})).ok,false);
+    } else {
+      assert.equal((await click(button,{permitted:{mayHold:()=>false,mayReclaim:()=>false}})).ok,false);
+    }
+    assert.equal(sent.length,count);
+  }
 });

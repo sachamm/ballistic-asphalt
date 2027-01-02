@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {resetSecretSpeedStore} from "../../module/services/secret-speed-store.mjs";
 import {execute,encounter,phaseKey} from "../../module/services/gameplay.mjs";
 import {watchCounterEdits} from "../../module/services/evening-out.mjs";
 import {legacyRules} from "../../module/rules/profiles.mjs";
@@ -175,6 +176,7 @@ class Semaphore {
 }
 let hitIds=0,operationIds=10000000;
 export function resetGameplay(options={}){
+  resetSecretSpeedStore();
   const hasRuleset=Boolean(options&&typeof options==="object"&&Object.hasOwn(options,"ruleset"));
   const ruleset=hasRuleset?options.ruleset:"classic-2014";
   const rulesetConfigured=options?.rulesetConfigured??true;

@@ -4,6 +4,8 @@
 // Sources: Deluxe Edition (1985) pp. 7-14, 19-23, back cover (PDF 68);
 // Classic (2014) pp. 7-9, 25.
 import {movementSchedule,phaseAllowancePlan} from "./movement.mjs";
+import {deluxePedestrianSchedule} from "./deluxe/movement.mjs";
+import {pedestrianAllowance} from "./pedestrians.mjs";
 import {phaseTurnState} from "./movement-readiness.mjs";
 import {choosesBefore,driverReflexes,movementHeld,movesBefore,reflexRankMap} from "./movement-order.mjs";
 import {projectParticipantMovement,projectPhaseObligations} from "./movement-obligations.mjs";
@@ -26,12 +28,33 @@ function takenHalfMovePhase(turnState,state,ruleset) {
   return Number.isInteger(parsed)&&parsed>=1&&parsed<=phasesPerTurn(ruleset)?parsed:null;
 }
 
+// A redacted counter can carry its public allowances without exposing health or equipment.
+export function projectPedestrianSchedule(actor,state,{ruleset=editionOf(state)}={}) {
+  const perTurn=phasesPerTurn(ruleset);
+  if(!state?.active||actor.system?.destroyed)return Array(perTurn).fill(0);
+  const opts=actor.pedestrianAllowanceOptions??{};
+  const effectiveRuleset=opts.ruleset??ruleset;
+  let schedule=actor.footSchedule;
+  if(!Array.isArray(schedule)||schedule.length!==perTurn) {
+    schedule=null;
+    if(actor.system?.health===undefined&&Number.isFinite(actor.footSpeed)) {
+      schedule=isDeluxeRuleset(effectiveRuleset)
+        ?deluxePedestrianSchedule(actor.footSpeed)
+        :movementSchedule(actor.footSpeed*4).map(inches=>inches/4);
+    }
+  }
+  return Array.from({length:perTurn},(_,index)=>{
+    const phase=index+1;
+    if(phase===state.phase)return projectParticipantMovement(actor,state,{ruleset}).allowance;
+    return schedule?schedule[index]:pedestrianAllowance(actor.system??{},{...state,phase},{...opts,ruleset:effectiveRuleset});
+  });
+}
+
 function scheduleForParticipant(actor,state,ruleset) {
   const perTurn=phasesPerTurn(ruleset);
   if(!actor||actor.system?.destroyed)return {schedule:Array(perTurn).fill(0),oddPhase:null,unavailable:false,halfUsedPhase:null};
   if(actor.type==="driver") {
-    const projected=projectParticipantMovement(actor,state,{ruleset});
-    const schedule=Array.from({length:perTurn},(_,index)=>index+1===state.phase?projected.allowance:0);
+    const schedule=projectPedestrianSchedule(actor,state,{ruleset});
     return {schedule,oddPhase:null,unavailable:false,halfUsedPhase:null};
   }
   if(actor.towed||actor.carried) {
