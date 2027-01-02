@@ -4,6 +4,13 @@
 
 - New worlds default to Deluxe Edition (1985) with ten phases per turn.
   Classic (2014) remains available with five.
+- Deluxe 1985 adds an 11-beat Phase Strip, Master Phase Matrix, secret ACC
+  locks in the active GM browser's local storage with simultaneous reveal,
+  reflex-based **Jump In**, per-turn Phase Stops, **Skip** for empty phases
+  and immediate firing before or after movement. Chat protects hidden
+  participants, and the registered `TacticalToken` supports native Foundry
+  movement (#1029). Base-level Luck grants +1 on open rolls as written
+  (Classic p. 41, #1034).
 - The Tactical Workbench brings together the Tactical Bar, Driver Hub, Vehicle
   Blueprint and Equipment Catalogue, with canvas gizmos and a side-elevation view.
 - The Sample Library offers 50 drivers and 105 vehicles across both rulesets
