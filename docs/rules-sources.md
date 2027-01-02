@@ -17482,3 +17482,16 @@ Deluxe (1985), `car-wars-book.pdf` printed pp. 8–10, 23–24, 26, 38, 41, 47, 
 - **Pedestrians (pp. 23–24, 26):** Standard on-foot movement looks up `speed * 4` on the 10-phase chart at `0.25"` per
   active phase. Crawling uses Phases 4 and 7 (Phase 4 in water), rooftop movement uses `[10]`, `[5, 10]` and
   `[3, 6, 9]`, and sprinting lasts `100` phases.
+
+
+### Original (Deluxe 1985) Phase Chart, Simultaneous Speed Selection, Reflex Priority & Immediate Firing (Issue #1029)
+
+Verified against *Car Wars Deluxe Edition* (1985) printed pp. 7–14 and back cover (PDF p. 68):
+
+- **Ten-phase Movement Chart and fractional deadlines** (p. 8, back cover): `buildPhaseChart` (`module/rules/phase-chart.mjs`) projects each participant's full turn across `ACC` and phases 1–10, marking odd-speed fractional deadlines and live speed recalculations while redacting hidden participants for non-GM viewers.
+- **Start-of-turn secret speed selection and simultaneous reveal** (pp. 8–9): `lockSpeed` validates and stores each vehicle's speed choice privately during Phase 1 before movement; `revealSpeeds` applies all locked speeds simultaneously. Rapid deceleration of 20+ mph rolls its control check at the vehicle's **pre-deceleration speed** (p. 9). Direct Phase-1 `speed` remains supported.
+- **Equal-speed reflex priority and reclaiming priority** (pp. 8, 10): higher-reflex drivers at the same speed choose first (`holdMovement` to let others go first, `reclaimMovement` to jump back in without overriding any active higher-reflex driver).
+- **Immediate sequential firing before or after movement** (p. 14): in Deluxe 1985 encounters, direct weapon attacks may be declared before or after movement in any phase—never interrupting a vehicle mid-move—and settle damage immediately through the existing hit-step pipeline, while Classic 2014 retains after-movement simultaneous phase-end resolution (Classic p. 25).
+- **Empty-phase fast-forward and personal Phase Stops**: `togglePhaseStop` lets a participant pin any phase so `skipEmptyPhases` never jumps past it; `togglePriorityPause` toggles GM priority pause state.
+
+Tests: `tests/deluxe-phase-chart.test.mjs`.

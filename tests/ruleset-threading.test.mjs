@@ -115,7 +115,7 @@ test("a live grenade's end is told in the encounter's own phases",()=>{
 
 test("damage wording is true of each edition and Classic's is unchanged",()=>{
   assert.equal(damageTiming(CLASSIC_RULESET).fire,"damage resolves at phase end");
-  assert.match(damageTiming(DELUXE_RULESET).sentence,/^Damage is rolled at once and applied as this phase ends/);
+  assert.match(damageTiming(DELUXE_RULESET).sentence,/^Damage is rolled and applied immediately, before or after movement/);
   const text=ruleset=>actionFeedbackText({action:"attack",actorUuid:"Actor.v"},"complete",{ruleset});
   assert.ok(text(DELUXE_RULESET).endsWith(damageTiming(DELUXE_RULESET).feedback));
   assert.equal(text(CLASSIC_RULESET),actionFeedbackText({action:"attack",actorUuid:"Actor.v"},"complete"));

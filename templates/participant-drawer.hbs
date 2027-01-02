@@ -1,5 +1,5 @@
 {{!-- SPDX-License-Identifier: GPL-3.0-only --}}
-{{!-- Frameless Participant Drawer body (UI/UX Workbench Spec v10.1 §§3.1, 7.4). --}}
+{{!-- Frameless Participant Drawer & Live Master Phase Chart (Spec v10.1 §§3.1, 7.4; #1029). --}}
 <div class="ba-drawer-part">
   <div class="ba-drawer-header">
     <div class="ba-drawer-title-group">
@@ -7,6 +7,35 @@
       {{#if phaseLabel}}<span class="ba-drawer-phase">{{phaseLabel}}</span>{{/if}}
     </div>
     <div class="ba-drawer-header-actions">
+      {{#if phaseChart.canRevealSpeeds}}
+        <button type="button"
+          class="ba-btn ba-btn--compact"
+          data-action="drawerRevealSpeeds"
+          data-drawer-focus-key="drawerRevealSpeeds"
+          data-keyboard-focus="true">
+          Reveal speeds
+        </button>
+      {{/if}}
+      {{#if viewerIsGM}}
+        {{#if phaseChart.canSkipEmpty}}
+          <button type="button"
+            class="ba-btn ba-btn--compact"
+            data-action="drawerSkipEmpty"
+            data-drawer-focus-key="drawerSkipEmpty"
+            data-keyboard-focus="true">
+            {{phaseChart.skipLabel}}
+          </button>
+        {{/if}}
+        {{#if phaseChart.canNextPhase}}
+          <button type="button"
+            class="ba-btn ba-btn--compact"
+            data-action="drawerNextPhase"
+            data-drawer-focus-key="drawerNextPhase"
+            data-keyboard-focus="true">
+            Next phase
+          </button>
+        {{/if}}
+      {{/if}}
       <button type="button"
         class="ba-btn ba-drawer-next"
         data-action="drawerNextMover"
@@ -57,19 +86,90 @@
     <p class="ba-drawer-hidden-notice" data-drawer-hidden-notice>{{hiddenNotice}}</p>
   {{/if}}
 
+  {{!-- Live Master Phase Chart Matrix (Vehicles x ACC + Phases). --}}
+  {{#if phaseChart.visible}}
+    <div class="ba-drawer-matrix" data-drawer-matrix>
+      <table class="ba-matrix-table ba-tabular" aria-label="Turn phase chart">
+        <thead>
+          <tr>
+            <th scope="col" class="ba-matrix-name-col">Participant</th>
+            {{#each phaseChart.beats}}
+              <th scope="col" class="ba-matrix-col{{#if isCurrent}} is-col-current{{/if}}{{#if isEmpty}} is-col-empty{{/if}}" title="{{ariaLabel}}">{{label}}</th>
+            {{/each}}
+          </tr>
+        </thead>
+        <tbody>
+          {{#each phaseChart.rows}}
+            <tr data-matrix-row="{{uuid}}">
+              <th scope="row" class="ba-matrix-name-col">
+                <span class="ba-matrix-row-name">{{name}}</span>
+                {{#if reflex.label}}<span class="ba-reflex-chip" title="{{reflex.summary}}">{{reflex.label}}</span>{{/if}}
+              </th>
+              {{#if ../phaseChart.isDeluxe}}
+                <td class="ba-matrix-cell ba-matrix-cell--acc{{#if acc.locked}} is-locked{{/if}}{{#if acc.confirmed}} is-done{{/if}}">{{acc.label}}</td>
+              {{/if}}
+              {{#each cells}}
+                <td class="ba-matrix-cell{{#if isCurrent}} is-col-current{{/if}}{{#if isActiveMover}} is-active{{/if}}{{#if isSpent}} is-done{{/if}}{{#if isOddDeadline}} is-odd{{/if}}{{#if hasStop}} is-stop{{/if}}">
+                  <button type="button"
+                    class="ba-matrix-cell-btn"
+                    data-action="drawerToggleStop"
+                    data-participant-uuid="{{../uuid}}"
+                    data-phase="{{phase}}"
+                    data-drawer-focus-key="cell:{{../uuid}}:{{phase}}"
+                    data-keyboard-focus="true"
+                    title="{{ariaLabel}}"
+                    aria-label="{{ariaLabel}}">
+                    {{text}}{{#if hasStop}} *{{/if}}
+                  </button>
+                </td>
+              {{/each}}
+            </tr>
+          {{/each}}
+        </tbody>
+      </table>
+    </div>
+  {{/if}}
+
   {{!-- Scrollable participant list (strictly visible participants for non-GM viewers). --}}
   {{#if rows.length}}
     <ul class="ba-drawer-list" aria-labelledby="{{sheetId}}-heading">
       {{#each rows}}
-        <li class="ba-drawer-row{{#if isActive}} is-active{{/if}}{{#if isTargeted}} is-targeted{{/if}}{{#if owesMovement}} is-owed{{/if}}"
+        <li class="ba-drawer-row{{#if isActive}} is-active{{/if}}{{#if isTargeted}} is-targeted{{/if}}{{#if owesMovement}} is-owed{{/if}}{{#if held}} is-held{{/if}}"
           data-drawer-row
           data-participant-uuid="{{uuid}}"
           data-token-uuid="{{tokenUuid}}">
           <span class="ba-drawer-pos">{{position}}.</span>
           <span class="ba-drawer-name">{{name}}</span>
           <span class="ba-drawer-meta">{{metaLabel}}</span>
+          {{#if reflexLabel}}<span class="ba-reflex-chip" title="{{reflexSummary}}">{{reflexLabel}}</span>{{/if}}
+          {{#if gunLabel}}<span class="ba-gun-chip">{{gunLabel}}</span>{{/if}}
           <span class="ba-drawer-status">{{statusLabel}}</span>
+          {{#if choosesOverText}}<span class="ba-drawer-choice-note">{{choosesOverText}}</span>{{/if}}
+          {{#if held}}<span class="ba-drawer-held-note">Holding</span>{{/if}}
+          {{#if waitsForText}}<span class="ba-drawer-wait-note">{{waitsForText}}</span>{{/if}}
           <div class="ba-drawer-row-actions">
+            {{#if canJumpIn}}
+              <button type="button"
+                class="ba-btn ba-btn--compact ba-drawer-action-jump"
+                data-action="drawerJumpIn"
+                data-participant-uuid="{{uuid}}"
+                data-drawer-focus-key="row:{{uuid}}:drawerJumpIn"
+                data-keyboard-focus="true"
+                aria-label="Jump in for {{name}}">
+                Jump in
+              </button>
+            {{/if}}
+            {{#if canHold}}
+              <button type="button"
+                class="ba-btn ba-btn--compact ba-drawer-action-hold"
+                data-action="drawerHoldMovement"
+                data-participant-uuid="{{uuid}}"
+                data-drawer-focus-key="row:{{uuid}}:drawerHoldMovement"
+                data-keyboard-focus="true"
+                aria-label="Hold priority for {{name}}">
+                Hold
+              </button>
+            {{/if}}
             <button type="button"
               class="ba-btn ba-drawer-action-focus"
               data-action="drawerFocus"

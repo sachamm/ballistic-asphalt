@@ -85,6 +85,45 @@
 
 		{{#if hasGlobalStatusNotice}}<p class="ba-global-notice" data-global-status-notice>{{globalStatusNotice}}</p>{{/if}}
 
+		{{#if phaseStrip.visible}}
+			<div class="ba-phase-strip" data-phase-strip>
+				<div class="ba-phase-strip__beats" role="group" aria-label="Turn phase strip">
+					{{#each phaseStrip.beats}}
+						{{#if isAcc}}
+							<span class="ba-phase-beat ba-phase-beat--acc{{#if isCurrent}} is-current{{/if}}{{#if isPast}} is-past{{/if}}" data-phase-beat="acc" title="{{ariaLabel}}">
+								<span class="ba-phase-beat__label">{{label}}</span>
+								<span class="ba-phase-beat__sub">{{subLabel}}</span>
+							</span>
+						{{else}}
+							<button type="button"
+								class="ba-phase-beat{{#if isCurrent}} is-current{{/if}}{{#if isPast}} is-past{{/if}}{{#if isEmpty}} is-empty{{/if}}{{#if hasStop}} is-stop{{/if}}"
+								data-action="barTogglePhaseStop"
+								data-phase="{{beat}}"
+								data-phase-beat="{{beat}}"
+								data-keyboard-focus="true"
+								title="{{ariaLabel}}"
+								{{#unless ../phaseStrip.canPinStop}} disabled{{/unless}}>
+								<span class="ba-phase-beat__label">{{label}}</span>
+								<span class="ba-phase-beat__sub">{{subLabel}}</span>
+							</button>
+						{{/if}}
+					{{/each}}
+				</div>
+				<div class="ba-phase-strip__controls">
+					{{#if phaseStrip.ownReflexLabel}}<span class="ba-reflex-chip" title="{{phaseStrip.ownReflexSummary}}">{{phaseStrip.ownReflexLabel}}</span>{{/if}}
+					{{#if phaseStrip.reflexNotice}}<span class="ba-phase-strip__notice" data-reflex-notice>{{phaseStrip.reflexNotice}}</span>{{/if}}
+					{{#if phaseStrip.canJumpIn}}<button type="button" class="ba-btn ba-btn--compact" data-action="barReclaimMovement" data-keyboard-focus="true">Jump in</button>{{/if}}
+					{{#if phaseStrip.canHold}}<button type="button" class="ba-btn ba-btn--compact" data-action="barHoldMovement" data-keyboard-focus="true">Hold</button>{{/if}}
+					{{#if phaseStrip.canRevealSpeeds}}<button type="button" class="ba-btn ba-btn--compact" data-action="barRevealSpeeds" data-keyboard-focus="true">Reveal speeds</button>{{/if}}
+					{{#if phaseStrip.showGmPlayhead}}
+						<button type="button" class="ba-btn ba-btn--compact" data-action="barTogglePriorityPause" data-keyboard-focus="true" aria-pressed="{{#if phaseStrip.priorityPause}}true{{else}}false{{/if}}">{{phaseStrip.priorityPauseLabel}}</button>
+						{{#if phaseStrip.canSkipEmpty}}<button type="button" class="ba-btn ba-btn--compact" data-action="barSkipEmptyPhases" data-keyboard-focus="true">{{phaseStrip.skipLabel}}</button>{{/if}}
+						<button type="button" class="ba-btn ba-btn--compact" data-action="barNextPhase" data-keyboard-focus="true"{{#unless phaseStrip.canNextPhase}} disabled title="{{phaseStrip.nextPhaseBlocker}}"{{/unless}}>Next phase</button>
+					{{/if}}
+				</div>
+			</div>
+		{{/if}}
+
 		{{#if row2.crewTabs.notice}}<p class="ba-global-notice" role="status" data-crew-notice>{{row2.crewTabs.notice}}</p>{{/if}}
 
 		<div class="ba-tactical-row ba-tactical-row--secondary" data-tactical-row="2">
@@ -182,9 +221,12 @@
 								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="2.5" data-keyboard-focus="true"{{#unless tray.speed.canIncrement}} disabled{{/unless}}>+2.5 mph</button>
 								<button type="button" class="ba-btn ba-btn--compact" data-action="barSpeedStep" data-step="5" data-keyboard-focus="true"{{#unless tray.speed.canIncrement}} disabled{{/unless}}>+5 mph</button>
 								<label class="ba-tray-field"><span>New speed (mph)</span><input type="number" step="2.5" data-field="speed" data-keyboard-focus="true" value="{{tray.speed.entry}}"{{#if tray.speed.error}} aria-invalid="true"{{/if}}{{#unless tray.speed.available}} disabled{{/unless}}>{{#if tray.speed.error}}<span class="ba-tray-warning" data-field-error="speed">{{tray.speed.error}}</span>{{/if}}</label>
+								{{#if tray.speed.canLockSpeed}}<button type="button" class="ba-btn" data-action="barLockSpeed" data-keyboard-focus="true">{{#if tray.speed.isLocked}}Update secret lock{{else}}Lock speed (secret){{/if}}</button>{{/if}}
 								<button type="button" class="ba-btn" data-action="barApplySpeed" data-keyboard-focus="true"{{#unless tray.speed.available}} disabled{{/unless}}>Apply speed</button>
+								{{#if tray.speed.canRevealSpeeds}}<button type="button" class="ba-btn" data-action="barRevealSpeeds" data-keyboard-focus="true">Reveal speeds</button>{{/if}}
 							</div>
 						</div>
+						{{#if tray.speed.accSummary}}<p class="ba-tray-note" data-acc-summary>{{tray.speed.accSummary}}</p>{{/if}}
 						<p class="ba-tray-note">{{tray.speed.limitNote}}</p>
 						{{#if tray.speed.canPushPlant}}
 							<label class="ba-tray-field"><span>Push past forward top speed</span><input type="checkbox" data-field="pushPlant" data-keyboard-focus="true"{{#if tray.speed.pushPlant}} checked{{/if}}{{#unless tray.speed.available}} disabled{{/unless}}></label>

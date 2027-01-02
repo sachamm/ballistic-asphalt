@@ -539,6 +539,12 @@ export function createTacticalBarClass(Base) {
           },
           onTargetParticipant: detail => this._participant(detail, true).catch(report),
           onFocusParticipant: detail => this._participant(detail, false).catch(report),
+          onHoldMovement: ({uuid, event}) => this._drawerDispatch("barHoldMovement", {participantUuid: uuid}, event).catch(report),
+          onJumpIn: ({uuid, event}) => this._drawerDispatch("barReclaimMovement", {participantUuid: uuid}, event).catch(report),
+          onToggleStop: ({uuid, phase, event}) => this._drawerDispatch("barTogglePhaseStop", {participantUuid: uuid, phase: String(phase)}, event).catch(report),
+          onNextPhase: ({event}) => this._drawerDispatch("barNextPhase", {}, event).catch(report),
+          onSkipEmpty: ({event}) => this._drawerDispatch("barSkipEmptyPhases", {}, event).catch(report),
+          onRevealSpeeds: ({event}) => this._drawerDispatch("barRevealSpeeds", {}, event).catch(report),
           onResolveBlocker: () => {
             if (!this.context.isGM) return;
             this._panel("tray", "gm-queue");
@@ -553,6 +559,22 @@ export function createTacticalBarClass(Base) {
       drawer.reparent(mode, {dockPanel: this._panelElement});
       await drawer.render({force: true, focusOnOpen: first || this._drawerFocus});
       if (this._disposed || this._closing || this.drawer !== drawer) await closeDrawerSafely(drawer);
+    }
+
+    async _drawerDispatch(action, dataset, event) {
+      if (this._closing || this._disposed) return;
+      const {input, context} = await this._snapshot();
+      if (this._closing || this._disposed || !context.active) return;
+      return this.dispatch({
+        action,
+        event,
+        target: {dataset, disabled: false},
+        ui: this.ui,
+        app: this,
+        input,
+        context,
+        refresh: () => this.refresh()
+      });
     }
 
     async focusNextMover() {

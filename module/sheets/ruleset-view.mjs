@@ -38,12 +38,11 @@ export function phaseWords(ruleset) {
 /** The shortest grenade delay in seconds: Deluxe may set one for the end of this same turn. */
 export const grenadeDelayMin=ruleset=>isDeluxeRuleset(ruleset)?0:1;
 
-// Both editions roll an attack's damage with the attack and apply it as the phase ends. Deluxe says so in full, since
-// that end comes before the next of its ten phases and not at the end of the turn.
+// Classic resolves attack damage simultaneously at phase end (p. 25); Deluxe 1985 resolves and applies each attack immediately, before or after movement (p. 14).
 const DAMAGE_TIMING=Object.freeze({
   [CLASSIC_RULESET]:Object.freeze({fire:"damage resolves at phase end",feedback:"Any queued attack damage takes effect at phase end."}),
-  [DELUXE_RULESET]:Object.freeze({fire:"damage is rolled at once and applied as this phase ends, before the next phase begins",
-    feedback:"Attack damage is rolled at once and applied as this phase ends, before the next phase begins."})
+  [DELUXE_RULESET]:Object.freeze({fire:"damage is rolled and applied immediately, before or after movement",
+    feedback:"Attack damage is rolled and applied immediately."})
 });
 export function damageTiming(ruleset) {
   const text=DAMAGE_TIMING[resolveRuleset(ruleset)];

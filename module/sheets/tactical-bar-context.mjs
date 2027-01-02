@@ -128,7 +128,7 @@ function selection(map,ui,roster,user) {
 function movementRow(actor,token,map,state,user,actors,services) {
   const hidden=user.isGM?Boolean(token?.document.hidden):!token;
   const name=user.isGM?actor.name:hidden?"":participantLabel(actor,map.snapshot);
-  const row={...identity(actor),name,hidden,tokenUuid:token?.document.uuid,system:actor.system};
+  const row={...identity(actor),name,hidden,isOwner:owns(actor,user),tokenUuid:token?.document.uuid,system:actor.system};
   if(actor.type==="driver") {
     row.footSpeed=services.footSpeed(actor,state);
     row.runningLimit=services.runningLimit(actor,state);
@@ -137,6 +137,7 @@ function movementRow(actor,token,map,state,user,actors,services) {
     row.towed=Boolean(services.towingActorOf(actor));
     row.carried=Boolean(services.carriedByActor(actor));
     row.driver=actor.system.guidance?.senderId?services.guidanceOperator(actor,state):actors.get(controllerId(actor.system));
+    row.crewActors=(actor.system.crew??[]).map(member=>actors.get(member?.actorId)).filter(Boolean);
   }
   return row;
 }
@@ -144,12 +145,13 @@ function movementRow(actor,token,map,state,user,actors,services) {
 // Keep hidden entries only inside the canonical ordering projection. Even visible
 // opponents expose movement fields only, never their equipment, crew or notes.
 function participant(row,full) {
-  const {system,driver,...out}=row;
-  if(full)return {...out,system:plain(system),driver:driver?record(driver):null};
+  const {system,driver,crewActors,...out}=row;
+  if(full)return {...out,system:plain(system),driver:driver?record(driver):null,crewActors:Array.isArray(crewActors)?crewActors.map(record):undefined};
   const {speed,destroyed,turnState={},pedestrian={}}=system;
-  const {phase,spent,heldMove,heli,halfMovePhase}=turnState;
-  out.system=row.type==="driver"?{destroyed,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
-    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase})};
+  const {phase,spent,heldMove,heli,halfMovePhase,speedChangedTurn}=turnState;
+  out.system=row.type==="driver"?{destroyed,lastFired:system.lastFired,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
+    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase,speedChangedTurn})};
+  if(Array.isArray(crewActors)&&crewActors.length)out.crewActors=crewActors.map(person=>({id:person.id,uuid:person.uuid,system:{lastFired:person.system?.lastFired}}));
   return out;
 }
 

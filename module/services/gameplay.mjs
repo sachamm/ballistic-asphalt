@@ -304,7 +304,7 @@ import {addSilencer} from "./silencer.mjs";
 import {addRifleGrenadeAdapter,attachRifleGrenade,removeRifleGrenade,finishRifleGrenadeOperation,fireRifleGrenade,applyNeedleHit,advanceNeedleDrugs,clearEncounterNeedleDrugs} from "./cfh-personal-weapons.mjs";
 import {activeRiotShield,hitFromFront} from "../rules/riot-shield.mjs";
 import {changeBackpack,changeVest,movePersonalStorage} from "./personal-storage.mjs";
-import {breakReflexTies,choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal,movesBefore} from "../rules/movement-order.mjs";
+import {breakReflexTies,canReclaimPriority,choiceRank,choosesBefore,driverReflexes,holdKey,movementHeld,movementOrderRefusal,movesBefore} from "../rules/movement-order.mjs";
 import {waiveMovement} from "../rules/movement-readiness.mjs";
 import {tripodEquipment,changeTripod,reloadTripod,finishTripodReload,fireTripod} from "./personal-tripods.mjs";
 import {activeTripodShield} from "../rules/personal-tripods.mjs";
@@ -1994,6 +1994,116 @@ async function holdMovement(actor,state) {
   if(movementLeft(actor,state)<=0||!otherMovers(actor,state).some(other=>other.remaining>0&&choosesBefore(own,other)))throw new Error("No vehicle at this speed is waiting for this driver's choice.");
   await actor.update({"system.turnState.heldMove":holdKey(actor.system,state)});
   return `${actor.name} lets the others at ${own.speed} mph go first; its driver has the better reflexes. It still moves this phase, whenever it chooses.`;
+}
+// A driver holding priority at equal speed jumps back in before remaining lower-reflex vehicles at the same speed.
+async function reclaimMovement(actor,state) {
+  if(actor.type!=="vehicle")throw new Error("Only a vehicle can jump in on equal-speed movement priority.");
+  const own={speed:movementSpeed(actor),onFoot:false,...orderStanding(actor,state)};
+  if(!own.held)throw new Error("This vehicle is not currently holding its reflex priority.");
+  if(movementLeft(actor,state)<=0||!canReclaimPriority(own,otherMovers(actor,state)))throw new Error("No lower-reflex vehicle at this speed can be pre-empted right now.");
+  await actor.update({"system.turnState.heldMove":null});
+  return `${actor.name} jumps in ahead of the other ${own.speed} mph vehicles (better reflexes).`;
+}
+// Deluxe 1985 p. 8: start-of-turn secret speed selection and simultaneous reveal.
+async function lockSpeed(actor,payload,state,user) {
+  if(!deluxe(state))throw new Error("Secret speed lock is used in Original (Deluxe 1985) encounters.");
+  if(actor.type!=="vehicle")throw new Error("Only a vehicle can lock a turn speed.");
+  if(state.phase!==1||state.movementStarted)throw new Error("Speed choices can only be locked in Phase 1 before movement begins.");
+  const {speed}=prepareSpeedChange(actor,payload,state);
+  const currentTurn=turnKey(state);
+  await mutateEncounter(latest=>{
+    if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1||latest.movementStarted) {
+      throw new Error("The speed-selection window has closed; refresh and try again.");
+    }
+    const existing=latest.accStage?.turn===currentTurn&&latest.accStage.locked&&typeof latest.accStage.locked==="object"?latest.accStage.locked:{};
+    latest.accStage={turn:currentTurn,open:true,locked:{...existing,[actor.uuid]:{speed:speed.speed,pushPlant:Boolean(payload.pushPlant),byUserId:user?.id??""}}};
+  });
+  return `${actor.name} locked in a speed choice for Turn ${state.turn}.`;
+}
+async function revealSpeeds(user,payload) {
+  requireGM(user);
+  const state=encounter();
+  if(!state.active||!deluxe(state))throw new Error("Simultaneous speed reveal is used in Original (Deluxe 1985) encounters.");
+  if(payload.phase&&payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before revealing speeds.");
+  if(state.phase!==1||state.movementStarted)throw new Error("Speeds can only be revealed in Phase 1 before movement begins.");
+  const currentTurn=turnKey(state);
+  const locked=state.accStage?.turn===currentTurn&&state.accStage?.locked&&typeof state.accStage.locked==="object"?clone(state.accStage.locked):{};
+  const entries=Object.entries(locked);
+  const updated=await mutateEncounter(latest=>{
+    if(!latest.active||latest.id!==state.id||latest.turn!==state.turn||latest.phase!==1||latest.movementStarted) {
+      throw new Error("The speed-selection window has closed; refresh and try again.");
+    }
+    latest.accStage={turn:currentTurn,open:false,revealedTurn:currentTurn,locked:{}};
+  });
+  Object.assign(state,updated);
+  if(!entries.length)return `Turn ${state.turn} speed selection closed with no speed changes.`;
+  const reports=[];
+  for(const [uuid,choice] of entries) {
+    const actor=await fromUuid(uuid);
+    if(!actor||actor.type!=="vehicle"||actor.system.destroyed)continue;
+    if(actor.system.turnState?.speedChangedTurn===currentTurn)continue;
+    reports.push(await applyVehicleSpeedChange(actor,{speed:choice.speed,pushPlant:choice.pushPlant},state));
+  }
+  return reports.length?`Simultaneous speed reveal (Turn ${state.turn}): ${reports.join(" ")}`:`Turn ${state.turn} speed selection closed with no speed changes.`;
+}
+async function togglePhaseStop(actor,payload,state,user) {
+  if(!state.active)throw new Error("Phase stops can only be toggled during an active encounter.");
+  if(!actor||!state.participants.includes(actor.uuid))throw new Error("Choose an active encounter participant.");
+  if(!user?.isGM&&!owned(actor,user))throw new Error("You can only toggle phase stops for your own participant.");
+  const phase=finite(payload.stopPhase,"Stop phase",{min:1,max:turnLength(state),integer:true});
+  let pinned=false;
+  await mutateEncounter(latest=>{
+    if(!latest.active||latest.id!==state.id||latest.turn!==state.turn)throw new Error("The turn changed; refresh and try again.");
+    const stops=latest.phaseStops&&typeof latest.phaseStops==="object"?{...latest.phaseStops}:{};
+    const key=String(phase),list=Array.isArray(stops[key])?[...stops[key]]:[];
+    const idx=list.indexOf(actor.uuid);
+    if(idx>=0){list.splice(idx,1);pinned=false;}
+    else {list.push(actor.uuid);pinned=true;}
+    if(list.length)stops[key]=list;else delete stops[key];
+    latest.phaseStops=stops;
+  });
+  return pinned?`${actor.name} pinned a phase stop on Phase ${phase}.`:`${actor.name} cleared its phase stop on Phase ${phase}.`;
+}
+async function togglePriorityPause(user,payload) {
+  requireGM(user);
+  const state=encounter();
+  if(!state.active)throw new Error("Priority pause can only be toggled during an active encounter.");
+  if(payload.phase&&payload.phase!==phaseKey(state))throw new Error("The phase has changed; refresh before toggling priority pause.");
+  let nextValue=false;
+  await mutateEncounter(latest=>{
+    if(!latest.active||latest.id!==state.id)throw new Error("The encounter changed; refresh and try again.");
+    nextValue=typeof payload.enabled==="boolean"?payload.enabled:!Boolean(latest.priorityPause);
+    latest.priorityPause=nextValue;
+  });
+  return nextValue?"GM enabled Priority Pause (confirm higher-reflex choices before moving).":"GM switched to Auto-Flow.";
+}
+async function skipEmptyPhases(user,payload) {
+  requireGM(user);
+  let state=encounter();
+  if(!state.active||(payload.phase&&payload.phase!==phaseKey(state)))throw new Error("The phase has changed; refresh before advancing.");
+  const reports=[];
+  const limit=turnLength(state);
+  let steps=0;
+  while(steps<limit) {
+    state=encounter();
+    if(!state.active)break;
+    const beforePhase=state.phase,beforeTurn=state.turn;
+    const report=await advancePhase(user,{phase:phaseKey(state)});
+    if(report)reports.push(report);
+    steps++;
+    const after=encounter();
+    if(!after.active||after.turn!==beforeTurn||lastPhase(after))break;
+    if(after.pendingSweeps?.length||after.pending?.length||after.grenades?.length||after.missiles?.length)break;
+    if(Array.isArray(after.phaseStops?.[String(after.phase)])&&after.phaseStops[String(after.phase)].length)break;
+    if(after.explosives?.some(e=>e&&e.trigger==="timer"&&e.detonatesAt===phaseStamp(after)))break;
+    const participants=(await Promise.all(after.participants.map(uuid=>fromUuid(uuid)))).filter(Boolean);
+    const hasMover=participants.some(actor=>actor&&!actor.system.destroyed&&movementLeft(actor,after)>0);
+    if(hasMover)break;
+    if(after.phase<=beforePhase)break;
+  }
+  const finalState=encounter();
+  const prefix=steps>1?`Fast-forwarded ${steps} phases to Turn ${finalState.turn}, Phase ${finalState.phase}. `:"";
+  return `${prefix}${reports.join(" ")}`.trim();
 }
 function verifyMoveParticipants(actor,readSet,user=readSet.user??null) {
   const current=encounter();
@@ -4377,7 +4487,9 @@ async function advancePhase(user,payload) {
     }
   }
   const previousTurn=state.turn;
-  Object.assign(state,nextPhase(state,edition(state)),{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{}});
+  const nextClock=nextPhase(state,edition(state));
+  const newTurn=nextClock.turn!==previousTurn;
+  Object.assign(state,nextClock,{movementStarted:false,cycleBladePasses:[],explosionReminders:{},explosionPending:{},...(newTurn?{phaseStops:{},accStage:deluxe(state)?{turn:`${state.id}:${nextClock.turn}`,open:true,locked:{}}:null}:{})});
   for(const craft of closingActors) {
     if(craft.type!=="vehicle"||!(craft.system.amphibious?.pending||craft.system.amphibious?.water))continue;
     try {
@@ -4633,6 +4745,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   if(action==="restorePractice"){requireGM(user);return restorePractice(payload,encounter());}
   if(action==="createOwnedDriverAsset")return createOwnedDriverAsset(payload,user);
   if(action==="next") return runPhaseLocked(()=>advancePhase(user,payload));
+  if(action==="skipEmptyPhases") return runPhaseLocked(()=>skipEmptyPhases(user,payload));
+  if(action==="revealSpeeds") return revealSpeeds(user,payload);
+  if(action==="togglePriorityPause") return togglePriorityPause(user,payload);
   if(action==="confirmPhaseEnd"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Confirm a phase end during an encounter.");return confirmPhaseEnd(state);}
   if(action==="discardPhaseDebris"){requireGM(user);const state=encounter();if(!state.active)throw new Error("Discard a debris record during an encounter.");return discardPhaseDebris(state);}
   if(action==="end") {requireGM(user);const state=encounter();const recovery=outstandingRecovery(state),outstanding=recovery.find(entry=>entry.blocks!==false);if(outstanding)throw new Error(outstanding.reason);if(fightToReport(state))noteCrewDie((await roll("1d6")).total);await saveEncounter({...state,active:false,detachedSidecars:[],cycleBladePasses:[],boundaryCollisions:{}});const endedActors=[...game.actors,...(await Promise.all((state.participants??[]).map(uuid=>fromUuid(uuid).catch(()=>null)))).filter(Boolean)];await clearEncounterEscapeState(endedActors,{...state,active:false});await clearEncounterNeedleDrugs(endedActors,{...state,active:false});clearPreview();await removeSidecars(state);const markers=await clearLightMarkers(state);const report=state.active&&fightReports().some(entry=>entry.id===state.id);if(report)Hooks.callAll?.(`${ID}.fightEnded`,state.id);if(state.id)await exhaustRockets(endedActors,state);return ["Encounter ended.",...(report?["The GM can now check and record what the fight earned."]:[]),...recovery.map(entry=>entry.reason),...(markers?[markers]:[])].join(" ");}
@@ -5085,7 +5200,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
   }
   // Every earlier dispatcher branch returns. Unknown requests must not reach
   // the shared handling refresh used by the remaining encounter actions.
-  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","switchPlant","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
+  if(!["collision","obstacleCollision","ditchFall","rubbleCollision","evenOut","detonateMines","crash","move","attack","shootCeiling","speed","lockSpeed","hazard","jumpTakeoff","jumpLanding","fallStart","fallImpact","automatic","skipMovement","holdMovement","reclaimMovement","togglePhaseStop","continueSpecial","moveWeaponCover","deployGuardPair","deployTurret","deployStation","deployPanels","moveCargoDoor","sunroof","moveConvertible","switchPlant","fireEjectionSeat","takeControl","switchDriver","recoverSpin","openBoostBottle","switchStealth","detonateBomb","fireRockets","switchOverdrive","ejectAmmunition","ejectPods","orderComputerGunner","computerGunnerFire","switchJammer","setAtadRange","triggerCapacitors","pitStop"].includes(action))throw new Error(typeof action==="string"?`Unknown action: ${action}`:"Unknown action.");
   requireEncounter(actor,state);
   if(payload.phase!==phaseKey(state)) throw new Error("This action belongs to an earlier phase; refresh and try again.");
   // Collision eligibility (including the printed mass domain) must precede
@@ -5115,6 +5230,9 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     return fireEjectionSeat(actor,payload,state,person,{turnKey,heading,altitude});
   }
   if(action==="holdMovement") return holdMovement(actor,state);
+  if(action==="reclaimMovement") return reclaimMovement(actor,state);
+  if(action==="lockSpeed") return lockSpeed(actor,payload,state,user);
+  if(action==="togglePhaseStop") return togglePhaseStop(actor,payload,state,user);
   if(action==="takeControl") return takeControl(actor,payload,state,user);
   if(action==="switchDriver") return switchDriver(actor,payload,state);
   if(action==="detonateMines") return detonateMines(actor,payload,state,user);
@@ -5225,44 +5343,7 @@ async function resolveCommand({version,action,actorUuid,payload={}},user) {
     if(action==="deployPanels")return deployPanels(actor,payload,state,person,{rejectionText});
     return action==="deployGuardPair"?deployGuardPair(actor,payload,state,person):deployTurret(actor,payload,state,person);
   }
-  if(action==="speed") {
-    const {local,speed,limits,strain,climbDeductions}=prepareSpeedChange(actor,payload,state);
-    const turbo=limits?turboUpdate(limits,{speed:actor.system.speed,target:speed.speed},state):{},boosted=limits?.notes.length&&Math.abs(speed.speed)-Math.abs(actor.system.speed)>actor.system.acceleration?" ("+limits.notes.join(", ")+")":"";
-    let summary="";
-    // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
-    const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
-    const changed={...strain.update,"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*turnLength(state)+state.phase-1:null,"system.turnState.stoppedTurn":false,...(climbDeductions?{"system.turnState.heli.climbDeductions":climbDeductions}:{}),...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
-    const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
-    // The new speed is saved in the same write as the control check and any crash: the crash can start at once, at the new speed.
-    const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
-    const towingTrailer=coupledTrailerActor(actor);
-    const braking={braking:true,brakingSpeed:speed.speed,now:true,also};
-    const decel=Math.max(0,Math.abs(before)-Math.abs(speed.speed));
-    const heliFlying=isAirCapable(actor.system.design)&&(isHelicopterBody(actor.system.design.body)||Boolean(actor.system.turnState?.heli?.airborne));
-    const overbraked=towingTrailer&&!deluxe(state)?towingBrakingConsequence(decel):{overbraked:false};
-    if(heliFlying) {
-      const decelCheck=helicopterDecelerateCheck(decel);
-      if(decelCheck.crashRollRequired) {
-        const pilot=vehicleDriver(actor,state),pilotSkill=pilot?Math.max(0,characterSkill(pilot.system,"helicopterPilot",edition(state))):0;
-        summary=`helicopter deceleration over 10 mph (Crash Table 4); ${await heliForcedCrash(actor,{...edition(state),speed:Math.abs(speed.speed),difficulty:3,skill:pilotSkill,extraPatch:changed,roll,designFor,faultedPerformance})}`;
-      } else await actor.update(changed);
-    } else if(speed.directCrash) {
-      summary=await applyControl(actor,0,speed.crashTable,state,headingOfTravel(actor,local.heading),{...braking,lost:true,crashTable:speed.crashTable});
-    } else if(overbraked.overbraked) {
-      summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}towing braking over 30 mph (Crash Table 3); ${await applyControl(actor,Math.max(1,speed.difficulty+blind+substitute),3,state,headingOfTravel(actor,local.heading),{...braking,lost:true,crashTable:3})}`;
-    } else if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{...braking,...(towingTrailer?{crashTable:3}:isTruckBody(actor.system.design.body)?{crashTable:TRUCK_BRAKING_CRASH_TABLE}:{})})}`;
-    else await actor.update(changed);
-    if(towingTrailer)await towingTrailer.update({"system.speed":speed.speed});
-    await refreshHandlingEquipment(actor);
-    const rigWear=overbraked.overbraked?overbraked.tireDamage:speed.directCrash&&towingTrailer?speed.tireDamage:null;
-    const wear=heliFlying||isWaterBody(sailingBody(actor.system))?[]:rigWear
-      ?[...await damageTires(actor,rigWear,{now:true}),...await damageTires(towingTrailer,rigWear,{now:true})]
-      :speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl")?await damageTires(actor,speed.tireDamage,{now:true}):[];
-    // A crash caused by the speed change starts in this phase (p. 8); a vehicle that no longer moves in it waits for one where it does.
-    const crash=actor.system.turnState.crash,due=crash&&JSON.stringify(crash)!==crashBefore&&crash.notBefore===phaseStamp(state);
-    const timing=!due?"":movementLeft(actor,state)>0?` The ${crash.kind} takes effect in this phase: resolve it as this vehicle's movement.`:` This vehicle does not move again this phase, so the ${crash.kind} takes effect the next time it moves.`;
-    return `${actor.name}: speed ${speed.speed} mph${boosted}.${strain.push?" Plant strain is checked each turn above the rating. Slow down to avoid the roll.":""} ${summary}${wear.length?`${summary?"; ":""}${wear.join("; ")}`:""}${timing?`.${timing}`:""}`;
-  }
+  if(action==="speed") return applyVehicleSpeedChange(actor,payload,state);
   if(action==="hazard") {
     const {difficulty,smallTree}=hazardRequest(payload);
     // Read the blade after the handling refresh: a working front brush blade
@@ -6302,7 +6383,7 @@ function aimShot(actor,payload,state,user,{automatic=false,sharedCrew=false,feed
   const mountedLowTech=mountedOnLowTechMount(actor.items.contents,weapon.id);
   if(weapon.system.personal&&!mountedLowTech)throw new Error("Fire hand weapons from their character's personal loadout.");
   if(weapon.system.location==="cargo")throw new Error("Install this weapon before firing it.");
-  if(!shared?.settled){assertMovementSettled(state);if(shared)shared.settled=true;}
+  if(!shared?.settled){if(deluxe(state))assertDeluxeFiringWindow(state);else assertMovementSettled(state);if(shared)shared.settled=true;}
   const gunner=automatic?null:shared?.gunner??crewActor(actor,payload.person,"driver"),local=localState(actor,state);
   // The round this shot fires decides its numbers (mixed loads, Compendium 1990 p. 84). The firer's choice of
   // round is for the one weapon it names (`roundFor`); every other shot takes its magazine's top round. A
@@ -7430,6 +7511,10 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     }
     // Only after the attack has landed. A reply cannot start a return-fire chain.
     if(contacts.length)await answerIncomingFire(actor,contacts,state,reports,contact);
+    // Deluxe 1985 p. 14: direct attacks resolve and apply damage immediately and sequentially.
+    if(deluxe(state)&&!scheduledAuto&&state.pending.length&&encounterHolds(state)) {
+      await settleImmediateHits(state,reports);
+    }
     return reports;
   }catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
@@ -8170,6 +8255,79 @@ async function assertMovementComplete(state) {
 }
 function assertMovementSettled(state) {
   for(const uuid of state.participants)movementDone(foundry.utils.fromUuidSync(uuid),state);
+}
+// Deluxe 1985 p. 14: attacks may be declared before or after movement in any phase,
+// but a vehicle currently mid-move finishes its phase movement first.
+function assertDeluxeFiringWindow(state) {
+  for(const uuid of state.participants) {
+    const actor=foundry.utils.fromUuidSync(uuid);
+    if(!actor||actor.system.destroyed||pedestrianMovedOn(actor,state))continue;
+    const spent=actor.type==="driver"?Number(actor.system.pedestrian?.spent??0):Number(localState(actor,state).spent??0);
+    if(spent>0&&movementLeft(actor,state)>0) {
+      throw new Error(`${actor.name} is mid-move; finish its movement for this phase before firing.`);
+    }
+  }
+}
+async function applyVehicleSpeedChange(actor,payload,state) {
+  const {local,speed,limits,strain,climbDeductions}=prepareSpeedChange(actor,payload,state);
+  const turbo=limits?turboUpdate(limits,{speed:actor.system.speed,target:speed.speed},state):{},boosted=limits?.notes.length&&Math.abs(speed.speed)-Math.abs(actor.system.speed)>actor.system.acceleration?" ("+limits.notes.join(", ")+")":"";
+  let summary="";
+  // Classic p. 59: a blinded driver's deceleration maneuver is at +D3.
+  const blind=blindedManeuverDifficulty({blinded:driverBlind(actor,state),maneuver:speed.difficulty>0}),substitute=substituteDifficulty(actor.system,speed.difficulty>0);
+  const changed={...strain.update,"system.speed":speed.speed,"system.turnState.speedChangedTurn":turnKey(state),"system.turnState.lastDirection":Math.sign(speed.speed)||local.lastDirection||1,"system.turnState.stopStamp":speed.speed===0?state.turn*turnLength(state)+state.phase-1:null,"system.turnState.stoppedTurn":false,...(climbDeductions?{"system.turnState.heli.climbDeductions":climbDeductions}:{}),...turbo,...(substituteOf(actor.system)?{"system.turnState.controlsUsed":replace(controlsUsedMark(actor.system,state))}:{})};
+  const before=actor.system.speed,crashBefore=JSON.stringify(actor.system.turnState.crash??null);
+  // The new speed is saved in the same write as the control check and any crash.
+  // Deluxe 1985 p. 9 rolls rapid deceleration control checks at the pre-deceleration speed.
+  const also=()=>{if(phaseKey(encounter())!==phaseKey(state))throw new Error("This action belongs to an earlier phase; refresh and try again.");if(actor.system.speed!==before)throw new Error("The vehicle's speed changed while it was braking; try again.");prepareSpeedChange(actor,payload,state);return changed;};
+  const towingTrailer=coupledTrailerActor(actor);
+  const braking={braking:true,brakingSpeed:deluxe(state)?before:speed.speed,now:true,also};
+  const decel=Math.max(0,Math.abs(before)-Math.abs(speed.speed));
+  const heliFlying=isAirCapable(actor.system.design)&&(isHelicopterBody(actor.system.design.body)||Boolean(actor.system.turnState?.heli?.airborne));
+  const overbraked=towingTrailer&&!deluxe(state)?towingBrakingConsequence(decel):{overbraked:false};
+  if(heliFlying) {
+    const decelCheck=helicopterDecelerateCheck(decel);
+    if(decelCheck.crashRollRequired) {
+      const pilot=vehicleDriver(actor,state),pilotSkill=pilot?Math.max(0,characterSkill(pilot.system,"helicopterPilot",edition(state))):0;
+      summary=`helicopter deceleration over 10 mph (Crash Table 4); ${await heliForcedCrash(actor,{...edition(state),speed:Math.abs(speed.speed),difficulty:3,skill:pilotSkill,extraPatch:changed,roll,designFor,faultedPerformance})}`;
+    } else await actor.update(changed);
+  } else if(speed.directCrash) {
+    summary=await applyControl(actor,0,speed.crashTable,state,headingOfTravel(actor,local.heading),{...braking,lost:true,crashTable:speed.crashTable});
+  } else if(overbraked.overbraked) {
+    summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}towing braking over 30 mph (Crash Table 3); ${await applyControl(actor,Math.max(1,speed.difficulty+blind+substitute),3,state,headingOfTravel(actor,local.heading),{...braking,lost:true,crashTable:3})}`;
+  } else if(speed.difficulty)summary=`${blind?`blinded driver, D${speed.difficulty}+${blind}; `:""}${substitute?`substitute driver, +D${substitute}; `:""}${await applyControl(actor,speed.difficulty+blind+substitute,1,state,headingOfTravel(actor,local.heading),{...braking,...(towingTrailer?{crashTable:3}:isTruckBody(actor.system.design.body)?{crashTable:TRUCK_BRAKING_CRASH_TABLE}:{})})}`;
+  else await actor.update(changed);
+  if(towingTrailer)await towingTrailer.update({"system.speed":speed.speed});
+  await refreshHandlingEquipment(actor);
+  const rigWear=overbraked.overbraked?overbraked.tireDamage:speed.directCrash&&towingTrailer?speed.tireDamage:null;
+  const wear=heliFlying||isWaterBody(sailingBody(actor.system))?[]:rigWear
+    ?[...await damageTires(actor,rigWear,{now:true}),...await damageTires(towingTrailer,rigWear,{now:true})]
+    :speed.tireDamage!=="0"&&!installedWorking(actor.items.contents,"brakeControl")?await damageTires(actor,speed.tireDamage,{now:true}):[];
+  // A crash caused by the speed change starts in this phase (p. 8); a vehicle that no longer moves in it waits for one where it does.
+  const crash=actor.system.turnState.crash,due=crash&&JSON.stringify(crash)!==crashBefore&&crash.notBefore===phaseStamp(state);
+  const timing=!due?"":movementLeft(actor,state)>0?` The ${crash.kind} takes effect in this phase: resolve it as this vehicle's movement.`:` This vehicle does not move again this phase, so the ${crash.kind} takes effect the next time it moves.`;
+  return `${actor.name}: speed ${speed.speed} mph${boosted}.${strain.push?" Plant strain is checked each turn above the rating. Slow down to avoid the roll.":""} ${summary}${wear.length?`${summary?"; ":""}${wear.join("; ")}`:""}${timing?`.${timing}`:""}`;
+}
+async function settleImmediateHits(state,summaries) {
+  if(!state.pending.length)return;
+  let made;
+  try{made=await ensureHitStore();}
+  catch(error){let key=null;try{key=pendingHitKey(state);}catch{}if(key)await stopNote(key,"The hit store",error);throw error;}
+  if(made){const latest=encounter();if(!latest.active||latest.id!==state.id||phaseKey(latest)!==phaseKey(state))return;Object.assign(state,latest);}
+  let watched=watchLosses(state),settled=false;
+  summaries.push(...await injuredDrivers(state,true));
+  const respond=async()=>{
+    if(!watched.length)return;
+    await answerLosses(watched,state,summaries);
+    watched=watchLosses(state);
+  };
+  if(!state.hitStarted)await respond();
+  while(state.pending.length) {
+    await resolveQueueHead(state,summaries);settled=true;
+    summaries.push(...await injuredDrivers(state,true));
+    await respond();
+  }
+  await lostCycleDrivers(state,summaries);
+  if(settled)await clearHitRecords().catch(()=>{});
 }
 function movementDone(actor,state) {
   if(!actor||actor.system.destroyed)return;

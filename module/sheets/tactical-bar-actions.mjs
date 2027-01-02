@@ -171,6 +171,9 @@ async function encounterCommand({action,input,context,target,deps}) {
       check(!input.state?.active&&context.launcher.canStart,context.launcher.startDisabledReason);
       return ["start",{}];
     case "barNextPhase": check(q.canAdvance,q.advanceBlocker);return ["next",{}];
+    case "barSkipEmptyPhases": check(q.canAdvance,q.advanceBlocker);return ["skipEmptyPhases",{}];
+    case "barRevealSpeeds": check(context.phaseStrip?.accBeatOpen,"Speeds can only be revealed in Phase 1 before movement begins.");return ["revealSpeeds",{}];
+    case "barTogglePriorityPause": check(input.state?.active);return ["togglePriorityPause",{}];
     case "barEndEncounter": check(q.canEnd,q.endBlocker);return ["end",{}];
     case "barConfirmPhaseEnd":
       check(q.showConfirmPhaseEnd);
@@ -194,7 +197,7 @@ async function encounterCommand({action,input,context,target,deps}) {
       return ["acknowledgeReconciliation",{id:data.reconcileId}];
   }
 }
-const encounterButtons=["barStartEncounter","barNextPhase","barEndEncounter","barConfirmPhaseEnd","barDiscardPhaseDebris","barDiscardPendingHit","barAcknowledgeReconcile"];
+const encounterButtons=["barStartEncounter","barNextPhase","barSkipEmptyPhases","barRevealSpeeds","barTogglePriorityPause","barEndEncounter","barConfirmPhaseEnd","barDiscardPhaseDebris","barDiscardPendingHit","barAcknowledgeReconcile"];
 
 function editField({target,ui,input,context},field) {
   const {dataset:data,value,validity}=target;
@@ -415,6 +418,25 @@ async function participantCommand(args) {
     return make("speed",{speed:number("speed",ui.speedDraft?.targetSpeed??speed.targetSpeed),
       ...(ui.speedDraft?.pushPlant&&speed.canPushPlant?{pushPlant:true}:{})});
   }
+  if(action==="barLockSpeed") {
+    check(vehicle&&speed.canLockSpeed,speed.disabledReason);
+    return make("lockSpeed",{speed:number("speed",ui.speedDraft?.targetSpeed??speed.targetSpeed),
+      ...(ui.speedDraft?.pushPlant&&speed.canPushPlant?{pushPlant:true}:{})});
+  }
+  if(action==="barTogglePhaseStop") {
+    const stopPhase=number("phase",data.phase,{min:1,integer:true});
+    const targetActorUuid=data.participantUuid||actor.uuid;
+    check(targetActorUuid&&state.participants?.includes(targetActorUuid));
+    return make("togglePhaseStop",{stopPhase},targetActorUuid);
+  }
+  if(action==="barReclaimMovement") {
+    const targetActorUuid=data.participantUuid||actor.uuid;
+    check(targetActorUuid);
+    return make("reclaimMovement",{},targetActorUuid);
+  }
+  if(action==="barHoldMovement"&&data.participantUuid) {
+    return make("holdMovement",{},data.participantUuid);
+  }
   check(visible(actingToken,user)&&(!actingToken.actorUuid||actingToken.actorUuid===actor.uuid)&&
     (user.isGM||actingToken.isOwner!==false)&&(!state.scene||state.scene===input.scene?.id),missing);
   switch(action) {
@@ -438,7 +460,8 @@ async function participantCommand(args) {
     }
     case "barFireWeapon": {
       const weapon=fire.weapons.find(w=>w.id===data.weaponId);
-      check(weapon?.available&&fire.available&&fire.movementComplete,weapon?.disabledReason);
+      const fireTimingOpen=isDeluxeRuleset(state.rules?.ruleset||CLASSIC_RULESET)||fire.movementComplete;
+      check(weapon?.available&&fire.available&&fireTimingOpen,weapon?.disabledReason);
       const command=vehicle?"attack":"personalAttack";
       applyScope(ui,input,context,command,weapon.id);
       return make(command,firePayload(args,weapon));

@@ -22,6 +22,7 @@ import {driverSwitch} from "../../rules/second-driver.mjs";
 import {controlsAvailable} from "../../rules/personal-effects.mjs";
 import {operationBlocksDriving} from "../../rules/grenade-readiness.mjs";
 import {validateEncounterRules,validateRulesContext} from "../../rules/profiles.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset} from "../../rules/ruleset.mjs";
 
 const EPS=1e-8;
 export const HIDDEN_MOVER_NOTICE=SHARED_HIDDEN_MOVER_NOTICE;
@@ -46,6 +47,7 @@ export const ENCOUNTER_ACTION_CATALOG=Object.freeze({
   move:act("move","any",false,"Move vehicle"),
   evenOut:act("evenOut","any",false,"Even out"),
   holdMovement:act("holdMovement","any",false,"Let others go first"),
+  reclaimMovement:act("reclaimMovement","any",false,"Jump in now"),
   continueSpecial:act("continueSpecial","any",false,"Continue special maneuver"),
   crash:act("crash","any",false,"Resolve crash movement"),
   recoverSpin:act("recoverSpin","any",false,"Recover from spinout"),
@@ -173,8 +175,9 @@ export function brakeLadderFor(vehicle={},items=[],state=null) {
   }
   if(isHoverBody(body))return {family:"hovercraft",vectorDecel:true,note:"Supports hovercraft vector / reverse thrust deceleration and emergency skirt braking."};
   const heavyBrakes=items.some(i=>(i.system??i).kind==="heavyBrakes"&&(i.system??i).location!=="cargo"&&((i.system??i).durability?.value??1)>0),shift=heavyBrakes?5:0,rows=[];
-  for(let decel=5;decel<=45+shift;decel+=5)try{rows.push({decel,...braking(decel,shift)});}catch{break;}
-  return {family:"ground",heavyBrakes,shift,rows};
+  const ruleset=state?.rules?.ruleset??CLASSIC_RULESET;
+  for(let decel=5;decel<=45+shift;decel+=5)try{rows.push({decel,...braking(decel,shift,{ruleset})});}catch{break;}
+  return {family:"ground",heavyBrakes,shift,rows,ruleset};
 }
 
 function rulesSupported(state,actor,items) {
@@ -248,17 +251,35 @@ export function encounterActionDescriptors({
   const actingPerson=isVehicle?null:actor;
   const firedThisTurn=Boolean(actingPerson&&actingPerson.system?.lastFired===turnKey);
   const remoteLinked=isVehicle&&Boolean(system.guidance?.senderId);
+  const deluxe=isDeluxeRuleset(state?.rules?.ruleset??CLASSIC_RULESET);
+  const midMoveActor=deluxe
+    ?effectiveParticipants.find(p=>p&&!p.system?.destroyed&&(() => {
+      const m=projectParticipantMovement(p,state);
+      return m.spent>EPS&&m.remaining>EPS;
+    })())??null
+    :null;
+  const deluxeFireActions=new Set(["attack","areaSweep","fireGrenadeLauncher","throwGrenade","personalAttack","meleeAttack"]);
 
   const checkGate=(def,extraBlocker=null)=>{
     if(!supported.ok)return {available:false,reason:supported.reason,remedy:"",status:"unsupported"};
     if(pendingRequest&&["pending","running","submitting"].includes(pendingRequest.status)) {
       return {available:false,reason:"Another action is currently resolving for this target.",remedy:"",status:pendingRequest.status};
     }
+    if(deluxe&&def.action==="speed"&&extraBlocker) {
+      return {available:false,reason:extraBlocker.reason,remedy:extraBlocker.remedy??"",status:"blocked"};
+    }
     if(def.timing==="before-movement"&&movementStarted) {
       return {available:false,reason:"This action must be taken before movement starts in this phase.",remedy:"",status:"blocked"};
     }
-    if(def.timing==="after-movement"&&!movementComplete) {
-      return {available:false,reason:"Complete all movement for this phase before taking this action.",remedy:"",status:"blocked"};
+    if(def.timing==="after-movement") {
+      if(deluxe&&deluxeFireActions.has(def.action)) {
+        if(midMoveActor) {
+          const label=!gm&&midMoveActor.hidden?HIDDEN_MOVER_NOTICE:`${midMoveActor.name} is mid-move; finish its movement for this phase before firing.`;
+          return {available:false,reason:label,remedy:"",status:"blocked"};
+        }
+      } else if(!movementComplete) {
+        return {available:false,reason:"Complete all movement for this phase before taking this action.",remedy:"",status:"blocked"};
+      }
     }
     if(def.spendsFiringAction&&firedThisTurn) {
       return {available:false,reason:"This crew member has already used this turn's firing action.",remedy:"",status:"blocked"};
@@ -343,6 +364,13 @@ export function encounterActionDescriptors({
     actions.push(makeDescriptor({
       id:"holdMovement",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.holdMovement,...holdGate,
       payload:{phase:phaseKey,holdKey:holdKey(system,state)}
+    }));
+
+    const reclaimAllowed=Boolean(obligations?.mayReclaim?.(actor.uuid));
+    const reclaimGate=checkGate(ENCOUNTER_ACTION_CATALOG.reclaimMovement,reclaimAllowed?null:{reason:"This vehicle is not holding priority ahead of a lower-reflex equal-speed mover."});
+    actions.push(makeDescriptor({
+      id:"reclaimMovement",slot:slot++,def:ENCOUNTER_ACTION_CATALOG.reclaimMovement,...reclaimGate,
+      payload:{phase:phaseKey}
     }));
 
     const hazardGate=checkGate(ENCOUNTER_ACTION_CATALOG.hazard,hazardBlock);
