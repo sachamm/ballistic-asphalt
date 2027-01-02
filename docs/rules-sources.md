@@ -16887,10 +16887,25 @@ instruction to take our recommendation on edge cases.
 the higher the better. Luck adds to that roll and to nothing else. The sheet's "Roll with no skill" button reports the
 dice, Luck, the modifier and the total. The page gives no number to beat, so no success or failure is stated.
 
-- *Ours, and open:* base-level Luck adds nothing, +1 adds 1, and so on, because p. 38 says a base-level skill gives
-  neither a penalty nor a bonus. Page 41 says each level of Luck adds one, which could also be read as +1 at base
-  level. Untrained Luck takes nothing off, since anyone may make this roll.
-- *Ours:* the usual -2 while wounded to 2 DP applies.
+- On 2027-01-01 Sacha chose the Luck-specific rule in Classic (2014) and Compendium p. 41 over the general
+  treatment of base skills on Classic p. 38. Untrained Luck adds +0, base Luck adds +1, Luck +1 adds +2,
+  and each further level adds one more. A character wounded to 2 DP also takes −2.
+
+**Sacha’s sign-off for #33, #34 and #37 (2027-01-01 and 2027-01-02).** Sacha confirmed these readings
+of Classic as written, alongside the Luck decision above.
+
+- Q166 (p. 52) sets resale at (list price − repair cost) / 2, with no 10% retrofit fee.
+- Same-phase finishers tie by default (p. 5). The GM can enable the tie-break.
+- Easy weapon-link replacement costs the full $50 or $500, without a one-third repair discount or a 10%
+  retrofit fee (pp. 33, 41, 52). Service-log working hours enforce the three-mechanic limit per item (p. 41).
+
+Sacha kept three existing conventions on 2027-01-02. At exactly 90° the pursuit takes the straighter road
+(4.1). Pursuit debris scatter aims 9 inches ahead by default, adjustable from 6 to 30 inches, with 6 inches
+of clearance and up to 25 attempts per marker (4.2). Vertical misses use the building Region’s openings
+throughout its height unless separate stacked Regions represent distinct floors (4.3).
+
+Under option A (4.4), close #33, #34 and #37 after merge. Human tabletop playtesting stays on #41 and #454.
+The six unbuilt items remain documented exclusions or GM decisions.
 
 **Races over a set course (p. 5).** The first to complete the course wins, whatever condition its vehicle is in.
 

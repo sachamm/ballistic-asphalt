@@ -124,13 +124,11 @@ export function skillCheck({dice,level=-1,modifier=0}) {
   return {dice,total,success:dice!==2&&total>=7};
 }
 
-// Classic pp. 38 and 41, in our words: when no skill covers what a character tries, the player rolls two dice and the
-// higher the total the better; Luck adds its level. There is no number to beat, so the total is only reported and the
-// GM judges it. Untrained and base-level Luck add nothing, as a base-level skill gives no bonus (p. 38; our reading, in
-// docs/rules-sources.md). It is not for a job another skill covers.
+// If no skill applies, the GM interprets the 2d6 total. Classic and Compendium p. 41 count
+// base Luck as the first trained level (+1). An untrained character can roll without a bonus.
 export function catchAllRoll({dice,luck=-1,modifier=0}) {
   finite(dice,"Two-die roll",{min:2,max:12,integer:true});finite(luck,"Luck level",{min:-1,integer:true});finite(modifier,"Roll modifier");
-  const bonus=Math.max(0,luck);
+  const bonus=luck>=0?luck+1:0;
   return {dice,bonus,total:dice+bonus+modifier};
 }
 
