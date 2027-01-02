@@ -3,6 +3,8 @@
 import {SheetLifecycleMixin,announceLiveText} from "./sheet-lifecycle.mjs";
 import {HIDDEN_MOVER_NOTICE,projectParticipantMovement,projectPhaseObligations} from "./view-models/encounter-actions.mjs";
 import {movesBefore} from "../rules/movement-order.mjs";
+import {buildPhaseChart} from "../rules/phase-chart.mjs";
+import {CLASSIC_RULESET,isDeluxeRuleset,phasesPerTurn} from "../rules/ruleset.mjs";
 
 const EPS=1e-8;
 export const DRAWER_APP_ID="ba-participant-drawer";
@@ -153,6 +155,7 @@ export function buildParticipantDrawerContext({
   heading=null,
   regionLabel=null,
   phaseEndWaiting=false,
+  canAdvance=true,
   blockerExpanded=false
 }={}) {
   const gm=Boolean(viewerIsGM);
@@ -292,6 +295,7 @@ export function buildParticipantDrawerContext({
       waitsFor,
       waitsForHidden,
       metaLabel:formatSpeed(speed,onFoot),
+      gunLabel:actor.publicGunReady==null?"":actor.publicGunReady?"Gun ready":"Fired",
       statusLabel,
       _moverRank:mover?visibleMovers.indexOf(mover):Number.MAX_SAFE_INTEGER,
       _index:index
@@ -339,7 +343,32 @@ export function buildParticipantDrawerContext({
   );
 
   // Assign contiguous 1-based positions strictly over visible rows so hidden participants leave zero gaps.
-  const rows=visibleEntries.map(({_moverRank,_index,...entry},idx)=>({...entry,position:idx+1}));
+  const effectiveRuleset=state?.rules?.ruleset??CLASSIC_RULESET;
+  const chart=active
+    ?buildPhaseChart({state,participants:projectParticipants(),obligations:projected,viewerIsGM:gm,viewerActorUuids:activeActorUuid?new Set([activeActorUuid]):new Set(),ruleset:effectiveRuleset})
+    :null;
+  const chartRowByUuid=new Map((chart?.rows??[]).map(entry=>[entry.uuid,entry]));
+  const rows=visibleEntries.map(({_moverRank,_index,...entry},idx)=>{
+    const chartRow=chartRowByUuid.get(entry.uuid)??null;
+    const waitsForText=entry.waitsFor.length?`After ${entry.waitsFor.join(", ")}`:"";
+    const choosesOverText=chartRow?.choosesOver?.length?`Chooses before ${chartRow.choosesOver.join(", ")}`:"";
+    return {
+      ...entry,
+      position:idx+1,
+      reflexLabel:chartRow?.reflex?.label??"",
+      reflexSummary:chartRow?.reflex?.summary??"",
+      gunLabel:entry.gunLabel||chartRow?.gun?.label||"",
+      accLabel:chartRow?.acc?.label??"",
+      currentState:chartRow?.currentState??(entry.owesMovement?"active":"idle"),
+      currentStateLabel:chartRow?.currentStateLabel??entry.statusLabel,
+      held:Boolean(chartRow?.held),
+      canHold:Boolean(chartRow?.canHold),
+      canJumpIn:Boolean(chartRow?.canJumpIn),
+      waitsForText,
+      choosesOverText,
+      cells:chartRow?.cells??[]
+    };
+  });
   const owedCount=rows.filter(row=>row.owesMovement).length;
   const nextOwedMover=rows.find(row=>row.owesMovement&&(gm||!row.waitsForHidden))??null;
 
@@ -401,14 +430,32 @@ export function buildParticipantDrawerContext({
     expanded:Boolean(blockerExpanded&&normalizedBlockers.length>1)
   };
 
+  const deluxe=isDeluxeRuleset(effectiveRuleset);
+  const perTurn=phasesPerTurn(effectiveRuleset);
+  const canNextPhase=Boolean(gm&&canAdvance&&!phaseEndWaiting&&!projected?.nextPhaseBlocker);
+  const phaseChart=chart?{
+    visible:chart.rows.length>0,
+    isDeluxe:chart.isDeluxe,
+    accBeatOpen:chart.accBeatOpen,
+    accSummary:chart.accBeatOpen?`ACC ${chart.accLockedCount}/${chart.accTotalVehicles} locked`:"",
+    canRevealSpeeds:Boolean(gm&&chart.accBeatOpen&&chart.accLockedCount>0),
+    canNextPhase,
+    canSkipEmpty:Boolean(canNextPhase&&chart.nextActive?.canSkip),
+    skipLabel:chart.nextActive?.label||"Skip empty",
+    priorityPause:chart.priorityPause,
+    beats:chart.beats,
+    rows:chart.rows
+  }:{visible:false,isDeluxe:deluxe,accBeatOpen:false,accSummary:"",canRevealSpeeds:false,canNextPhase:false,canSkipEmpty:false,skipLabel:"",priorityPause:false,beats:[],rows:[]};
+
   return {
     sheetId,
     heading:resolvedHeading,
     regionLabel:resolvedRegionLabel,
     active,
-    phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase}`:"",
+    phaseLabel:active?`Turn ${state.turn} · Phase ${state.phase}${deluxe?` / ${perTurn}`:""}`:"",
     viewerIsGM:gm,
     rows,
+    phaseChart,
     visibleCount:rows.length,
     owedCount,
     nextOwedMover:nextOwedMover?{uuid:nextOwedMover.uuid,tokenUuid:nextOwedMover.tokenUuid,name:nextOwedMover.name}:null,
@@ -661,6 +708,12 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
         drawerFocus:{handler:ParticipantDrawer.#onDrawerFocus,buttons:[0,1,2]},
         drawerTarget:{handler:ParticipantDrawer.#onDrawerTarget,buttons:[0,1,2]},
         drawerNextMover:{handler:ParticipantDrawer.#onDrawerNextMover,buttons:[0]},
+        drawerHoldMovement:{handler:ParticipantDrawer.#onDrawerHoldMovement,buttons:[0]},
+        drawerJumpIn:{handler:ParticipantDrawer.#onDrawerJumpIn,buttons:[0]},
+        drawerToggleStop:{handler:ParticipantDrawer.#onDrawerToggleStop,buttons:[0]},
+        drawerNextPhase:{handler:ParticipantDrawer.#onDrawerNextPhase,buttons:[0]},
+        drawerSkipEmpty:{handler:ParticipantDrawer.#onDrawerSkipEmpty,buttons:[0]},
+        drawerRevealSpeeds:{handler:ParticipantDrawer.#onDrawerRevealSpeeds,buttons:[0]},
         drawerClose:{handler:ParticipantDrawer.#onDrawerClose,buttons:[0]},
         drawerToggleBlocker:{handler:ParticipantDrawer.#onDrawerToggleBlocker,buttons:[0]},
         drawerResolveBlocker:{handler:ParticipantDrawer.#onDrawerResolveBlocker,buttons:[0]}
@@ -682,6 +735,12 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
       this._onTargetParticipant=typeof options.onTargetParticipant==="function"?options.onTargetParticipant:null;
       this._onResolveBlocker=typeof options.onResolveBlocker==="function"?options.onResolveBlocker:null;
       this._onToggleBlocker=typeof options.onToggleBlocker==="function"?options.onToggleBlocker:null;
+      this._onHoldMovement=typeof options.onHoldMovement==="function"?options.onHoldMovement:null;
+      this._onJumpIn=typeof options.onJumpIn==="function"?options.onJumpIn:null;
+      this._onToggleStop=typeof options.onToggleStop==="function"?options.onToggleStop:null;
+      this._onNextPhase=typeof options.onNextPhase==="function"?options.onNextPhase:null;
+      this._onSkipEmpty=typeof options.onSkipEmpty==="function"?options.onSkipEmpty:null;
+      this._onRevealSpeeds=typeof options.onRevealSpeeds==="function"?options.onRevealSpeeds:null;
       this._onDrawerClosed=typeof options.onClose==="function"?options.onClose:null;
       this._blockerExpanded=Boolean(options.blockerExpanded);
       this._lastFocusKey=null;
@@ -1048,6 +1107,65 @@ export function createParticipantDrawerClass(Base=HeadlessApplicationBase) {
       const blockerId=actionEl?.dataset?.blockerId??actionEl?.getAttribute?.("data-blocker-id")??"";
       const action=actionEl?.dataset?.blockerAction??actionEl?.getAttribute?.("data-blocker-action")??"";
       this._onResolveBlocker?.({blockerId,action,event,target:actionEl});
+    }
+
+    static #onDrawerHoldMovement(event,target) {
+      if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+      if(this._handledEvents.has(event))return;
+      const actionEl=target??event.target?.closest?.("[data-action]")??null;
+      if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
+      this._handledEvents.add(event);
+      const uuid=actionEl?.dataset?.participantUuid??actionEl?.getAttribute?.("data-participant-uuid")??"";
+      this._onHoldMovement?.({uuid,event,target:actionEl});
+    }
+
+    static #onDrawerJumpIn(event,target) {
+      if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+      if(this._handledEvents.has(event))return;
+      const actionEl=target??event.target?.closest?.("[data-action]")??null;
+      if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
+      this._handledEvents.add(event);
+      const uuid=actionEl?.dataset?.participantUuid??actionEl?.getAttribute?.("data-participant-uuid")??"";
+      this._onJumpIn?.({uuid,event,target:actionEl});
+    }
+
+    static #onDrawerToggleStop(event,target) {
+      if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+      if(this._handledEvents.has(event))return;
+      const actionEl=target??event.target?.closest?.("[data-action]")??null;
+      if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
+      this._handledEvents.add(event);
+      const uuid=actionEl?.dataset?.participantUuid??actionEl?.getAttribute?.("data-participant-uuid")??"";
+      const phase=Number(actionEl?.dataset?.phase??actionEl?.getAttribute?.("data-phase")??0);
+      if(!uuid||!Number.isInteger(phase)||phase<1)return;
+      this._onToggleStop?.({uuid,phase,event,target:actionEl});
+    }
+
+    static #onDrawerNextPhase(event,target) {
+      if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+      if(this._handledEvents.has(event))return;
+      const actionEl=target??event.target?.closest?.("[data-action]")??null;
+      if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
+      this._handledEvents.add(event);
+      this._onNextPhase?.({event,target:actionEl});
+    }
+
+    static #onDrawerSkipEmpty(event,target) {
+      if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+      if(this._handledEvents.has(event))return;
+      const actionEl=target??event.target?.closest?.("[data-action]")??null;
+      if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
+      this._handledEvents.add(event);
+      this._onSkipEmpty?.({event,target:actionEl});
+    }
+
+    static #onDrawerRevealSpeeds(event,target) {
+      if(event?.target?.closest?.("[data-ba-app-root]")!==this.element)return;
+      if(this._handledEvents.has(event))return;
+      const actionEl=target??event.target?.closest?.("[data-action]")??null;
+      if(isDisabledControl(actionEl)||!isPermittedMouseButton(event,[0]))return;
+      this._handledEvents.add(event);
+      this._onRevealSpeeds?.({event,target:actionEl});
     }
   };
 }

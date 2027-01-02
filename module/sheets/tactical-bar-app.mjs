@@ -4,7 +4,7 @@ import {enabled, focus, navigateTabs} from "./apg-tabs.mjs";
 import {TACTICAL_BAR_APP_ID, TACTICAL_BAR_TEMPLATE, buildTacticalBarContext} from "./tactical-bar-vm.mjs";
 import {CommandGate, SalvoComposer, OverrideLedger} from "./tactical-bar-state.mjs";
 import {
-  applyTacticalBarLayout, bindLayoutObservers, clearTacticalBarLayout, measureLayoutEnvironment, minimizeCameraDock
+  applyTacticalBarLayout, bindLayoutObservers, clearTacticalBarLayout, computeExpandedDockPanel, measureLayoutEnvironment, minimizeCameraDock
 } from "./tactical-bar-layout.mjs";
 import {ParticipantDrawerApp, buildParticipantDrawerContext, closeDrawerSafely} from "./participant-drawer.mjs";
 import {setActingPin} from "./tactical-bar-counter.mjs";
@@ -212,6 +212,26 @@ export function createTacticalBarClass(Base) {
       }
       applyTacticalBarLayout(context.layout, args);
       this._layout = context.layout;
+      if (context.isDocked && !context.collapsedDockBar && context.layout?.docked) {
+        const dockBar = this.element.querySelector("[data-ba-dock-bar]");
+        const barPart = this.element.querySelector(".ba-tactical-bar-part");
+        const liveHeight = Math.max(dockBar?.getBoundingClientRect?.().height ?? 0, barPart?.getBoundingClientRect?.().height ?? 0);
+        if (liveHeight > 0 && Math.abs(liveHeight - context.layout.docked.restingBarHeightPx) > 1) {
+          const li = this._input?.layoutInput ?? {};
+          const panel = computeExpandedDockPanel({
+            viewportWidthPx: li.viewportWidthPx, viewportHeightPx: li.viewportHeightPx,
+            rootPx: li.rootPx, restingBarHeightPx: liveHeight,
+            cameraDock: li.cameraDock, panelOpen: context.panelOpen
+          });
+          this._layout = { ...context.layout, docked: { ...context.layout.docked, restingBarHeightPx: panel.restingHeightPx, expandedPanel: panel } };
+          const vars = {
+            "--ba-dock-height": `${panel.restingHeightPx}px`,
+            "--ba-resting-bar-height": `${panel.restingHeightPx}px`,
+            ...panel.cssVars
+          };
+          for (const [name, value] of Object.entries(vars)) doc.body?.style?.setProperty?.(name, value);
+        }
+      }
       this._rootPx = this._input.layoutInput.rootPx;
       this._camera = JSON.stringify(this._input.layoutInput.cameraDock);
     }
@@ -539,6 +559,12 @@ export function createTacticalBarClass(Base) {
           },
           onTargetParticipant: detail => this._participant(detail, true).catch(report),
           onFocusParticipant: detail => this._participant(detail, false).catch(report),
+          onHoldMovement: ({uuid, event}) => this._drawerDispatch("barHoldMovement", {participantUuid: uuid}, event).catch(report),
+          onJumpIn: ({uuid, event}) => this._drawerDispatch("barReclaimMovement", {participantUuid: uuid}, event).catch(report),
+          onToggleStop: ({uuid, phase, event}) => this._drawerDispatch("barTogglePhaseStop", {participantUuid: uuid, phase: String(phase)}, event).catch(report),
+          onNextPhase: ({event}) => this._drawerDispatch("barNextPhase", {}, event).catch(report),
+          onSkipEmpty: ({event}) => this._drawerDispatch("barSkipEmptyPhases", {}, event).catch(report),
+          onRevealSpeeds: ({event}) => this._drawerDispatch("barRevealSpeeds", {}, event).catch(report),
           onResolveBlocker: () => {
             if (!this.context.isGM) return;
             this._panel("tray", "gm-queue");
@@ -549,10 +575,26 @@ export function createTacticalBarClass(Base) {
       }
       const drawer = this.drawer;
       drawer.setOpener(opener);
-      drawer.setData(drawerData(this._input));
+      drawer.setData({...drawerData(this._input), canAdvance: context.tray.gmQueue.canAdvance});
       drawer.reparent(mode, {dockPanel: this._panelElement});
       await drawer.render({force: true, focusOnOpen: first || this._drawerFocus});
       if (this._disposed || this._closing || this.drawer !== drawer) await closeDrawerSafely(drawer);
+    }
+
+    async _drawerDispatch(action, dataset, event) {
+      if (this._closing || this._disposed) return;
+      const {input, context} = await this._snapshot();
+      if (this._closing || this._disposed || !context.active) return;
+      return this.dispatch({
+        action,
+        event,
+        target: {dataset, disabled: false},
+        ui: this.ui,
+        app: this,
+        input,
+        context,
+        refresh: () => this.refresh()
+      });
     }
 
     async focusNextMover() {

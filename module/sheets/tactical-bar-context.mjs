@@ -12,8 +12,10 @@ import {footAllowance, footSpeed, runningLimit} from "../services/pedestrians.mj
 import {carriedByActor} from "../services/rigs.mjs";
 import {towingActorOf} from "../services/trailers.mjs";
 import {worldPublications} from "../services/publications.mjs";
+import {CLASSIC_RULESET,phasesPerTurn} from "../rules/ruleset.mjs";
 import {currentRuleset} from "../services/ruleset.mjs";
 import {projectPhaseObligations} from "../rules/movement-obligations.mjs";
+import {reflexRankMap} from "../rules/movement-order.mjs";
 import {controllerId} from "../rules/substitute-driver.mjs";
 import {originalConstruction, installedPlantType} from "../rules/construction.mjs";
 import {builtArmorTypes} from "../rules/armor-type-change.mjs";
@@ -128,29 +130,53 @@ function selection(map,ui,roster,user) {
 function movementRow(actor,token,map,state,user,actors,services) {
   const hidden=user.isGM?Boolean(token?.document.hidden):!token;
   const name=user.isGM?actor.name:hidden?"":participantLabel(actor,map.snapshot);
-  const row={...identity(actor),name,hidden,tokenUuid:token?.document.uuid,system:actor.system};
+  const row={...identity(actor),name,hidden,isOwner:owns(actor,user),tokenUuid:token?.document.uuid,system:actor.system};
   if(actor.type==="driver") {
     row.footSpeed=services.footSpeed(actor,state);
     row.runningLimit=services.runningLimit(actor,state);
     row.footAllowance=services.footAllowance(actor,state);
+    const perTurn=phasesPerTurn(state.rules?.ruleset??CLASSIC_RULESET);
+    row.footSchedule=Array.from({length:perTurn},(_,i)=>i+1===state.phase?row.footAllowance:services.footAllowance(actor,{...state,phase:i+1}));
   } else {
     row.towed=Boolean(services.towingActorOf(actor));
     row.carried=Boolean(services.carriedByActor(actor));
     row.driver=actor.system.guidance?.senderId?services.guidanceOperator(actor,state):actors.get(controllerId(actor.system));
+    const crew=(actor.system.crew??[]).map(member=>actors.get(member?.actorId)).filter(Boolean);
+    if(user.isGM||row.isOwner&&crew.every(person=>owns(person,user))) {
+      row.crewActors=crew.map(person=>({system:{lastFired:person.system?.lastFired}}));
+    } else if(crew.length) {
+      row.publicGunReady=crew.some(person=>person.system?.lastFired!==`${state.id}:${state.turn}`);
+    }
   }
   return row;
 }
 
 // Keep hidden entries only inside the canonical ordering projection. Even visible
-// opponents expose movement fields only, never their equipment, crew or notes.
+// opponents expose movement and aggregate readiness, never equipment, crew or notes.
 function participant(row,full) {
   const {system,driver,...out}=row;
   if(full)return {...out,system:plain(system),driver:driver?record(driver):null};
   const {speed,destroyed,turnState={},pedestrian={}}=system;
-  const {phase,spent,heldMove,heli,halfMovePhase}=turnState;
-  out.system=row.type==="driver"?{destroyed,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
-    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase})};
+  const {phase,spent,heldMove,heli,halfMovePhase,speedChangedTurn}=turnState;
+  out.system=row.type==="driver"?{destroyed,lastFired:system.lastFired,pedestrian:{phase:pedestrian.phase,spent:pedestrian.spent,
+    encounter:pedestrian.encounter,stamp:pedestrian.stamp}}:{speed,destroyed,turnState:plain({phase,spent,heldMove,heli,halfMovePhase,speedChangedTurn})};
+  if(row.isOwner&&row.type==="vehicle"&&turnState.reflexCheck)out.system.turnState.reflexCheck=plain(turnState.reflexCheck);
   return out;
+}
+
+function visiblePhaseState(state,visibleIds) {
+  const stage=state.accStage;
+  const accStage=stage&&typeof stage==="object"?{
+    turn:String(stage.turn??""),open:Boolean(stage.open),
+    ...(stage.revealedTurn?{revealedTurn:stage.revealedTurn}:{}),
+    locked:Object.fromEntries([...visibleIds].filter(uuid=>stage.locked?.[uuid]).map(uuid=>[uuid,true]))
+  }:null;
+  const phaseStops=Object.fromEntries(Object.entries(state.phaseStops??{}).flatMap(([phase,uuids])=>{
+    if(!Array.isArray(uuids))return [];
+    const visible=uuids.filter(uuid=>typeof uuid==="string"&&visibleIds.has(uuid));
+    return visible.length?[[phase,visible]]:[];
+  }));
+  return {accStage,phaseStops,priorityPause:Boolean(state.priorityPause)};
 }
 
 function conflictNotes(diagnostic) {
@@ -476,8 +502,15 @@ export function createTacticalBarInput(deps={}) {
     const incomplete=(state.participants??[]).some(uuid=>!roster.has(uuid));
     const obligations={...projected,movementComplete:!incomplete&&projected.movementComplete,
       mayHold:uuid=>visibleIds.has(uuid)&&projected.mayHold(uuid),
+      mayReclaim:uuid=>visibleIds.has(uuid)&&Boolean(projected.mayReclaim?.(uuid)),
       orderRefusalFor:(uuid,options)=>visibleIds.has(uuid)?projected.orderRefusalFor(uuid,options):null};
-    const participants=rows.filter(r=>user.isGM||!r.hidden).map(r=>participant(r,user.isGM));
+    const visibleRows=rows.filter(r=>user.isGM||!r.hidden);
+    const visibleRanks=reflexRankMap(visibleRows,state);
+    const participants=visibleRows.map(r=>{
+      const entry=participant(r,user.isGM);
+      if(visibleRanks.has(r.uuid))entry.publicReflexRank=visibleRanks.get(r.uuid);
+      return entry;
+    });
     const actor=selected?participant(rows.find(r=>r.uuid===selected.uuid),true):null;
     if(actor) {
       actor.name=source?.document.name??selected.name;
@@ -511,7 +544,8 @@ export function createTacticalBarInput(deps={}) {
     const home=actor?.type==="driver"&&participants.find(p=>p.uuid===returnId&&p.type==="vehicle"&&owns(roster.get(p.uuid),user));
     const safeState=user.isGM?plain(state):{
       active:true,id:state.id,turn:state.turn,phase:state.phase,scene:state.scene,revision:state.revision,
-      movementStarted:Boolean(state.movementStarted),rules:plain(state.rules),participants:participants.map(p=>p.uuid)
+      movementStarted:Boolean(state.movementStarted),rules:plain(state.rules),participants:participants.map(p=>p.uuid),
+      ...visiblePhaseState(state,visibleIds)
     };
     // The VM also computes its own roster completeness gate. A single unresolved
     // reference blocks fire irrespective of how many unseen movers remain.

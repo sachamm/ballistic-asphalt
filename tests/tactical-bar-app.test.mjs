@@ -863,3 +863,35 @@ test("editing a specialized checkbox saves a draft without routing a generic fie
   assert.equal(app.ui.specialDraft.values.get("tieBreak"),true);
   assert.equal(calls.length,0);
 });
+
+test("the drawer follows the GM queue while locked speeds block phase advance",async t=>{
+  const {app,live}=fixture(t);
+  live.actor.system.speed=0;
+  live.state.rules={ruleset:"deluxe-1985"};
+  live.state.accStage={turn:"enc:1",open:true,locked:{[live.actor.uuid]:true}};
+  await app.render();
+  await app.toggleDrawer();
+  const chart=()=>app.drawer._lastContext.phaseChart;
+  assert.equal(chart().canRevealSpeeds,true);
+  assert.equal(chart().canNextPhase,false);
+  assert.equal(chart().canSkipEmpty,false);
+  live.state.accStage={turn:"enc:1",open:false,revealedTurn:"enc:1",locked:{}};
+  await app.refresh();
+  assert.equal(chart().canNextPhase,true);
+  assert.equal(chart().canRevealSpeeds,false);
+});
+
+test("measured dock height is retained with the corrected expanded panel",async t=>{
+  const {app,win,doc}=fixture(t);
+  win.innerHeight=650;
+  await app.render();
+  const original=app.context.layout.docked.restingBarHeightPx;
+  const measured=original+20;
+  app.element.querySelector("[data-ba-dock-bar]").rect={height:measured};
+  app._applyLayout(app.context);
+  assert.equal(app.context.layout.docked.restingBarHeightPx,original);
+  assert.equal(app._layout.docked.restingBarHeightPx,measured);
+  assert.equal(app._layout.docked.expandedPanel.restingHeightPx,measured);
+  assert.equal(doc.body.style.getPropertyValue("--ba-resting-bar-height"),measured+"px");
+  await app.close();
+});
