@@ -102,6 +102,11 @@ An explicit later instruction can authorize an exception or revise this policy.
 Record whether the change is temporary or permanent and its scope and reason;
 do not repeatedly prompt for an already authorized action.
 
+- On 2027-01-02, Sacha permanently removed the separate independent legal review
+  gate from the [release checklist](release-checklist.md) for `0.2.0-alpha.1`
+  and all later releases. GPL-3.0-only licensing, provenance, originality and
+  human visual review requirements remain in force.
+
 ## References
 
 - [Foundry system manifests and installation](https://foundryvtt.com/article/system-development/)

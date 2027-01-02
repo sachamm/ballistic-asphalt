@@ -26,6 +26,15 @@ They do not authorize publishing, tagging, creating a draft or opening a channel
   must say so.
 - **Draft release:** created by hand, not by a workflow.
 
+Sacha made two further decisions on 2027-01-02 ([#522](https://github.com/sachamm/ballistic-asphalt/issues/522)).
+
+- **Raster art:** Sacha completed the human visual review and signed off on the
+  `0.2.0-alpha.1` asset set.
+- **Independent legal review:** Sacha permanently removed this release gate for
+  `0.2.0-alpha.1` and all later releases. The project relies on clean-room
+  authorship, automated originality and provenance checks, and human review
+  of content and artwork under #522.
+
 ## Prepare
 
 | Step | Who | How |
@@ -36,7 +45,6 @@ They do not authorize publishing, tagging, creating a draft or opening a channel
 | Copied-prose check against the reference library | Script, run on Sacha's PC | `check-originality.mjs` with [every book](#copied-prose-texts); CI has no reference text. Record the result for the release commit |
 | Copied-prose check of issue and pull request text | Script, run on Sacha's PC | `check-github-text.mjs`; it only reports |
 | Content review: rulebook text, numeric tables and artwork origin | Review council on [#522](https://github.com/sachamm/ballistic-asphalt/issues/522) | A human must visually check raster art for third-party emblems, logos, recognizable products and likenesses. Resolve all findings before release. See [licensing](licensing.md) |
-| Independent legal review completed for the first public release | Sacha | Record completion and date only; keep review content out of Git |
 
 ### Copied-prose texts
 
