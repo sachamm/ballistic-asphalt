@@ -2,7 +2,7 @@
 
 One pass through this list takes a reviewed `main` commit to a public release
 under [the release policy](releasing.md). [Release automation](release-automation.md)
-explains each script. Nothing here has been published yet.
+explains each script. `0.2.0-alpha.1` is published on the testing channel; the stable channel remains unpublished.
 
 **Who** is one of:
 
