@@ -376,10 +376,11 @@ checking their behavior. The installed 0.1.1 candidate is separate from this bra
   goes to the GM's notice or the GM's error notice
   ([architecture](architecture.md), #190). A foreign error rethrown unchanged
   still shows its own message on the card.
-- [ ] Prepare hosting/update channels and release automation when requested,
-  following [the release policy](releasing.md). The scripts and the
-  [release checklist](release-checklist.md) are ready and the version is set to
-  `0.2.0-alpha.1`. The final candidate, its Foundry test and publication remain (#32).
+- [x] Prepare hosting/update channels and release automation when requested,
+  following [the release policy](releasing.md). Release `0.2.0-alpha.1` is
+  published on GitHub Releases (`v0.2.0-alpha.1`) and offered on the testing
+  update channel (`channels/testing/system.json`); the stable channel and later
+  releases remain separate (#32).
 - [x] Prepare [automated checks and identified candidate bundles](release-automation.md),
   separate channel metadata, matching-source archive audits and verification records.
 

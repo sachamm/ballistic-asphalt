@@ -1,0 +1,57 @@
+{
+  "id": "ballistic-asphalt",
+  "title": "Ballistic Asphalt",
+  "description": "An independent, unofficial system for Foundry VTT, compatible with the classic Car Wars rules. Not affiliated with or endorsed by Steve Jackson Games. Car Wars is a trademark of Steve Jackson Games Incorporated.",
+  "version": "0.2.0-alpha.1",
+  "compatibility": {
+    "minimum": "14",
+    "verified": "14.371"
+  },
+  "grid": {
+    "type": 1,
+    "distance": 15,
+    "units": "ft"
+  },
+  "authors": [
+    {
+      "name": "Sacha"
+    }
+  ],
+  "esmodules": [
+    "ballistic-asphalt.mjs"
+  ],
+  "styles": [
+    "styles/tokens.css",
+    "styles/layout.css",
+    "styles/controls.css",
+    "styles/tabs.css",
+    "styles/components.css",
+    "styles/tactical-bar.css",
+    "styles/driver-hub.css",
+    "styles/blueprint.css",
+    "styles/catalogue.css",
+    "styles/chat.css",
+    "styles/forced-colors.css"
+  ],
+  "languages": [
+    {
+      "lang": "en",
+      "name": "English",
+      "path": "lang/en.json"
+    }
+  ],
+  "documentTypes": {
+    "Actor": {
+      "vehicle": {},
+      "driver": {}
+    },
+    "Item": {
+      "weapon": {},
+      "component": {}
+    }
+  },
+  "packs": [],
+  "url": "https://github.com/sachamm/ballistic-asphalt",
+  "manifest": "https://raw.githubusercontent.com/sachamm/ballistic-asphalt/main/channels/testing/system.json",
+  "download": "https://github.com/sachamm/ballistic-asphalt/releases/download/v0.2.0-alpha.1/ballistic-asphalt-0.2.0-alpha.1.zip"
+}
