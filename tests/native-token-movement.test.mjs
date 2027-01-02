@@ -3,12 +3,37 @@
 import {test,beforeEach} from "node:test";
 import assert from "node:assert/strict";
 import {verifyNativeTokenMovement} from "../module/services/native-token-movement.mjs";
+import {registerQuarterInchMovement} from "../module/services/quarter-inch-movement.mjs";
 import {prepareVehicleMove,previewMove,viewerMovePreview,movementPreviewFeedback,phaseKey} from "../module/services/gameplay.mjs";
 import {resetGameplay,driver,vehicle,token,command,scene,saved,gm,RegionDocument} from "./support/gameplay-fixture.mjs";
 import {worldSnapshot} from "./support/architecture-capture.mjs";
 beforeEach(resetGameplay);
 async function fixture(){const pilot=driver("Pilot"),car=vehicle("Car",pilot);game.actors.push(pilot,car);car.system.speed=10;const counter=token(car,150,500,0);canvas.scene=scene;await command("start");return{car,counter,payload:{kind:"straight",distance:1,tokenUuid:counter.uuid,phase:phaseKey(saved)},patch:{x:150,y:400,rotation:0}};}
 async function withQueries(run){const Token=foundry.canvas.placeables.Token,original={terrain:Token.prototype.createTerrainMovementPath,constrain:Token.prototype.constrainMovementPath},calls=[];Token.prototype.createTerrainMovementPath=function(path,options){calls.push({stage:"terrain",path:structuredClone(path),options:structuredClone(options)});return original.terrain.call(this,path,options);};Token.prototype.constrainMovementPath=function(path,options){calls.push({stage:"constrain",path:structuredClone(path),options:structuredClone(options)});return original.constrain.call(this,path,options);};try{return await run(calls);}finally{Token.prototype.createTerrainMovementPath=original.terrain;Token.prototype.constrainMovementPath=original.constrain;}}
+
+test("native movement admits only the registered direct TacticalToken with unchanged movement methods",async()=>{
+  const {counter,patch}=await fixture(),Token=foundry.canvas.placeables.Token;
+  const config={Token:{documentClass:counter.constructor,objectClass:Token},Canvas:{rulerClass:class {}}};
+  CONST.KEYBINDING_PRECEDENCE={PRIORITY:1};
+  registerQuarterInchMovement("ballistic-asphalt",config,{register(){}});
+  assert.notEqual(config.Token.objectClass,Token);
+  counter.object=new config.Token.objectClass(counter);
+  const verify=()=>verifyNativeTokenMovement(counter,patch);
+  assert.doesNotThrow(verify);
+
+  class ForeignToken extends Token {}
+  class SubTacticalToken extends config.Token.objectClass {}
+  for(const object of [new ForeignToken(counter),new SubTacticalToken(counter),{...counter.object}]) {
+    counter.object=object;
+    assert.throws(verify,/unsupported/);
+  }
+  counter.object=new config.Token.objectClass(counter);
+  counter.object.constrainMovementPath=()=>assert.fail("instance override invoked");
+  assert.throws(verify,/unsupported/);
+  delete counter.object.constrainMovementPath;
+  config.Token.objectClass.prototype.constrainMovementPath=()=>assert.fail("class override invoked");
+  assert.throws(verify,/unsupported/);
+});
 
 test("native query copies the default straight chord and uses saved dimensions, action, preview false and an origin bridge",async()=>{
   const {counter,patch}=await fixture(),before=counter.toObject();await withQueries(async calls=>{verifyNativeTokenMovement(counter,patch);assert.equal(calls.length,2);assert.deepEqual(calls[0].path,[{x:150,y:500,elevation:0,width:.5,height:1,depth:1,shape:4,level:"defaultLevel0000",action:"walk"},{x:150,y:400,elevation:0,width:.5,height:1,depth:1,shape:4,level:"defaultLevel0000",action:"walk",snapped:false,explicit:false,checkpoint:true}]);assert.deepEqual(calls[0].options,{preview:false});assert.deepEqual(calls[1].options,{preview:false,history:[{...calls[0].path[0],cost:0}],measureOptions:{}});assert.equal(Object.hasOwn(calls[0].path[1],"rotation"),false);});assert.deepEqual(counter.toObject(),before);

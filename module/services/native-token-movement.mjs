@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import {isSupportedTokenClass} from "./quarter-inch-movement.mjs";
+
 // Point-in-time admission for the default straight API Token update, not a
 // transaction, native hook preview, or substitute for the rules movement path.
 const unsupported=()=>new Error("This Token's native movement context is unsupported. Ask the GM to review Regions, movement history and Token configuration before moving.");
@@ -22,7 +24,7 @@ function verifyInertRegions(token) {
 export function verifyNativeTokenMovement(token,patch) {
   const object=token.object,Token=globalThis.foundry?.canvas?.placeables?.Token,scene=token.parent;
   if(object&&object.document!==token)throw new Error("Select this vehicle's owned scene token first.");
-  if(!globalThis.canvas?.ready||scene!==canvas.scene||!token.rendered||!Token||object?.constructor!==Token||object.document!==token||object.scene!==scene)throw unsupported();
+  if(!globalThis.canvas?.ready||scene!==canvas.scene||!token.rendered||!Token||!isSupportedTokenClass(object?.constructor,Token)||object.document!==token||object.scene!==scene)throw unsupported();
   for(const method of ["createTerrainMovementPath","constrainMovementPath","measureMovementPath","_getMovementCostFunction"])if(typeof object[method]!=="function"||object[method]!==Token.prototype[method])throw unsupported();
   // Private Region checkpoint splitting and continuation history precede the
   // public APIs. Admit only inert Regions; native containment still updates.

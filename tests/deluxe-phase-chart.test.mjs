@@ -8,7 +8,8 @@ import {canReclaimPriority,reflexRankMap} from "../module/rules/movement-order.m
 import {vehicleSpeedBlocker} from "../module/rules/movement-readiness.mjs";
 import {readSecretSpeeds,resetSecretSpeedStore,saveSecretSpeed,clearSecretSpeeds} from "../module/services/secret-speed-store.mjs";
 import {legacyRules} from "../module/rules/profiles.mjs";
-import {command,driver,vehicle,token,gun,scene,resetGameplay,saved,gm,owner,observer} from "./support/gameplay-fixture.mjs";
+import {phaseKey,requestAction,requestGmQueryResult} from "../module/services/gameplay.mjs";
+import {command,driver,vehicle,token,gun,scene,resetGameplay,saved,gm,gmNotices,owner,observer} from "./support/gameplay-fixture.mjs";
 
 beforeEach(()=>resetGameplay({ruleset:deluxe}));
 
@@ -232,7 +233,8 @@ test("Deluxe 1985 allows immediate sequential firing before movement, never mid-
   await command("start");
 
   const report=await command("attack",attacker,{person:p1.id,itemId:weapon.id,tokenUuid:t1.uuid,targetUuid:t2.uuid,side:"rear"});
-  assert.ok(report);
+  assert.match(report,/damage applied immediately/i);
+  assert.doesNotMatch(report,/queued for phase end/i);
   assert.equal(saved.pending.length,0,"Deluxe weapon damage settles immediately, not left in pending");
   assert.ok(defender.system.armor.rear.value<20,"target armor reduced immediately before phase advance");
 
@@ -267,7 +269,8 @@ test("Deluxe 1985 allows immediate sequential firing before movement, never mid-
     /still has movement/i
   );
   await command("move",ca,{tokenUuid:ct1.uuid,kind:"straight",distance:1});
-  await command("attack",ca,{person:cp1.id,itemId:cw.id,tokenUuid:ct1.uuid,targetUuid:ct2.uuid,side:"rear"});
+  const classicReport=await command("attack",ca,{person:cp1.id,itemId:cw.id,tokenUuid:ct1.uuid,targetUuid:ct2.uuid,side:"rear"});
+  assert.match(classicReport,/damage queued for phase end/i);
   assert.equal(saved.pending.length,1,"Classic keeps attack hit queued until phase end");
   assert.equal(cd.system.armor.rear.value,20,"Classic target armor unchanged until phase end");
 });
@@ -281,7 +284,7 @@ test("live-regression: non-GM owner can toggle own phase stops, non-owner is rej
   carA.system.speed=40;carB.system.speed=40;
   token(carA,200,200,0);token(carB,500,200,180);
   canvas.scene=scene;
-  const {execute,requestAction}=await import("../module/services/gameplay.mjs");
+  const {execute}=await import("../module/services/gameplay.mjs");
 
   await command("start");
   const phase=`${saved.id}:${saved.turn}:${saved.phase}`;
@@ -355,6 +358,67 @@ async function startCars({second=false,pedestrian=null}={}) {
   await command("start");
   return cars;
 }
+
+test("hidden GM phase stops, speed locks and refusals create no public messages or flags",async t=>{
+  const [car]=await startCars();
+  scene.tokens[0].hidden=true;
+  const notices=gmNotices(),errors=[],cards=[],previous=globalThis.ChatMessage;
+  ui.notifications.error=text=>errors.push(text);
+  globalThis.ChatMessage={create:async data=>cards.push(data)};
+  t.after(()=>{if(previous===undefined)delete globalThis.ChatMessage;else globalThis.ChatMessage=previous;});
+  const phase=phaseKey(saved);
+  const stop=await requestGmQueryResult("togglePhaseStop",car.uuid,{phase,stopPhase:4});
+  assert.deepEqual(stop.message,{silent:true,status:"complete"});
+  assert.deepEqual(saved.phaseStops["4"],[car.uuid]);
+  assert.match(notices.at(-1),/Viper pinned a phase stop on Phase 4/);
+  const lock=await requestAction("lockSpeed",car.uuid,{phase,speed:5});
+  assert.deepEqual(lock,{silent:true,status:"complete"});
+  assert.equal(saved.accStage.locked[car.uuid],true);
+  assert.match(notices.at(-1),/Viper locked in a speed choice/);
+  const clear=await requestAction("togglePhaseStop",car.uuid,{phase,stopPhase:4});
+  assert.deepEqual(clear,{silent:true,status:"complete"});
+  assert.match(notices.at(-1),/Viper cleared its phase stop/);
+  assert.equal(saved.phaseStops["4"],undefined);
+  const refused=await requestAction("togglePhaseStop",car.uuid,{phase,stopPhase:11});
+  assert.deepEqual(refused,{silent:true,status:"failed"});
+  assert.equal(errors.length,1);
+  const quiet=await requestGmQueryResult("lockSpeed",car.uuid,{phase:"stale",speed:5},{quiet:true});
+  assert.deepEqual(quiet.message,{silent:true,status:"failed"});
+  assert.equal(errors.length,1);
+  assert.deepEqual(cards,[]);
+});
+
+for(const mixed of [true,false])test(`speed reveal keeps hidden speed and control results private (${mixed?"mixed":"hidden only"})`,async()=>{
+  const [visible,hidden]=await startCars({second:true});
+  scene.tokens[1].hidden=true;
+  hidden.system.speed=40;
+  hidden.system.handling=-6;
+  const notices=gmNotices();
+  if(mixed)await command("lockSpeed",visible,{speed:5});
+  await command("lockSpeed",hidden,{speed:20});
+  const report=await command("revealSpeeds");
+  if(mixed)assert.match(report,/Viper: speed 5 mph/);
+  else assert.equal(report,"Turn 1 speed selection closed with no speed changes.");
+  assert.doesNotMatch(report,/Anvil|20 mph|control target|crash/i);
+  assert.match(notices.at(-1),/Hidden simultaneous speed reveal .*Anvil: speed 20 mph.*control target 5/i);
+  assert.equal(hidden.system.speed,20);
+  assert.ok(hidden.system.turnState.crash);
+  assert.deepEqual(saved.accStage.locked,{});
+});
+
+test("secret and hidden counters keep missing choices and failed acceleration out of public reveal",async()=>{
+  const [missing,failed]=await startCars({second:true});
+  scene.tokens[0].isSecret=true;
+  scene.tokens[1].hidden=true;
+  const notices=gmNotices();
+  await command("lockSpeed",missing,{speed:5});
+  await command("lockSpeed",failed,{speed:5});
+  await clearSecretSpeeds(saved.id+":1",[missing.uuid]);
+  failed.items.find(item=>item.system.kind==="plant").system.durability.value=0;
+  assert.equal(await command("revealSpeeds"),"Turn 1 speed selection closed with no speed changes.");
+  assert.match(notices.at(-1),/Viper: locked speed record.*Anvil: .*lock cleared/);
+  assert.deepEqual(saved.accStage.locked,{});
+});
 
 function browserStorage(t) {
   const original=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
@@ -453,7 +517,7 @@ test("a pedestrian's owner and the GM can pin stops, with membership and phase c
   await startCars({pedestrian});
   const bystander=driver("Bystander");
   game.actors.push(bystander);
-  const {execute,phaseKey}=await import("../module/services/gameplay.mjs");
+  const {execute}=await import("../module/services/gameplay.mjs");
   const toggle=(user,actor=pedestrian,phase=phaseKey(saved))=>execute({
     action:"togglePhaseStop",actorUuid:actor.uuid,payload:{phase,stopPhase:4}
   },user);

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import {QUARTER_INCH_GRID_STYLE} from "./quarter-inch-grid.mjs";
 
+const tacticalTokenClasses = new WeakSet();
+export const isSupportedTokenClass = (ctor, Token) => Boolean(Token && (ctor === Token ||
+  (tacticalTokenClasses.has(ctor) && Object.getPrototypeOf(ctor) === Token)));
+
 function tactical(grid) {
   return grid?.isSquare && grid.style === QUARTER_INCH_GRID_STYLE;
 }
@@ -41,6 +45,8 @@ export function registerQuarterInchMovement(systemId, config = CONFIG, bindings 
       return target;
     }
   };
+
+  tacticalTokenClasses.add(config.Token.objectClass);
 
   config.Canvas.rulerClass = class TacticalRuler extends config.Canvas.rulerClass {
     static getSnappedPoint(point) {
