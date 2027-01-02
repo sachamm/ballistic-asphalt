@@ -714,7 +714,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set([...WORKSHOP_ACTIONS,"scanRadar","lockSpeed","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
+const GM_QUERY_ACTIONS=new Set([...WORKSHOP_ACTIONS,"scanRadar","lockSpeed","togglePhaseStop","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -860,6 +860,14 @@ export async function requestGmQueryResult(action,actorUuid,payload={},{quiet=fa
   const text=failure?(failure?.message??String(failure)):String(outcome.report);
   const status=failure?failure.unanswered===true?"unconfirmed":"failed":outcome.status;
   if(failure)result={status,text:refusalMessage};
+  if(refusalMessage===null&&result?.silent===true)return {status,result,message:{silent:true,status},messageError:undefined};
+  if(refusalMessage!==null&&game.user?.isGM&&actorUuid&&["lockSpeed","togglePhaseStop"].includes(action)) {
+    const target=foundry.utils?.fromUuidSync?.(actorUuid);
+    if(isHiddenParticipant(target,encounter())) {
+      if(!quiet)ui.notifications.error(text);
+      return {status,result,message:{silent:true,status},messageError:undefined};
+    }
+  }
   if(refusalMessage===null&&result?.messageId)return {status,result,message:game.messages?.get?.(result.messageId)??null};
   const reportPayload=action==="lockSpeed"
     ?{phase:payload?.phase??"",tokenUuid:payload?.tokenUuid??""}
@@ -888,11 +896,11 @@ async function postWorkshopCard(entry) {
 
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
-  if (action === "lockSpeed") {
-    if (game.users.activeGM.id !== game.user?.id && typeof game.users.activeGM.query !== "function") {
-      throw new Error("Secret speed lock requires the private GM query transport, which is unavailable.");
+  if (action === "lockSpeed" || action === "togglePhaseStop") {
+    if (game.users.activeGM.id === game.user?.id || typeof game.users.activeGM.query === "function") {
+      return requestGmQueryReport(action, actorUuid, payload);
     }
-    return requestGmQueryReport(action, actorUuid, payload);
+    if (action === "lockSpeed") throw new Error("Secret speed lock requires the private GM query transport, which is unavailable.");
   }
   return ChatMessage.create({
     content: pendingCard(actionDisplayLabel(action),{escape}),
@@ -2023,6 +2031,17 @@ function assertSpeedLocksRevealed(state) {
     throw new Error("Reveal locked turn speeds before movement begins.");
   }
 }
+function isHiddenParticipant(actor,state) {
+  if(!actor)return false;
+  if(actor.hidden===true)return true;
+  const counters=encounterCounters(actor,state);
+  return counters.length>0&&counters.every(token=>token.hidden===true||token.isSecret===true);
+}
+function participantReport(actor,state,text) {
+  if(!isHiddenParticipant(actor,state))return text;
+  gmNotice(text);
+  return {status:"complete",silent:true,text};
+}
 // Deluxe 1985 p. 8: start-of-turn secret speed selection and simultaneous reveal.
 // Secret target speeds are kept in the GM-only store; shared state records only boolean locked markers.
 async function lockSpeed(actor,payload,state,user) {
@@ -2041,7 +2060,7 @@ async function lockSpeed(actor,payload,state,user) {
     const existing=latest.accStage?.turn===currentTurn&&latest.accStage.locked&&typeof latest.accStage.locked==="object"?latest.accStage.locked:{};
     latest.accStage={turn:currentTurn,open:true,locked:{...existing,[actor.uuid]:true}};
   });
-  return `${actor.name} locked in a speed choice for Turn ${state.turn}.`;
+  return participantReport(actor,state,`${actor.name} locked in a speed choice for Turn ${state.turn}.`);
 }
 async function revealSpeeds(user,payload) {
   requireGM(user);
@@ -2061,21 +2080,22 @@ async function revealSpeeds(user,payload) {
     return `Turn ${state.turn} speed selection closed with no speed changes.`;
   }
   const secretChoices=await readSecretSpeeds(currentTurn);
-  const reports=[],processed=[],failed=[];
+  const reports=[],hiddenReports=[],processed=[],failed=[];
   for(const uuid of lockedUuids) {
     const actor=await fromUuid(uuid);
     if(!actor||actor.type!=="vehicle"||actor.system.destroyed){processed.push(uuid);continue;}
     if(actor.system.turnState?.speedChangedTurn===currentTurn){processed.push(uuid);continue;}
+    const hidden=isHiddenParticipant(actor,state);
     const choice=secretChoices[uuid];
     if(!choice||!Number.isFinite(choice.speed)) {
-      failed.push(`${actor.name}: locked speed record is not in this GM browser's local store (lock cleared; vehicle keeps ${actor.system.speed} mph).`);
+      (hidden?hiddenReports:failed).push(`${actor.name}: locked speed record is not in this GM browser's local store (lock cleared; vehicle keeps ${actor.system.speed} mph).`);
       processed.push(uuid);
       continue;
     }
     try {
-      reports.push(await applyVehicleSpeedChange(actor,{speed:choice.speed,pushPlant:Boolean(choice.pushPlant)},state));
+      (hidden?hiddenReports:reports).push(await applyVehicleSpeedChange(actor,{speed:choice.speed,pushPlant:Boolean(choice.pushPlant)},state));
     } catch(error) {
-      failed.push(`${actor.name}: ${rejectionText(error)} (lock cleared; vehicle keeps ${actor.system.speed} mph).`);
+      (hidden?hiddenReports:failed).push(`${actor.name}: ${rejectionText(error)} (lock cleared; vehicle keeps ${actor.system.speed} mph).`);
     }
     processed.push(uuid);
   }
@@ -2092,6 +2112,7 @@ async function revealSpeeds(user,payload) {
       locked:remaining.length?prev:{}
     };
   });
+  if(hiddenReports.length)gmNotice(`Hidden simultaneous speed reveal (Turn ${state.turn}): ${hiddenReports.join(" ")}`);
   const combined=[...reports,...failed.map(msg=>`Failed to apply — ${msg}`)];
   return combined.length?`Simultaneous speed reveal (Turn ${state.turn}): ${combined.join(" ")}`:`Turn ${state.turn} speed selection closed with no speed changes.`;
 }
@@ -2113,7 +2134,7 @@ async function togglePhaseStop(actor,payload,state,user) {
     if(list.length)stops[key]=list;else delete stops[key];
     latest.phaseStops=stops;
   });
-  return pinned?`${actor.name} pinned a phase stop on Phase ${phase}.`:`${actor.name} cleared its phase stop on Phase ${phase}.`;
+  return participantReport(actor,state,pinned?`${actor.name} pinned a phase stop on Phase ${phase}.`:`${actor.name} cleared its phase stop on Phase ${phase}.`);
 }
 async function togglePriorityPause(user,payload) {
   requireGM(user);
@@ -7143,13 +7164,13 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     if(object.missile) {
       const struck=bagHit&&!training&&damage>0?object.missile:null;
       return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields,struck,
-        report:({queued})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${struck?"it is destroyed in flight":bagHit?training?"training round":"no damage":"miss"}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.`};
+        report:({queued,immediate=false})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${struck?"it is destroyed in flight":bagHit?training?"training round":"no damage":"miss"}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued,immediate)}`:""}.`};
     }
     const beacons=object.beacon&&damage>0?[{...object.beacon,amount:damage}]:[];
     const effect=training?"training round":lit?"target lit":!bagHit?"miss":obstacle||object.aim||beacons.length?`${damage} damage`:"no damage to the counter";
     const aimed=!automatic&&object.aim;
     return {weapon,patch:{...spent,"system.lastTarget":aimed?object.uuid:"","system.sustained":aimed?nextSustained(shot.sustained,weapon.system):0},cost,hits,fields,obstacle,beacons,
-      report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${effect}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued)}`:""}.${shot.smoke?flameSmokeText(placed):""}`};
+      report:({queued,placed,immediate=false})=>`${actor.name}, ${weapon.name} → ${object.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${effect}${hits.length?`; ${burstReports.join("; ")}; ${queueStatus(hits,queued,immediate)}`:""}.${shot.smoke?flameSmokeText(placed):""}`};
   }
   // A burst weapon aimed at the ground leaves nothing on the scene: its burst's hits are queued (issue #574).
   if(shot.groundBurst) {
@@ -7158,7 +7179,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     if(attacks.some(attack=>attack.hit))parts.push(`it bursts on the square: ${bursts(burstReports)}`);
     for(const stray of rolled.strays??[])parts.push(`${stray.text} quarter-inch squares; ${stray.stop?`it goes off against ${stray.stop} at ${at(stray)}`:`it comes down at ${at(stray)}${stray.off?", off the scene,":""}`} and bursts: ${bursts(stray.reports)}`);
     if(!parts.length)parts.push("it is out of range and reaches nothing");
-    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields:[],report:({queued})=>`${actor.name}, ${weapon.name} → ${target.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${parts.join("; ")}${hits.length?`; ${queueStatus(hits,queued)}`:""}.`};
+    return {weapon,patch:{...spent,"system.lastTarget":"","system.sustained":0},cost,hits,fields:[],report:({queued,immediate=false})=>`${actor.name}, ${weapon.name} → ${target.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${parts.join("; ")}${hits.length?`; ${queueStatus(hits,queued,immediate)}`:""}.`};
   }
   if(isFoamRocket(data)) {
     const foamHits=rolled.foamHits??0,size=foamFieldSize(data),at=ground?point:{x:shot.second.x,y:shot.second.y};
@@ -7166,7 +7187,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const fields=foamHits>0?[{scene:source.parent,name:"foam field",at,foamEffect:{cause:"foam rocket",count:foamHits,handledVehicle:rolled.foamTargetUuid??null},data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:"#e6eef2",fillAlpha:0.45,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind:FOAM_KIND,created:state.turn,checked:[]},state)}}}}]:[];
     const foamHitsUpdate=rolled.foamTargetUuid&&rolled.foamNextPrior!==null&&rolled.foamNextPrior!==undefined?{uuid:rolled.foamTargetUuid,count:rolled.foamNextPrior}:null;
     const extText=rolled.extRolls?.length?`; fire extinguish ${rolled.extRolls.map(e=>`1d6 [${e.dice.join(", ")}] = ${e.roll} vs 1–${e.threshold} (${e.extinguished?"out":"burns on"})`).join(", ")}`:"";
-    return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],...(foamHitsUpdate?{foamHitsUpdate}:{}),report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${foamHits>0?`${size.width} by ${size.length} inch foam counter ${placed?"placed":"could not be placed"}${rolled.foamTargetUuid?(rolled.paintProtected?"; paint-proof windshield prevents blinding":`; windows foamed through turn ${state.turn+3} (${queueStatus(own,queued)})`):""}${extText}.`:"miss; no foam counter placed."}`};
+    return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],...(foamHitsUpdate?{foamHitsUpdate}:{}),report:({queued,placed,immediate=false})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${foamHits>0?`${size.width} by ${size.length} inch foam counter ${placed?"placed":"could not be placed"}${rolled.foamTargetUuid?(rolled.paintProtected?"; paint-proof windshield prevents blinding":`; windows foamed through turn ${state.turn+3} (${queueStatus(own,queued,immediate)})`):""}${extText}.`:"miss; no foam counter placed."}`};
   }
   if(bagField&&bagHit) {
     // On the ground: a square field centred on the point (1"x1", or 1/2"x1/2" for sand). On a vehicle: the usual counter under it, except sand which has no effect.
@@ -7177,7 +7198,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
     const size=groundFieldSize(kind),under=ground?null:shot.second,at=ground?point:{x:under.x,y:under.y},long=(ground?size:UNDER_FIELD.length)*scale,wide=(ground?size:UNDER_FIELD.width)*scale,name=roadNames[kind];
     const fields=[{scene:source.parent,name:`${name} field`,at,data:{x:at.x*scale-wide/2,y:at.y*scale-long/2,rotation:ground?0:under.rotation,shape:{type:"r",width:wide,height:long},fillType:1,fillColor:{paint:"#c9a34b",oil:"#292535",burningOil:"#292535",ice:"#bfe3f2",sand:"#d6c598"}[kind],fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(ground?source:target)),flags:{[ID]:{hazard:hazardState({kind,...(glowBag(data)?{load:"glow"}:{}),...hazardTiming(kind,state),created:state.turn,checked:[]},state)}}}}];
     const coat=own.find(hit=>hit.coat)?.coat;
-    return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${size} by ${size} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
+    return {weapon,patch:{...spent,"system.lastTarget":automatic||ground?"":target.uuid,"system.sustained":automatic||ground?0:nextSustained(shot.sustained,weapon.system)},cost,hits,fields,report:({queued,placed,immediate=false})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}; modifiers ${JSON.stringify(modifiers)}; ${ground?`a ${size} by ${size} inch ${name} field ${placed?"placed":"could not be placed"}.`:`${coat?`it is coated${coat.double?", heavily,":""} through turn ${coat.until} (${queueStatus(own,queued,immediate)}); `:""}a ${name} field ${placed?"is left":"could not be left"} under it.`}`};
   }
   // A thrown mine counter (Compendium 1990 p. 77) is laid like a projected spike counter: centred on the square, on a hit only.
   const thrown=thrownMine(data),counterSize=thrown?THROWN_MINE_SIZE:0.5,counterName=thrown==="improvedMine"?"improved mine counter":thrown?"mine counter":"spike counter";
@@ -7185,7 +7206,7 @@ function resolveShot(actor,shot,rolled,state,rounds=shot.shotCount) {
   const fields=ground&&!bagField&&!stopped&&(strayed||attacks.some(attack=>attack.hit))?[{scene:source.parent,name:counterName,at,data:{x:(at.x-counterSize/2)*scale,y:(at.y-counterSize/2)*scale,rotation:0,shape:{type:"r",width:scale*counterSize,height:scale*counterSize},fillType:1,fillColor:thrown?"#c34843":"#b9c0c7",fillAlpha:0.4,strokeWidth:2,...fieldLevelData(levelOf(source)),flags:{[ID]:{hazard:{kind:thrown||"spikes",...(thrown&&fieldLoad(thrown,data.fieldLoad)?{load:fieldLoad(thrown,data.fieldLoad)}:{}),created:state.turn,checked:[]}}}}}]:[];
   if(shot.smoke)fields.push(flameSmokeField(source,shot.smoke,state));
   // A missile reaching its target was paid for when it left: nothing more is spent and its launcher's turn is not used.
-  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${strayed?`${strayed.text} quarter-inch squares; ${stopped?`no counter placed: ${stopped}`:`${counterName} ${placed?"placed":"not placed"} at (${Number(strayed.x.toFixed(3))}, ${Number(strayed.y.toFixed(3))})`}`:ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued)}${message}${ground?".":""}${carriedText(shot,rolled,queued)}${beaconText(rolled.beacons)}${shot.smoke?flameSmokeText(placed):""}`};
+  return {weapon,patch:shot.missile?{"system.lastTarget":""}:{...spent,"system.lastTarget":automatic?"":target.uuid,"system.sustained":automatic?0:nextSustained(shot.sustained,weapon.system)},cost:shot.missile?0:cost,hits,fields,beacons:rolled.beacons??[],report:({queued,placed,immediate=false})=>`${actor.name}, ${weapon.name} → ${target.name??target.actor.name}: ${attackText(attacks)}${attacks.length&&attacks.every(attack=>attack.guided)?"":`; modifiers ${JSON.stringify(modifiers)}`}; ${strayed?`${strayed.text} quarter-inch squares; ${stopped?`no counter placed: ${stopped}`:`${counterName} ${placed?"placed":"not placed"} at (${Number(strayed.x.toFixed(3))}, ${Number(strayed.y.toFixed(3))})`}`:ground?(attacks.some(attack=>attack.hit)?(placed?`${counterName} placed`:`${counterName} not placed`):bagField?"the bag bursts on the way; nothing is laid":thrown?"the mines scatter too thinly to do anything; no counter placed":"no counter placed"):lit!==undefined?(lit?"the target is lit; no damage.":"no damage."):bagField?"the bag bursts on the way; nothing is laid.":damageText({damage,hits:own,burstReports,training,harmless:rolled.harmless??0},queued,immediate)}${message}${ground?".":""}${carriedText(shot,rolled,queued,immediate)}${beaconText(rolled.beacons)}${shot.smoke?flameSmokeText(placed):""}`};
 }
 // Why spikes that went astray leave no counter where they came down, or "": off the scene, or something solid is in the way.
 function strayRefusal({source,muzzle},to,state) {
@@ -7227,20 +7248,20 @@ function strayStop({source,muzzle},to,state) {
   return nearest?{point:at(Math.max(0,nearest.distance-STRAY_STOP_GAP)),what:nearest.what}:null;
 }
 const attackText=attacks=>attacks.map(attack=>(attack.critical?`${criticalText(attack.critical)}, `:"")+(attack.guided?(attack.beam?`${attack.limpetDiverted?`${attack.limpetDiverted.note}, `:""}guided, 2d6 ${attack.dice}${attack.modifiers?.limpetBeacon?` +${attack.modifiers.limpetBeacon} beacon`:""} vs ${attack.required}${attack.modifiers?.limpetBeacon?"":" with no modifiers"}: ${attack.diverted?"drawn off":attack.hit?"hit":"miss"}`:"guided, no guiding beam on the target: miss"):`2d6 ${attack.dice}, ${attack.modifiers?.salvo?`salvo ${attack.modifiers.salvo}, `:""}total ${attack.total} vs ${attack.required}: ${attack.pod==="pod"?"the pod is hit":attack.pod==="side"?"the pod is missed and the side is struck":attack.mineDie?`hit, mines 1d6 ${attack.mineDie}: ${attack.hit?"they go off":"they do not go off, a miss"}`:attack.hit?"hit":"miss"}`)).join("; ");
-function damageText({damage,hits,burstReports,training,harmless=0},queued) {
+function damageText({damage,hits,burstReports,training,harmless=0},queued,immediate=false) {
   if(training)return "training round: the hit is marked and does nothing.";
   if(harmless&&!hits.length)return `no damage: ${SOFT_NOTHING}.`;
   const direct=hits.filter(hit=>!hit.personalBurst);
   const dice=direct.filter(hit=>hit.dice?.length).map(hit=>`[${hit.dice.join(", ")}]`);
   const rolls=dice.length?` Damage dice: ${dice.join("; ")}.`:"";
-  const burst=burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued)}.`:"";
-  return `${damage} damage ${queueStatus(direct,queued)}.${rolls}${burst}`;
+  const burst=burstReports.length?` ${burstReports.join("; ")}; ${queueStatus(hits.filter(hit=>hit.personalBurst),queued,immediate)}.`:"";
+  return `${damage} damage ${queueStatus(direct,queued,immediate)}.${rolls}${burst}`;
 }
 // What became of the shot's misses, when the shooter let them carry on.
-function carriedText({carry},{attacks,carried},queued) {
+function carriedText({carry},{attacks,carried},queued,immediate=false) {
   if(!carry||attacks.every(attack=>attack.hit||attack.pod==="side"))return "";
   if(!carried)return ` The miss goes no further: ${carry.none}.`;
-  return ` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${attackText(carried.attacks)}; modifiers ${JSON.stringify(carry.modifiers)}; ${damageText(carried,queued)}`;
+  return ` The miss carries on to ${carry.target.name??carry.target.actor.name}: ${attackText(carried.attacks)}; modifiers ${JSON.stringify(carry.modifiers)}; ${damageText(carried,queued,immediate)}`;
 }
 
 // An unaimed shot with nothing on its fixed line still spends its shot.
@@ -7567,7 +7588,8 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     const structures=entries.flatMap(({rolled})=>(rolled.groups??[{rolled}]).flatMap(({rolled:part})=>
       [...(part.structures??[]),...(part.carried?.structures??[])]));
     const outcomes=structures.length?await applyStructuralFire(entries[0].shot.source,structures,hits,structuralDeps(state,entries[0].shot.source.parent)):[];
-    const reports=await followUps(actor,results,state,note,hits);
+    const immediateDeluxe=Boolean(deluxe(state)&&!scheduledAuto&&phaseLockDepth===0&&!entries.some(entry=>entry.shot?.missile));
+    const reports=await followUps(actor,results,state,note,hits,{immediate:immediateDeluxe});
     reports.push(...outcomes);
     // Only a committed launch gives a homing lock. A jammed launch has no flight.
     for(const [index,{shot}] of entries.entries())if(results[index].flight&&shot.launch?.detector)
@@ -7583,13 +7605,13 @@ async function commitShots(actor,entries,state,{deployment=null,note="",schedule
     if(contacts.length)await answerIncomingFire(actor,contacts,state,reports,contact);
     // Deluxe 1985 p. 14: direct attacks resolve and apply damage immediately and sequentially.
     // Phase-end calls (phaseLockDepth > 0, e.g. missile arrival or automatic fire) already drain pending hits inside advancePhase.
-    if(deluxe(state)&&!scheduledAuto&&phaseLockDepth===0&&!entries.some(entry=>entry.shot?.missile)&&state.pending.length&&encounterHolds(state)) {
+    if(immediateDeluxe&&state.pending.length&&encounterHolds(state)) {
       await runPhaseLocked(()=>settleImmediateHits(state,reports));
     }
     return reports;
   }catch(error){if(error?.committed)throw error;const failure=new Error(`${actor.name}: the vehicle update saved, but its follow-ups failed (${rejectionText(error)}); check the damage queue and the scene.`);failure.publicMessage=`${actor.name}: the vehicle update saved, but its follow-ups failed (the GM has the reason); check the damage queue and the scene.`;failure.committed=true;throw failure;}
 }
-async function followUps(actor,results,state,note,hits) {
+async function followUps(actor,results,state,note,hits,{immediate=false}={}) {
   const missed=[],unplaced=new Set(),unqueued=new Set();
   // Queued only while the encounter holds. After any save, resolved or rejected, each hit's id found in the queue confirms it.
   if(hits.length&&!encounterHolds(state)){hits.forEach(hit=>unqueued.add(hit));missed.push(`the damage was not queued (the encounter moved on); apply it by hand: ${hits.map(damageNote).join(", ")}`);}
@@ -7657,7 +7679,8 @@ async function followUps(actor,results,state,note,hits) {
     const result=await placeField(field,state);if(!result.placed)unplaced.add(field);missed.push(...result.missed);if(result.notes?.length)extra.push(...result.notes);
   }
   const reports=[...results.map(result=>{
-    const text=result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field))});
+    // A partial follow-up throws before immediate settlement. Report only what reached the queue.
+    const text=result.report({queued:hit=>!unqueued.has(hit),placed:!result.fields.some(field=>unplaced.has(field)),immediate:immediate&&!missed.length});
     const cover=result.patch?.["system.portPatch"]==="blown"?" The firing-port cover was blown away.":"";
     return text+cover+suppressedShot(result.weapon);
   }),...extra,...(note?[note]:[])];
@@ -7781,7 +7804,11 @@ const fieldAt=field=>`the ${field.name} at (${Number(field.at.x.toFixed(3))}, ${
 // The encounter this action read is still the live one, resolved by this GM.
 const encounterHolds=state=>{const live=encounter(),members=live.participants??[];return primaryGM()&&live.active&&live.id===state.id&&live.turn===state.turn&&live.phase===state.phase&&members.length===state.participants.length&&members.every(uuid=>state.participants.includes(uuid));};
 // Hits by queue confirmation (`queued`, per hit): all, none, or the amounts of each.
-const queueStatus=(hits,queued)=>{const sum=list=>list.reduce((total,hit)=>total+hit.amount,0),done=hits.filter(queued);return done.length===hits.length?"queued for phase end":done.length?`(${sum(done)} queued for phase end, ${sum(hits)-sum(done)} not queued)`:"not queued";};
+function queueStatus(hits,queued,immediate=false) {
+  const label=immediate?"applied immediately":"queued for phase end";
+  const sum=list=>list.reduce((total,hit)=>total+hit.amount,0),done=hits.filter(queued);
+  return done.length===hits.length?label:done.length?`(${sum(done)} ${label}, ${sum(hits)-sum(done)} not queued)`:"not queued";
+}
 // Any rejected value, as text.
 const rejectionText=error=>String((error instanceof Error?error.message:error)??"unknown error").replace(/\.$/,"");
 // A hit as the GM would apply it: amount, target (named, with its UUID so the right document is damaged), part and kind of damage.

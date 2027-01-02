@@ -715,6 +715,7 @@ async function send(args,{command,actorUuid,payload}) {
     }
     const query=deps.usesGmQuery(command);
     const message=await (query?deps.requestGmQueryReport:deps.requestAction)(command,actorUuid,payload);
+    if(query&&message?.silent===true)return gate.resolveGmQuery(key,{status:message.status??"complete"},options);
     const current=message?.id?deps.getMessage(message.id)??message:message;
     const result=gate.attachCreatedMessage(key,current,options);
     if(result?.ignored)return result;

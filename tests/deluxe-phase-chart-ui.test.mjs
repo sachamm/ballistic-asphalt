@@ -76,8 +76,8 @@ test("Tactical Bar VM and Participant Drawer render 11-beat strip, Master Phase 
   await dispatch({...baseArgs(),action:"barReclaimMovement",target:{dataset:{}}});
   await dispatch({...baseArgs(),action:"barTogglePhaseStop",target:{dataset:{phase:"4"}}});
   await dispatch({...baseArgs(),action:"barTogglePriorityPause",target:{dataset:{}}});
-  assert.deepEqual(queried.map(q=>q.action),["lockSpeed"],"lockSpeed dispatches through private GM query transport");
-  assert.deepEqual(sent.map(s=>s.action),["revealSpeeds","reclaimMovement","togglePhaseStop","togglePriorityPause"]);
+  assert.deepEqual(queried.map(q=>q.action),["lockSpeed","togglePhaseStop"]);
+  assert.deepEqual(sent.map(s=>s.action),["revealSpeeds","reclaimMovement","togglePriorityPause"]);
 
   const drawerHbs=readFileSync(new URL("../templates/participant-drawer.hbs",import.meta.url),"utf8");
   assert.match(drawerHbs,/data-drawer-matrix/);
@@ -148,11 +148,26 @@ function walker() {
   return person;
 }
 
+test("silent phase stop successes and refusals release the same command gate without a chat card",async()=>{
+  const actor=walker(),ui={};
+  const state={id:"e1",turn:1,phase:1,active:true,participants:[actor.uuid],rules:rulesOf(deluxe)};
+  const input={user:gm,state,actor,participants:[actor]};
+  const context=buildTacticalBarContext(input);
+  for(const status of ["complete","failed","complete"]) {
+    const dispatch=createTacticalBarDispatch({requestGmQueryReport:async()=>({silent:true,status})});
+    const result=await dispatch({action:"barTogglePhaseStop",target:{dataset:{phase:"7"}},ui,app:{},input,context});
+    assert.equal(result.terminal,true);
+    assert.equal(result.released,true);
+    assert.equal(result.entry.status,status);
+    assert.equal(ui.commandGate.allEntries()[0].status,status);
+  }
+});
+
 test("owners and GMs can pin a pedestrian stop from the strip and matrix",async()=>{
   const person=walker();
   const state={id:"e1",turn:1,phase:1,active:true,participants:[person.uuid],rules:rulesOf(deluxe)};
   const sent=[];
-  const dispatch=createTacticalBarDispatch({requestAction:async(action,uuid,payload)=>{
+  const dispatch=createTacticalBarDispatch({requestGmQueryReport:async(action,uuid,payload)=>{
     sent.push({action,uuid,payload});
     return {id:"stop",flags:{"ballistic-asphalt":{status:"complete"}}};
   }});
@@ -174,10 +189,11 @@ for(const type of ["vehicle","pedestrian"])test(`drawer ${type} actions use row 
   const row=type==="vehicle"?mockCar("v1","Viper",{isOwner:true}):walker();
   const other=mockCar("v2","Other");
   const sent=[];
-  const dispatch=createTacticalBarDispatch({requestAction:async(action,uuid,payload)=>{
+  const record=async(action,uuid,payload)=>{
     sent.push({action,uuid,payload});
     return {id:"m"+sent.length,flags:{"ballistic-asphalt":{status:"complete"}}};
-  }});
+  };
+  const dispatch=createTacticalBarDispatch({requestAction:record,requestGmQueryReport:record});
   const state={id:"e1",turn:1,phase:1,active:true,participants:[row.uuid,other.uuid],rules:rulesOf(deluxe)};
   const allowed=uuid=>uuid===row.uuid;
   const obligations={mayHold:allowed,mayReclaim:allowed};
