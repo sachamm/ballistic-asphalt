@@ -187,8 +187,10 @@ test("only the GM runs the chase, and a Region that was not saved is reported",a
 });
 
 test("the open roll adds Luck and has no target to beat",()=>{
-  assert.deepEqual(catchAllRoll({dice:7,luck:2,modifier:-1}),{dice:7,bonus:2,total:8});
-  assert.deepEqual(catchAllRoll({dice:2,luck:0}),{dice:2,bonus:0,total:2});
+  for(const [luck,bonus] of [[-1,0],[0,1],[1,2],[2,3]]) {
+    assert.deepEqual(catchAllRoll({dice:7,luck}),{dice:7,bonus,total:7+bonus});
+  }
+  assert.deepEqual(catchAllRoll({dice:7,luck:0,modifier:-2}),{dice:7,bonus:1,total:6});
   assert.equal(catchAllRoll({dice:7}).total,7,"untrained takes nothing off");
   assert.throws(()=>catchAllRoll({dice:13}),RangeError);
 });
@@ -198,12 +200,12 @@ test("in play a character rolls with Luck, less 2 while wounded, and nothing is 
   const before=JSON.stringify(p.system);
   const total=text=>Number(/total (-?\d+)/.exec(text)[1]),dice=text=>Number(/2d6 (\d+)/.exec(text)[1]);
   const healthy=await command("luckRoll",p,{modifier:1});
-  assert.match(healthy,/2d6 6 \[3, 3\], Luck \+2, additional modifier 1, total 9/);
-  assert.equal(total(healthy),dice(healthy)+3);assert.match(healthy,/Luck \+2.*Higher is better/);assert.doesNotMatch(healthy,/success|failure/);
+  assert.match(healthy,/2d6 6 \[3, 3\], Luck \+3, additional modifier 1, total 10/);
+  assert.equal(total(healthy),dice(healthy)+4);assert.match(healthy,/Luck \+3.*Higher is better/);assert.doesNotMatch(healthy,/success|failure/);
   assert.equal(JSON.stringify(p.system),before);
   p.system.health.value=2;
   const wounded=await command("luckRoll",p);
-  assert.equal(total(wounded),dice(wounded));
+  assert.equal(total(wounded),dice(wounded)+1);
   p.system.health.value=0;
   await assert.rejects(command("luckRoll",p),/unconscious/);
   // A character who never learned Luck may still roll.
