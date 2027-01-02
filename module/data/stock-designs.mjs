@@ -221,7 +221,7 @@ export const STOCK_DESIGNS=Object.freeze({
       guard("rear-left",9,{armorType:"reflective"}),guard("rear-right",9,{armorType:"reflective"})
     ]
   }),
-  mesaCaravan:Object.freeze({
+  mesaWayfarer:Object.freeze({
     name:"Mesa Wayfarer",
     role:"Two-crew armored camper with a turret rotary machine gun, forward rocket launcher, rear flaming oil and fireproof armor.",
     design:{body:"camper",chassis:"extraHeavy",suspension:"heavy",plant:"car5",tire:"solid",wheels:6,armorType:"fireproof"},

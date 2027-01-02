@@ -280,7 +280,7 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert.equal(stdHeli.cargoUsed, 2, "rear weapon and its extraMag charge helicopter cargoUsed");
   assert.equal(stdHeli.cost, 40000 + 20000 + 1500 + 550);
 
-  // Legal Grasshopper (heliMini ONLY, ground accel 5, air accel 5)
+  // Legal helicopter conversion (heliMini ONLY, ground accel 5, air accel 5)
   const grasshopper = deluxeConstruction({
     design: { body: "luxury", grasshopper: true, grasshopperPlant: "heliMini", suspension: "light", tire: "reinforced" },
     crew: 1,
@@ -522,7 +522,7 @@ test("deluxe-1985-verifier enforces Deluxe construction math, rules parity, and 
   assert.equal(badCrossBody.valid, false);
   for (const needle of [
     "Sidecars", "sidecarSide", "Truck beds", "Cab doors", "Armored weapon box",
-    "Assault ramp", "Sleeper areas", "Luxury passenger", "Pontoons", "Stowaway",
+    "Assault ramp", "Sleeper areas", "Luxury passenger", "Pontoons", "Collapsible",
     "Reversed trike", "Wheel ramps", "Kingpin", "trailerFrontWheels",
     "Trailer conversions", "grasshopperPlant"
   ]) {

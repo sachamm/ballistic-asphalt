@@ -102,7 +102,7 @@ export const DELUXE_VEHICLE_ROSTER = Object.freeze([
   Object.freeze({ key: "v-semi-van-d60", name: "Crossroads Citadel-40", body: "semiVan", family: "semiTrailer", division: "div60", role: "escort", manufacturer: "crossroads", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "v-semi-tank-d80", name: "Crossroads Refinery-40", body: "semiTanker", family: "semiTrailer", division: "div80", role: "freight", manufacturer: "crossroads", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "v-semi-dump-d100", name: "Sentinel Bulwark-40", body: "semiDumper", family: "semiTrailer", division: "div100", role: "military", manufacturer: "sentinel", ruleset: "deluxe-1985" }),
-  // Wave R1-2B: Helicopters & Grasshopper (5)
+  // Wave R1-2B: Helicopters and convertible vehicles (5)
   Object.freeze({ key: "v-hel-one-d40", name: "Kestrel Pipit", body: "heliOneMan", family: "helicopter", division: "div40", role: "offroad", manufacturer: "kestrel", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "v-hel-small-d60", name: "Kestrel Goshawk", body: "heliSmall", family: "helicopter", division: "div60", role: "medical", manufacturer: "kestrel", ruleset: "deluxe-1985" }),
   Object.freeze({ key: "v-hel-std-d100", name: "Kestrel Petrel", body: "heliStandard", family: "helicopter", division: "div100", role: "police", manufacturer: "kestrel", ruleset: "deluxe-1985" }),

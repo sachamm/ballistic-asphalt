@@ -65,8 +65,8 @@ export async function attachUnderRifle(actor,payload,state,user) {
     return `${actor.name}: detached ${ur.name}.`;
   }
   const host=actor.items.get(hostId);
-  if(!host||!underRifleHostEligible(host)||host.id===ur.id||(host.system.quantity??1)!==1)throw new Error("Attach an under-rifle weapon to an available rifle or rocket-shell pistol.");
-  if(actor.items.some(entry=>entry.id!==ur.id&&underRifleItem(entry)&&entry.system.attachedTo===host.id))throw new Error("A rifle or rocket-shell pistol may carry at most one under-rifle weapon.");
+  if(!host||!underRifleHostEligible(host)||host.id===ur.id||(host.system.quantity??1)!==1)throw new Error("Attach an under-rifle weapon to an available rifle or rocket-shell gun.");
+  if(actor.items.some(entry=>entry.id!==ur.id&&underRifleItem(entry)&&entry.system.attachedTo===host.id))throw new Error("A rifle or rocket-shell gun may carry at most one under-rifle weapon.");
   const proposed=actor.items.contents.map(entry=>entry.id===ur.id?{id:entry.id,name:entry.name,type:entry.type,system:{...entry.system,attachedTo:host.id}}:entry);
   attachedUnderRifle(proposed.find(entry=>entry.id===ur.id),proposed);
   await savePerson(actor,{items:[itemPatch(ur,{"system.attachedTo":host.id})]},()=>ur.system.attachedTo===host.id,`attaching ${ur.name} to ${host.name}`);
@@ -202,7 +202,7 @@ export async function fireGyroslugger(actor,payload,state,user,{tokenFor,tokenPo
     throw new Error("Choose an available unstored individual rocket-shell weapon.");
   }
   if(underRifleItem(weapon)&&!attachedUnderRifle(weapon,actor.items.contents)) {
-    throw new Error("Attach this under-rifle weapon to a rifle or rocket-shell pistol first.");
+    throw new Error("Attach this under-rifle weapon to a rifle or rocket-shell gun first.");
   }
   const {rounds}=gyroLoadedRounds(data);
   if(!rounds.length)throw new Error("This rocket-shell weapon is empty.");

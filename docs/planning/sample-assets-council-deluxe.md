@@ -159,7 +159,7 @@ weighted mean was 9.9804 and the lowest score was 9.961.
 | v-10w-tipper-d60 | Crossroads Quarry Tipper | 10.00 | 9.98 | 9.99 | 9.991 |
 | v-bus-mini-d25 | Highline Hopper | 10.00 | 9.93 | 9.96 | 9.967 |
 | v-bus-mini-lux-d30 | Meridian Parlor Mini | 10.00 | 9.92 | 9.95 | 9.961 |
-| v-bus-30-d40 | Highline Express 30 | 10.00 | 9.94 | 9.95 | 9.967 |
+| v-bus-30-d40 | Highline Crosstown 30 | 10.00 | 9.94 | 9.95 | 9.967 |
 | v-bus-40-d80 | Highline Flagship 40 | 10.00 | 9.97 | 9.98 | 9.985 |
 | v-trl-mini-d5 | Crossroads Pod-3 | 10.00 | 9.97 | 10.00 | 9.991 |
 | v-trl-flat-d10 | Crossroads Deck-10 | 10.00 | 9.98 | 10.00 | 9.994 |

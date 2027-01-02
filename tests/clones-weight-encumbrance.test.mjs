@@ -350,7 +350,7 @@ test("Optional weight-based encumbrance: printed weights, Bodybuilding shift, sp
 
   // 3) personalGyroShell weighs 1 lb and does not consume ready weapon hands
   const gs1=structuredClone(PERSONAL_PRESETS.gyroslugger1);
-  const gyroSpare={id:"gsShell",type:"equipment",name:"Gyroslugger HE Shell",system:{personal:true,kind:"personalGyroShell",personalProfile:"gyroslugger1",quantity:2}};
+  const gyroSpare={id:"gsShell",type:"equipment",name:"Rocket-shell gun HE shell",system:{personal:true,kind:"personalGyroShell",personalProfile:"gyroslugger1",quantity:2}};
   const gsLoad=evaluateWeightLoadout([gs1,gyroSpare]);
   assert.equal(gsLoad.valid,true);
   assert.equal(gsLoad.totalWeightLbs,16,"14 lb GS1 + 2 x 1 lb gyroslugger spares");

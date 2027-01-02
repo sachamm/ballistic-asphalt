@@ -752,6 +752,6 @@ test("Deluxe car-only convertible helicopter allows only midsize/luxury, no turr
       weight: 4200,
       ...extra
     });
-    assert.equal(res.valid, false, `Grasshopper should reject ${label}`);
+    assert.equal(res.valid, false, `Helicopter conversion should reject ${label}`);
   }
 });

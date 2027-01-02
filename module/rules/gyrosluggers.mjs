@@ -56,7 +56,7 @@ export function gyroRoundsCost(rounds,capacity) {
 }
 
 export function gyroLoadedRounds(data) {
-  if(data?.kind!==GYROSLUGGER_KIND)throw new Error("Choose a rocket-shell pistol or under-rifle rocket-shell gun.");
+  if(data?.kind!==GYROSLUGGER_KIND)throw new Error("Choose a standalone or under-rifle rocket-shell gun.");
   const capacity=finite(data.ammunition?.max,"Rocket-shell weapon capacity",{min:1,max:2,integer:true});
   const rounds=validateGyroRounds(data.rounds??[],capacity);
   if(rounds.length!==data.ammunition.value)throw new Error("Record the exact shell load order matching the loaded shell count before using this rocket-shell weapon.");
