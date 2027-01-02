@@ -93,6 +93,7 @@ export function vehicleSpeedBlocker({vehicle,items=[],driver=null,vehicleUuid,st
   if(cycleDown(local))return blocker(FALLEN_REASON);
   if(wheelsDisabled(vehicle,items))return blocker("Missing wheels prevent acceleration and braking; this vehicle coasts at 30 mph less each turn.","The GM can record replacement wheels between encounters.");
   if(isDeluxeRuleset(ruleset)) {
+    if(state.accStage?.revealedTurn===speedTurnKey(state))return blocker("Turn speeds have already been revealed for this turn.","Wait until next turn's Phase 1 before changing speed.");
     const phaseGate=speedChangeBlocker({phase:state.phase,movementStarted:state.movementStarted,changed:local.speedChangedTurn===speedTurnKey(state),ruleset});
     if(phaseGate)return blocker(phaseGate,/already changed/.test(phaseGate)?"Each vehicle may change speed once per turn.":"Speed changes are only permitted in Phase 1 before movement begins.");
   } else if(state.movementStarted)return blocker("Change speed before movement starts in this phase.","Speed can change only before any counter moves in a phase.");

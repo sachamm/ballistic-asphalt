@@ -98,7 +98,7 @@ test("dispatched actions use plain feedback and pending cards while preserving c
     for(const name of names.match(/\w+_ACTIONS/g))for(const key of service[name])actions.add(key);
   }
   for(const key of ["fireGyroslugger","loadGyroslugger","reloadGyroslugger","setupGyroShell","buyGyroShell","toggleWindjammer","stockDesign","pickUpObstacle","personalAttack"])assert.ok(actions.has(key),key);
-  for(const [key,value] of Object.entries({game:{users:{activeGM:{}}},foundry:{utils:{escapeHTML:String}},ChatMessage:{create:data=>data}})) {
+  for(const [key,value] of Object.entries({game:{user:{id:"player"},users:{activeGM:{id:"gm",query:async()=>"Speed choice locked."}},settings:{get:()=>({})}},foundry:{utils:{escapeHTML:String,deepClone:structuredClone}},ChatMessage:{create:data=>data}})) {
     const prior=Object.getOwnPropertyDescriptor(globalThis,key);
     t.after(()=>prior?Object.defineProperty(globalThis,key,prior):delete globalThis[key]);
     globalThis[key]=value;
@@ -106,6 +106,7 @@ test("dispatched actions use plain feedback and pending cards while preserving c
   for(const action of actions) {
     const message=await requestAction(action,"Actor.example");
     assert.equal(message.flags["ballistic-asphalt"].command.action,action);
+    if(action==="lockSpeed")assert.match(message.content,/Speed choice locked/);
     const feedback=actionFeedbackText({action,stage:"pending"});
     const coined=/gyroslugger|gyro\s*shell|grasshopper|stowaway|windjammer|stock\s*design/i;
     assert.doesNotMatch(feedback,coined,action);
