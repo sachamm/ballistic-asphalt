@@ -54,9 +54,22 @@ export function channelTarget(manifest,stage,current) {
 
 /** Confirm that the public download is the tested archive before offering it. */
 export async function checkPublicArchive(plan,sha256,request=fetch) {
-  const response=await request(plan.download);
-  if(!response.ok)throw new Error(`The release archive is not public yet (HTTP ${response.status}): ${plan.download}`);
-  if(createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex")!==sha256)throw new Error("The public archive is not the archive that was tested.");
+  await verifyDownload(plan.download,sha256,"archive",request);
+}
+
+async function verifyDownload(url,sha256,label,request) {
+  const response=await request(url);
+  if(!response.ok)throw new Error(`The release ${label} is not public yet (HTTP ${response.status}): ${url}`);
+  if(createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("hex")!==sha256)throw new Error(`The public ${label} is not the ${label} that was tested.`);
+}
+
+export async function checkPublicArchives(plan,{archive,source},request=fetch) {
+  const assets=[[plan.download,archive,"archive"],[plan.sourceDownload,source,"source archive"]];
+  for(const [url,hash,label] of assets) {
+    if(typeof url!=="string"||!URL.canParse(url)||!["https:","http:"].includes(new URL(url).protocol))throw new Error(`Missing or invalid public ${label} URL.`);
+    if(typeof hash!=="string"||!/^[a-f0-9]{64}$/i.test(hash))throw new Error(`Missing or invalid ${label} SHA-256 hash.`);
+  }
+  for(const [url,hash,label] of assets)await verifyDownload(url,hash.toLowerCase(),label,request);
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
@@ -69,7 +82,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href) {
   let current;
   try{current=JSON.parse(await readFile(target,"utf8"));}catch(error){if(error.code!=="ENOENT")throw error;}
   const {plan}=channelTarget(manifest,evidence.stage,current);
-  await checkPublicArchive(plan,evidence.archive.sha256);
+  await checkPublicArchives(plan,{archive:evidence.archive?.sha256,source:evidence.source?.sha256});
   await mkdir(dirname(target),{recursive:true});await writeFile(target,bytes);
   console.log(`Wrote ${path} for ${manifest.version}. Players see it only after this change is reviewed and merged into main.`);
 }

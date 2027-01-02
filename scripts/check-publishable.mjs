@@ -19,6 +19,7 @@ const plan=releaseLinks({repository,channel,version:manifest.version,stage:evide
 execFileSync(process.execPath,[fileURLToPath(new URL("check-release.mjs",import.meta.url)),resolve(directory,plan.archive)],{stdio:["ignore","ignore","inherit"]});
 const build=JSON.parse(await read(`${plan.archive}.build.json`)),notes=(await read("RELEASE-NOTES.md")).toString("utf8"),manifestSha256=hash(manifestBytes);
 const problems=[];
+if(build.source?.file!==plan.sourceArchive)problems.push(`Source archive filename ${build.source?.file} does not match expected ${plan.sourceArchive}`);
 const sums=`${build.package.sha256}  ${build.package.file}\n${build.source.sha256}  ${build.source.file}\n${manifestSha256}  system.json\n`;
 if((await read("SHA256SUMS")).toString("utf8")!==sums)problems.push("SHA256SUMS does not match the assets");
 const {archiveEntries}=await import("./archive.mjs");

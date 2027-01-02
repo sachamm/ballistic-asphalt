@@ -6,7 +6,9 @@ export function releaseLinks({repository,version,channel,stage}) {
   if(!["alpha","beta","release"].includes(stage))throw new Error("Choose alpha, beta or release stage.");
   if(channel==="stable"&&(stage!=="release"||version.startsWith("0.")||version.includes("-")))throw new Error("The release policy keeps alpha, beta and prerelease builds in the testing channel.");
   const url=`https://github.com/${repository}`,tag=`v${version}`,archive=`ballistic-asphalt-${version}.zip`;
-  return {repository,version,channel,stage,tag,archive,url,
+  const sourceArchive=`ballistic-asphalt-${version}-source.zip`;
+  return {repository,version,channel,stage,tag,archive,sourceArchive,url,
     manifest:`https://raw.githubusercontent.com/${repository}/main/channels/${channel}/system.json`,
-    download:`${url}/releases/download/${tag}/${archive}`};
+    download:`${url}/releases/download/${tag}/${archive}`,
+    sourceDownload:`${url}/releases/download/${tag}/${sourceArchive}`};
 }

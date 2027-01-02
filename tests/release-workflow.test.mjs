@@ -47,6 +47,12 @@ test("candidate preparation audits real archives, retains matching source and re
   assert.match(notes,/## Player-visible changes\n\nA written change\.\n\n## Supported rules and editions\n\nTODO:/);
   await writeFile(join(output,"RELEASE-NOTES.md"),notes.replace(/^TODO:.*$/gm,"Tested on Foundry 14.370."));
   const ready=run("check-publishable.mjs",output);assert.match(ready,/Nothing was uploaded/);assert.match(ready,new RegExp(`gh release create v0\\.2\\.0-alpha\\.1 .*--draft --prerelease --target ${sha}`));
+  const sums=await readFile(join(output,"SHA256SUMS"),"utf8");
+  await copyFile(join(output,build.source.file),join(output,"renamed.zip"));
+  await writeFile(`${archive}.build.json`,JSON.stringify({...build,source:{...build.source,file:"renamed.zip"}}));
+  await writeFile(join(output,"SHA256SUMS"),sums.replace(build.source.file,"renamed.zip"));
+  assert.throws(()=>run("check-publishable.mjs",output),/Source archive filename renamed\.zip does not match expected ballistic-asphalt-0\.2\.0-alpha\.1-source\.zip/);
+  await writeFile(`${archive}.build.json`,JSON.stringify(build));
   await writeFile(join(output,"SHA256SUMS"),"0  other.zip\n");assert.throws(()=>run("check-publishable.mjs",output),/SHA256SUMS does not match/);
   await writeFile(join(output,"ballistic-asphalt-0.2.0-alpha.1-source.zip"),Buffer.from("corrupt"));
   assert.throws(()=>run("check-release.mjs",archive),/checksum mismatch/);

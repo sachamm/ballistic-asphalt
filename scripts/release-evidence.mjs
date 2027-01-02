@@ -21,7 +21,8 @@ export function evidenceProblems(evidence,{commit,version,channel,packageSha256,
   same("commit",evidence.commit,commit);same("version",evidence.version,version);same("install archive",evidence.archive?.sha256,packageSha256);
   same("source archive",evidence.source?.sha256,sourceSha256);same("manifest",evidence.manifestSha256,manifestSha256);
   if(evidence.channel!==channel)problems.push("Evidence: channel does not match the manifest's update link");
-  if(!/^14\.\d+$/.test(evidence.foundryBuild??""))problems.push("Evidence: record the exact Foundry build, such as 14.370");
+  const match=/^([1-9]\d*)\.\d+$/.exec(evidence.foundryBuild);
+  if(!match||Number(match[1])<14)problems.push("Evidence: record the exact Foundry build, such as 14.370");
   else if(verified!==undefined&&verified!==evidence.foundryBuild)problems.push(`Evidence: the manifest claims Foundry ${verified}, but this archive was tested on ${evidence.foundryBuild}`);
   const checks=Array.isArray(evidence.checks)?evidence.checks:[];
   for(const {id,optional}of releaseChecks) {

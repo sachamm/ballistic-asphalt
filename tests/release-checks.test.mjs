@@ -7,7 +7,7 @@ import {contentProblems,runtimeProblems,manifestLinkProblems} from "../scripts/r
 import {evidenceTemplate,evidenceProblems,skippedChecks} from "../scripts/release-evidence.mjs";
 import {releaseNotesTemplate,releaseNoteProblems,noteSections} from "../scripts/release-notes.mjs";
 import {releaseLinks} from "../scripts/release-plan.mjs";
-import {compareVersions,foundryOffersUpdate,channelTarget,checkPublicArchive} from "../scripts/promote-channel.mjs";
+import {compareVersions,foundryOffersUpdate,channelTarget,checkPublicArchive,checkPublicArchives} from "../scripts/promote-channel.mjs";
 
 const text=value=>Buffer.from(value);
 const manifestFor=(version,channel,stage)=>{const plan=releaseLinks({repository:"example/project",version,channel,stage});return {id:"ballistic-asphalt",version,url:plan.url,manifest:plan.manifest,download:plan.download};};
@@ -57,6 +57,17 @@ const passed=()=>{const evidence=evidenceTemplate({commit:identity.commit,versio
   evidence.foundryBuild="14.370";for(const check of evidence.checks)Object.assign(check,{result:"passed",evidence:"Done."});return evidence;};
 const check=(evidence,id)=>evidence.checks.find(item=>item.id===id);
 
+test("evidence requires an exact matching build from Foundry generation 14 or later",()=>{
+  for(const foundryBuild of ["14.371","15.1","20.0"]) {
+    const evidence={...passed(),foundryBuild};
+    assert.deepEqual(evidenceProblems(evidence,{...expected,verified:foundryBuild}),[]);
+    assert.match(evidenceProblems(evidence,expected).join("\n"),/manifest claims Foundry/);
+  }
+  for(const foundryBuild of ["13.348","014.371","14","14.371-beta"]) {
+    assert.match(evidenceProblems({...passed(),foundryBuild},{...expected,verified:foundryBuild}).join("\n"),/exact Foundry build/);
+  }
+});
+
 test("evidence must be complete, for this exact build, and match the claimed Foundry build",()=>{
   assert.deepEqual(evidenceProblems(passed(),expected),[]);
   for(const [change,pattern]of [
@@ -100,6 +111,22 @@ test("a channel refuses a version that Foundry would not offer as an update",()=
   assert.equal(target("0.2.1","0.2.0-alpha.1"),"channels/testing/system.json");
   // Foundry alone would accept this step back from a finished version.
   assert(foundryOffersUpdate("0.2.0-alpha.1","0.2.0"));assert.throws(()=>target("0.2.0-alpha.1","0.2.0"),/already offers/);
+});
+
+test("promotion requires both public archives to match the tested bytes",async()=>{
+  const plan={download:"https://example.invalid/install.zip",sourceDownload:"https://example.invalid/source.zip"};
+  const hash=value=>createHash("sha256").update(value).digest("hex");
+  const hashes={archive:hash("install"),source:hash("source")};
+  const reply=missing=>async url=>new Response(url===plan.download?"install":"source",{status:url===missing?404:200});
+  await checkPublicArchives(plan,hashes,reply());
+  for(const [key,field,label] of [["archive","download","archive"],["source","sourceDownload","source archive"]]) {
+    await assert.rejects(checkPublicArchives(plan,hashes,reply(plan[field])),new RegExp(label+" is not public yet .*404"));
+    await assert.rejects(checkPublicArchives(plan,{...hashes,[key]:"0".repeat(64)},reply()),new RegExp("not the "+label+" that was tested"));
+    for(const value of [undefined,"bad","z".repeat(64)]) {
+      await assert.rejects(checkPublicArchives(plan,{...hashes,[key]:value},reply()),new RegExp(label+" SHA-256"));
+      await assert.rejects(checkPublicArchives({...plan,[field]:value},hashes,reply()),new RegExp(label+" URL"));
+    }
+  }
 });
 
 test("a channel offers a version only when the public archive is the tested one",async()=>{

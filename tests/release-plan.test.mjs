@@ -7,6 +7,8 @@ test("testing and stable releases retain separate manifests and version-specific
   const testing=releaseLinks({repository:"example/ballistic-asphalt",version:"0.2.0-alpha.1",channel:"testing",stage:"alpha"});
   assert.equal(testing.manifest,"https://raw.githubusercontent.com/example/ballistic-asphalt/main/channels/testing/system.json");
   assert.equal(testing.download,"https://github.com/example/ballistic-asphalt/releases/download/v0.2.0-alpha.1/ballistic-asphalt-0.2.0-alpha.1.zip");
+  assert.equal(testing.sourceArchive,"ballistic-asphalt-0.2.0-alpha.1-source.zip");
+  assert.equal(testing.sourceDownload,"https://github.com/example/ballistic-asphalt/releases/download/v0.2.0-alpha.1/ballistic-asphalt-0.2.0-alpha.1-source.zip");
   const stable=releaseLinks({repository:"example/ballistic-asphalt",version:"1.0.0",channel:"stable",stage:"release"});
   assert(stable.manifest.endsWith("/stable/system.json"));assert.notEqual(stable.manifest,testing.manifest);
 });
