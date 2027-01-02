@@ -23,6 +23,8 @@ import {suppressorChange} from "../../rules/catalog-refits.mjs";
 import {CATALOG,wingLimits} from "../../rules/air-marine-fittings.mjs";
 import {TORPEDO_TYPES} from "../../rules/boats.mjs";
 import {craftView} from "../../services/air-marine-fittings.mjs";
+import {validateRulesContext} from "../../rules/profiles.mjs";
+import {builtTires,checkTireBody} from "../../rules/tire-change.mjs";
 import {placeText} from "./blueprint-view-vm.mjs";
 
 const prefix="BA.Blueprint.Config.";
@@ -168,6 +170,28 @@ export function configurationRows({actor,actors,user,publications,ruleset,spaces
       if(craft.navalEdit)fit("torpedo",[select("type",named(Object.keys(TORPEDO_TYPES))),
         select("laserId",optional(choices(craft.lasers))),flag("highVelocity"),flag("homing"),flag("wireGuided"),flag("proximity"),
         ...(craft.navalEdit?[flag("armorPiercing"),flag("compendium",!craft.edit)]:[])]);
+    }
+  }
+  if(initialized){
+    const spares=(system.service?.salvaged??[]).filter(part=>part?.inventoryId&&part.system?.kind==="tire"&&!part.installing&&!part.transfer&&!part.removing);
+    if(spares.length){
+      let canUseTires=true;
+      try{checkTireBody(system);builtTires(design,system.installedTires);}
+      catch{canUseTires=false;}
+      if(canUseTires){
+        for(const spare of spares){
+          try{validateRulesContext(spare.system.rules);}catch{continue;}
+          const nextCarry=!spare.carried;
+          const titleKey=nextCarry?"carrySpare":"unloadSpare";
+          rows.push({
+            key:`carrySpare-${spare.inventoryId}`,
+            action:"carrySpare",
+            title:`${label(titleKey)} · ${spare.name||label("spareTire")}`,
+            fields:[],
+            payload:()=>({stock:spare.inventoryId,carry:nextCarry})
+          });
+        }
+      }
     }
   }
   return rows;

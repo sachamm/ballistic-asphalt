@@ -14,8 +14,8 @@ const component=(kind,extra={})=>({id:kind,name:kind,type:"component",system:{ki
 const gun={...component("projectile",{mount:"front",spaces:1,weight:20}),type:"weapon"};
 const publications=new Set(Object.keys(PUBLICATIONS));
 const driver={id:"d",type:"driver",name:"Morgan",testUserPermission:()=>true};
-function rows({body="midsize",items=[],initialized=false,crew=[{actorId:"d",role:"gunner"}],actors=[],plant="gas100"}={}){
-  const actor={system:{design:{body,plant},armor:{front:{value:10,max:10}},crew,initialized},items:{contents:items,filter:f=>items.filter(f),some:f=>items.some(f)}};
+function rows({body="midsize",items=[],initialized=false,crew=[{actorId:"d",role:"gunner"}],actors=[],plant="gas100",service=undefined,originalConstruction=undefined,installedTires=undefined}={}){
+  const actor={system:{design:{body,plant},armor:{front:{value:10,max:10}},crew,initialized,...(service?{service}:{}),...(originalConstruction?{originalConstruction}:{}),...(installedTires?{installedTires}:{})},items:{contents:items,filter:f=>items.filter(f),some:f=>items.some(f)}};
   return configurationRows({actor,actors:[driver,...actors],user:{isGM:false},publications,ruleset:"classic-2014",spaces:18,t});
 }
 test("all body families produce named options with unique keys, with no service or purchase route",()=>{
@@ -65,4 +65,31 @@ test("guidance choices keep the operator paired with a separate owned sender",()
   const row=find();
   assert.deepEqual(row.payload({operator:row.fields[0].options[0].value}),{senderId:"car",operatorId:"d"});
   sender.testUserPermission=()=>false;assert.equal(find(),undefined);
+});
+
+test("initialized vehicles expose eligible stored spare tires via carrySpare",()=>{
+  const validRules={schemaVersion:1,profileId:"legacy-alpha",profileVersion:1,conformance:"unverified",equipmentVersion:0};
+  const tire=(inventoryId,extra={})=>({inventoryId,name:`Tire ${inventoryId}`,type:"component",system:{kind:"tire",rules:validRules},...extra});
+  const salvaged=[
+    tire("stored",{carried:false}),
+    tire("loaded",{carried:true}),
+    tire("legacy",{system:{kind:"tire"}}),
+    tire("installing",{installing:true}),
+    tire("transfer",{transfer:{id:"tx"}}),
+    tire("removing",{removing:true}),
+    {inventoryId:"gun",name:"MG",type:"weapon",system:{kind:"projectile",rules:validRules}},
+    tire("bad-rules",{system:{kind:"tire",rules:{schemaVersion:99}}})
+  ];
+  const spareRows=rows({initialized:true,service:{salvaged}}).filter(r=>r.action==="carrySpare");
+  assert.equal(spareRows.length,3);
+  assert.deepEqual(spareRows.map(r=>r.key),["carrySpare-stored","carrySpare-loaded","carrySpare-legacy"]);
+  assert.deepEqual(spareRows[0].payload({}),{stock:"stored",carry:true});
+  assert.deepEqual(spareRows[1].payload({}),{stock:"loaded",carry:false});
+  assert.deepEqual(spareRows[2].payload({}),{stock:"legacy",carry:true});
+  assert.match(spareRows[0].title,/Load spare tire as cargo · Tire stored/);
+  assert.match(spareRows[1].title,/Return spare tire to storage · Tire loaded/);
+
+  assert.equal(rows({initialized:false,service:{salvaged}}).some(r=>r.action==="carrySpare"),false);
+  assert.equal(rows({initialized:true,originalConstruction:{bodyRecorded:true,body:"compact",wheels:4,reversed:false},service:{salvaged}}).some(r=>r.action==="carrySpare"),false);
+  assert.equal(rows({initialized:true,installedTires:{tire:"radial"},service:{salvaged}}).some(r=>r.action==="carrySpare"),false);
 });
