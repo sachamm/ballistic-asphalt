@@ -12,7 +12,7 @@ import {buildParticipantDrawerContext} from "../module/sheets/participant-drawer
 import {buildTacticalBarContext} from "../module/sheets/tactical-bar-vm.mjs";
 import {createTacticalBarDispatch} from "../module/sheets/tactical-bar-actions.mjs";
 import {legacyRules} from "../module/rules/profiles.mjs";
-import {command,driver,vehicle,token,gun,scene,resetGameplay,saved,gm,owner} from "./support/gameplay-fixture.mjs";
+import {command,driver,vehicle,token,gun,scene,resetGameplay,saved,gm,owner,observer,hooks} from "./support/gameplay-fixture.mjs";
 
 beforeEach(()=>resetGameplay({ruleset:deluxe}));
 
@@ -309,9 +309,10 @@ test("Tactical Bar VM and Participant Drawer render 11-beat strip, Master Phase 
   assert.equal(drawerCtx.phaseChart.beats.length,11);
   assert.equal(drawerCtx.rows.find(r=>r.uuid===viper.uuid).canJumpIn,true);
 
-  const sent=[];
+  const sent=[],queried=[];
   const dispatch=createTacticalBarDispatch({
-    requestAction:async(action,actorUuid,payload)=>{sent.push({action,actorUuid,payload});return {id:`m-${sent.length}`,flags:{"ballistic-asphalt":{request:{status:"complete"}}}};}
+    requestAction:async(action,actorUuid,payload)=>{sent.push({action,actorUuid,payload});return {id:`m-${sent.length}`,flags:{"ballistic-asphalt":{request:{status:"complete"}}}};},
+    requestGmQueryReport:async(action,actorUuid,payload)=>{queried.push({action,actorUuid,payload});return {id:`q-${queried.length}`,flags:{"ballistic-asphalt":{status:"complete"}}};}
   });
   const baseArgs=()=>({ui:{},app:{},input:{state,user:gm,actor:viper,actingToken:{uuid:viper.tokenUuid,actorUuid:viper.uuid,isOwner:true},participants:[viper,jackal]},context:ctx});
   await dispatch({...baseArgs(),action:"barLockSpeed",target:{dataset:{}}});
@@ -319,9 +320,77 @@ test("Tactical Bar VM and Participant Drawer render 11-beat strip, Master Phase 
   await dispatch({...baseArgs(),action:"barReclaimMovement",target:{dataset:{}}});
   await dispatch({...baseArgs(),action:"barTogglePhaseStop",target:{dataset:{phase:"4"}}});
   await dispatch({...baseArgs(),action:"barTogglePriorityPause",target:{dataset:{}}});
-  assert.deepEqual(sent.map(s=>s.action),["lockSpeed","revealSpeeds","reclaimMovement","togglePhaseStop","togglePriorityPause"]);
+  assert.deepEqual(queried.map(q=>q.action),["lockSpeed"],"lockSpeed dispatches through private GM query transport");
+  assert.deepEqual(sent.map(s=>s.action),["revealSpeeds","reclaimMovement","togglePhaseStop","togglePriorityPause"]);
 
   const drawerHbs=readFileSync(new URL("../templates/participant-drawer.hbs",import.meta.url),"utf8");
   assert.match(drawerHbs,/data-drawer-matrix/);
   assert.match(drawerHbs,/data-action="drawerJumpIn"/);
+
+  // Non-GM viewer must never get Hold or Jump in controls for unowned opponents in the Order drawer.
+  const playerDrawer=buildParticipantDrawerContext({
+    state,
+    participants:[{...viper,isOwner:false},{...jackal,isOwner:true}],
+    viewerIsGM:false,
+    activeActorUuid:jackal.uuid
+  });
+  const opponentRow=playerDrawer.rows.find(r=>r.uuid===viper.uuid);
+  const opponentChartRow=playerDrawer.phaseChart.rows.find(r=>r.uuid===viper.uuid);
+  assert.equal(opponentRow.canHold,false,"Non-GM viewer cannot Hold an unowned opponent");
+  assert.equal(opponentRow.canJumpIn,false,"Non-GM viewer cannot Jump in an unowned opponent");
+  assert.equal(opponentChartRow.canToggleStop,false,"Non-GM viewer cannot toggle stops on an unowned opponent");
+});
+
+test("live-regression: non-GM owner can toggle own phase stops, non-owner is rejected, and lockSpeed chat command is whispered and scrubbed",async()=>{
+  const aDrv=driver("Driver A"),bDrv=driver("Driver B");
+  const carA=vehicle("Anvil",aDrv),carB=vehicle("Taro",bDrv);
+  carB.testUserPermission=u=>Boolean(u?.isGM);
+  game.actors.push(aDrv,bDrv,carA,carB);
+  await command("build",carA);await command("build",carB);
+  carA.system.speed=40;carB.system.speed=40;
+  token(carA,200,200,0);token(carB,500,200,180);
+  canvas.scene=scene;
+  const {execute,requestAction}=await import("../module/services/gameplay.mjs");
+
+  await command("start");
+  const phase=`${saved.id}:${saved.turn}:${saved.phase}`;
+
+  // Non-GM owner can pin and clear their own phase stop (previously failed due to inverted !owned() assertion).
+  const pinMsg=await execute({action:"togglePhaseStop",actorUuid:carA.uuid,payload:{stopPhase:3,phase}},owner);
+  assert.match(pinMsg,/pinned a phase stop on Phase 3/);
+  assert.deepEqual(saved.phaseStops["3"],[carA.uuid]);
+  const clearMsg=await execute({action:"togglePhaseStop",actorUuid:carA.uuid,payload:{stopPhase:3,phase}},owner);
+  assert.match(clearMsg,/cleared its phase stop on Phase 3/);
+  assert.equal(saved.phaseStops["3"],undefined);
+
+  // Non-GM non-owner is still rejected from toggling an opponent's phase stop.
+  await assert.rejects(()=>execute({action:"togglePhaseStop",actorUuid:carB.uuid,payload:{stopPhase:3,phase}},owner),/own/i);
+  await assert.rejects(()=>execute({action:"togglePhaseStop",actorUuid:carA.uuid,payload:{stopPhase:3,phase}},observer),/own/i);
+
+  // lockSpeed must route via private GM query (never a public ChatMessage carrying speed) and omit secret speed from the report card flags.
+  const {usesGmQuery}=await import("../module/services/gameplay.mjs");
+  assert.equal(usesGmQuery("lockSpeed"),true,"lockSpeed must use point-to-point GM query transport");
+  const prevUser=globalThis.game.user;
+  const prevChatMessage=globalThis.ChatMessage;
+  const prevActiveGM=globalThis.game.users.activeGM;
+  globalThis.game.user=owner;
+  globalThis.game.users.activeGM={...gm,query:async(_name,data)=>{
+    const caller=globalThis.game.user;
+    globalThis.game.user=gm;
+    try { return await execute({action:data.action,actorUuid:data.actorUuid,payload:data.payload},owner); }
+    finally { globalThis.game.user=caller; }
+  }};
+  globalThis.ChatMessage={create:async data=>({id:"m-lock",...structuredClone(data)})};
+  let createdMsg;
+  try {
+    createdMsg=await requestAction("lockSpeed",carA.uuid,{speed:30,phase});
+  } finally {
+    globalThis.game.user=prevUser;
+    globalThis.game.users.activeGM=prevActiveGM;
+    if(prevChatMessage===undefined)delete globalThis.ChatMessage;else globalThis.ChatMessage=prevChatMessage;
+  }
+  const payloadAfter=createdMsg.flags?.["ballistic-asphalt"]?.command?.payload;
+  assert.equal(payloadAfter?.speed,undefined,"Secret target speed must never be written to lockSpeed ChatMessage flags");
+  assert.equal(payloadAfter?.pushPlant,undefined,"Secret pushPlant flag must never be written to lockSpeed ChatMessage flags");
+  assert.equal(saved.accStage.locked[carA.uuid],true,"GM query still recorded boolean locked marker");
 });

@@ -245,8 +245,8 @@ export function buildPhaseChart({
     const waitsFor=Array.isArray(mover?.waitsFor)?mover.waitsFor:[];
     const waitsForHidden=Boolean(mover?.waitsForHidden);
     const choosesOver=Array.isArray(mover?.choosesOver)?mover.choosesOver:[];
-    const canHold=Boolean(isVehicle&&owesMovement&&projected?.mayHold?.(actor.uuid));
-    const canJumpIn=Boolean(isVehicle&&owesMovement&&projected?.mayReclaim?.(actor.uuid));
+    const canHold=Boolean(isOwn&&isVehicle&&owesMovement&&projected?.mayHold?.(actor.uuid));
+    const canJumpIn=Boolean(isOwn&&isVehicle&&owesMovement&&projected?.mayReclaim?.(actor.uuid));
 
     let currentState="idle",currentStateLabel="No move";
     if(destroyed){currentState="destroyed";currentStateLabel="Destroyed";}

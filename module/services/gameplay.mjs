@@ -712,7 +712,7 @@ export function obstacleChoices(token,{gm=false}={}) {
 // (CONFIG.queries) instead of a chat command. The GM resolves them, and every chat command, one at
 // a time on one queue; a GM requester runs the same handler locally through the same queue.
 export const GM_QUERY=`${ID}.command`;
-const GM_QUERY_ACTIONS=new Set([...WORKSHOP_ACTIONS,"scanRadar","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
+const GM_QUERY_ACTIONS=new Set([...WORKSHOP_ACTIONS,"scanRadar","lockSpeed","purchaseArmor","installArmor","changeArmorType","purchasePlant","purchaseEnginePart","clearDrowned","carrySpare","sellInventory","changeTireType","changeEngineMod","refitGear","purchaseSidecar","purchaseSuspension","installCataloguePreset","reconcileInstall","createOwnedDriverAsset","deployOwnedToken","repairRoster","practice","restorePractice","crew","removeCrew","swapSeats"]);
 export const usesGmQuery=action=>GM_QUERY_ACTIONS.has(action);
 let gmQueue=null;
 export const serialGM=task=>(gmQueue??=new foundry.utils.Semaphore(1)).add(task);
@@ -859,11 +859,14 @@ export async function requestGmQueryResult(action,actorUuid,payload={},{quiet=fa
   const status=failure?failure.unanswered===true?"unconfirmed":"failed":outcome.status;
   if(failure)result={status,text:refusalMessage};
   if(refusalMessage===null&&result?.messageId)return {status,result,message:game.messages?.get?.(result.messageId)??null};
+  const reportPayload=action==="lockSpeed"
+    ?{phase:payload?.phase??"",tokenUuid:payload?.tokenUuid??""}
+    :payload;
   let message=null,messageError;
   try{message=await ChatMessage.create({
     ...(action==="scanRadar"?{whisper:[game.user.id]}:{}),
     content:refusalMessage!==null?refusalCard(refusalMessage,{escape}):resultCard(outcome.report,{action,timing,escape}),
-    flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload},status:failure?"failed":outcome.status}}
+    flags:{[ID]:{command:{version:COMMAND_VERSION,action,actorUuid,payload:reportPayload},status:failure?"failed":outcome.status}}
   });}catch(error){messageError=error;console.error("Ballistic Asphalt query report",error);}
   if(refusalMessage!==null&&!quiet)ui.notifications.error(text);
   return {status,result,message,messageError};
@@ -883,9 +886,15 @@ async function postWorkshopCard(entry) {
 
 export async function requestAction(action, actorUuid, payload = {}) {
   if (!game.users.activeGM) throw new Error("An active GM is required to resolve shared gameplay actions.");
+  if (action === "lockSpeed" && typeof game.users.activeGM.query === "function") {
+    return requestGmQueryReport(action, actorUuid, payload);
+  }
+  const cardPayload = action === "lockSpeed"
+    ? {phase: payload?.phase ?? "", tokenUuid: payload?.tokenUuid ?? ""}
+    : payload;
   return ChatMessage.create({
     content: pendingCard(actionDisplayLabel(action),{escape}),
-    flags: {[ID]: {command: {version:COMMAND_VERSION,action,actorUuid,payload},status: "pending"}}
+    flags: {[ID]: {command: {version:COMMAND_VERSION,action,actorUuid,payload:cardPayload},status: "pending"}}
   });
 }
 
@@ -1117,6 +1126,7 @@ export function registerGameplay() {
         const requester=game.users.get(userId);
         if(!requester)throw new Error("The authenticated requesting user is unavailable.");
         if(message.getFlag(ID,"command").action==="scanRadar")throw new Error("Request a private sweep from the vehicle sheet.");
+        if(message.getFlag(ID,"command").action==="lockSpeed")throw new Error("Submit secret speed locks through the private GM query.");
         // Funds transaction ids derive from this message (issue #141).
         const command=message.getFlag(ID,"command"),timing=cardTiming(encounter());
         const result = await withFundsScope(message.id,()=>execute(command,requester));
@@ -2085,7 +2095,7 @@ async function revealSpeeds(user,payload) {
 async function togglePhaseStop(actor,payload,state,user) {
   if(!state.active)throw new Error("Phase stops can only be toggled during an active encounter.");
   if(!actor||!state.participants.includes(actor.uuid))throw new Error("Choose an active encounter participant.");
-  if(!user?.isGM&&!owned(actor,user))throw new Error("You can only toggle phase stops for your own participant.");
+  if(!user?.isGM)owned(actor,user);
   const phase=finite(payload.stopPhase,"Stop phase",{min:1,max:turnLength(state),integer:true});
   let pinned=false;
   await mutateEncounter(latest=>{

@@ -4,7 +4,7 @@ import {enabled, focus, navigateTabs} from "./apg-tabs.mjs";
 import {TACTICAL_BAR_APP_ID, TACTICAL_BAR_TEMPLATE, buildTacticalBarContext} from "./tactical-bar-vm.mjs";
 import {CommandGate, SalvoComposer, OverrideLedger} from "./tactical-bar-state.mjs";
 import {
-  applyTacticalBarLayout, bindLayoutObservers, clearTacticalBarLayout, measureLayoutEnvironment, minimizeCameraDock
+  applyTacticalBarLayout, bindLayoutObservers, clearTacticalBarLayout, computeExpandedDockPanel, measureLayoutEnvironment, minimizeCameraDock
 } from "./tactical-bar-layout.mjs";
 import {ParticipantDrawerApp, buildParticipantDrawerContext, closeDrawerSafely} from "./participant-drawer.mjs";
 import {setActingPin} from "./tactical-bar-counter.mjs";
@@ -211,6 +211,25 @@ export function createTacticalBarClass(Base) {
         return;
       }
       applyTacticalBarLayout(context.layout, args);
+      if (context.isDocked && !context.collapsedDockBar && context.layout?.docked) {
+        const dockBar = this.element.querySelector("[data-ba-dock-bar]");
+        const barPart = this.element.querySelector(".ba-tactical-bar-part");
+        const liveHeight = Math.max(dockBar?.getBoundingClientRect?.().height ?? 0, barPart?.getBoundingClientRect?.().height ?? 0);
+        if (liveHeight > 0 && Math.abs(liveHeight - context.layout.docked.restingBarHeightPx) > 1) {
+          const li = this._input?.layoutInput ?? {};
+          const panel = computeExpandedDockPanel({
+            viewportWidthPx: li.viewportWidthPx, viewportHeightPx: li.viewportHeightPx,
+            rootPx: li.rootPx, restingBarHeightPx: liveHeight,
+            cameraDock: li.cameraDock, panelOpen: context.panelOpen
+          });
+          const vars = {
+            "--ba-dock-height": `${panel.restingHeightPx}px`,
+            "--ba-resting-bar-height": `${panel.restingHeightPx}px`,
+            ...panel.cssVars
+          };
+          for (const [name, value] of Object.entries(vars)) doc.body?.style?.setProperty?.(name, value);
+        }
+      }
       this._layout = context.layout;
       this._rootPx = this._input.layoutInput.rootPx;
       this._camera = JSON.stringify(this._input.layoutInput.cameraDock);
